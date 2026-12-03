@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.6
+- Multi Source: a lock on each window (next to its eye). A locked window can't be moved, resized, cropped or reshaped by mouse, wheel, sliders, shapes or layouts; its source and show/hide still work. Shared by every screen.
+- The mouse wheel only resizes the window you clicked (selected), not any window the pointer passes over.
+- Hidden windows no longer block clicks on the windows under them.
+
 ## 1.2.5
 - PTZ cameras: "Arrow keys" on/off switch. When on, hold the arrow keys to move the selected camera (two keys for diagonal), let go to stop; Page Up / Page Down zoom. Ignored while typing in a box; stops if the window loses focus.
 
