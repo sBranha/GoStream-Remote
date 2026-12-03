@@ -38,6 +38,7 @@
     fill('preset', Array.from({ length: 16 }, (_, i) => ({ v: i + 1, l: 'Preset ' + (i + 1) })), settings.preset ?? 1);
     fill('page', L.pages.length ? L.pages : [{ v: '', l: 'No pages yet: save them in GoStream Remote' }], settings.page ?? 0);
     fill('layout', L.layouts, settings.layout ?? 'q0');
+    fill('scene', L.scenes && L.scenes.length ? L.scenes : [{ v: '', l: 'No scenes yet: make them in GoStream Remote' }], settings.scene ?? 0);
     $('kind').value = kind;
     $('mode').value = settings.mode || 'pgm';
     $('label').value = settings.label || '';
@@ -48,7 +49,7 @@
   let lastLists = null;
 
   function saveSetting(key, value) {
-    if (['src', 'n', 'cam', 'preset', 'page'].includes(key) && value !== '') value = Number(value);
+    if (['src', 'n', 'cam', 'preset', 'page', 'scene'].includes(key) && value !== '') value = Number(value);
     settings[key] = value;
     send({ event: 'setSettings', context: uuid, payload: settings });
     if (key === 'kind' && lastLists) applyLists(lastLists);

@@ -127,6 +127,22 @@ test('Stream Deck plugin controls the switcher through the booth and lights keys
     assert.strictEqual(lists.payload.lists.sources[4].l, 'AUX 1');
     assert.ok(lists.payload.lists.layouts.some((l) => l.l === 'Quick: Quad'));
 
+    // Scene key: runs the steps of a scene made in the app
+    await new Promise((res) => {
+      const body = JSON.stringify({ type: 'store', key: 'gsr-scenes', value: [{ name: 'Sermon', layout: 'Quad', pvw: '1', dsk: '0:1', take: 'cut' }] });
+      const r = require('http').request({ host: '127.0.0.1', port: hport, path: '/api/cmd', method: 'POST', headers: { 'Content-Type': 'application/json', 'X-GSR': '1', 'Content-Length': Buffer.byteLength(body) } }, (x) => { x.resume(); x.on('end', res); });
+      r.end(body);
+    });
+    appear('k-scene', 'scene', { scene: 0 });
+    assert.ok(await until(() => latest('k-scene') && svgOf(latest('k-scene')).includes('Sermon')), 'scene key shows the scene name');
+    const before = fake.received.length;
+    sd.send({ event: 'keyDown', action: A('scene'), context: 'k-scene', payload: { settings: { scene: 0 } } });
+    assert.ok(await until(() => fake.received.slice(before).some((m) => m.id === 'cutTransition')), 'scene ends with CUT');
+    const got = fake.received.slice(before);
+    assert.ok(got.some((m) => m.id === 'pvwIndex' && m.value[0] === 2), 'scene sets the preview source');
+    assert.ok(got.some((m) => m.id === 'dskOnAir' && m.value[1] === true), 'scene puts DSK 1 on air');
+    assert.strictEqual(got.filter((m) => m.id === 'multiSourceWindowSize').length, 4, 'scene applies the Quad layout');
+
     // Multi Source quick layout
     appear('k-ms', 'mslayout', { layout: 'q7' });
     sd.send({ event: 'keyDown', action: A('mslayout'), context: 'k-ms', payload: { settings: { layout: 'q7' } } });

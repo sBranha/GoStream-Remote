@@ -352,6 +352,17 @@ const browserUrl = () => {
 };
 const cams = () => (Array.isArray(booth.store['gsr-cameras']) ? booth.store['gsr-cameras'] : []);
 const webPages = () => (Array.isArray(booth.store['gsr-webpages']) ? booth.store['gsr-webpages'] : []);
+// A key's camera: the one picked in its settings, or (ready-made profile) the Nth camera, or the first (follow keys: the first auto-tracking one)
+function pickCam(s, tracking) {
+  const list = cams();
+  if (s && s.cam !== undefined && s.cam !== '') {
+    const c = list.find((x) => x.id === +s.cam);
+    if (c) return c;
+  }
+  if (s && s.camIdx !== undefined && list[+s.camIdx]) return list[+s.camIdx];
+  return tracking ? list.find((x) => x.track) || list[0] : list[0];
+}
+const scenesList = () => (Array.isArray(booth.store['gsr-scenes']) ? booth.store['gsr-scenes'] : []);
 const savedLayouts = () => (Array.isArray(booth.store['gsr-mspresets']) ? booth.store['gsr-mspresets'] : []);
 const userName = (i) => {
   // names typed in GoStream Remote (Layout > Rename sources) for this switcher
@@ -438,6 +449,40 @@ function applyLayout(sel) {
   return true;
 }
 
+// ---------------------------------------------------------------- scenes (same steps, same order as the app)
+function runScene(sc) {
+  if (!sc) return false;
+  if (sc.layout) {
+    if (String(sc.layout).startsWith('★ ')) {
+      const k = savedLayouts().findIndex((p) => p.name === String(sc.layout).slice(2));
+      if (k >= 0) applyLayout('s' + k);
+    } else {
+      const k = QUICK.findIndex((q) => q[0] === sc.layout);
+      if (k >= 0) applyLayout('q' + k);
+    }
+  }
+  if (sc.pvw !== '' && sc.pvw !== undefined && sc.pvw !== null) {
+    const id = ids()[+sc.pvw];
+    if (id !== undefined) gsp('pvwIndex', 'set', [id]);
+  }
+  const c = cams().find((x) => x.id === +sc.cam);
+  if (c && sc.track === 'off') setTracking(c.id, false);
+  if (c && +sc.preset > 0) visca(c, recall(+sc.preset));
+  if (c && sc.track === 'on') setTracking(c.id, true);
+  const pg = webPages()[+sc.page];
+  if (sc.page !== '' && sc.page !== undefined && pg) {
+    const players = [0, 1].map((i) => val('mediaPlayer', i));
+    if (!players.some((v) => v && v[1] === 'Browser')) gsp('mediaPlayer', 'set', [1, 'Browser', 0]);
+    gsp('browser', 'set', [0, pg.url]);
+  }
+  if (sc.dsk) {
+    const [n, on] = String(sc.dsk).split(':');
+    gsp('dskOnAir', 'set', [+n, on === '1']);
+  }
+  if (sc.take === 'cut' || sc.take === 'auto') setTimeout(() => gsp(sc.take === 'cut' ? 'cutTransition' : 'autoTransition', 'set', []), 350);
+  return true;
+}
+
 // ---------------------------------------------------------------- key pictures
 const COL = { idle: '#1F252D', pgm: '#C92A2F', pvw: '#2FB774', amber: '#F2A93B', white: '#E8EAED', off: '#3A3F46', dim: '#262C35' };
 const escXml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
@@ -505,14 +550,14 @@ function look(action, s) {
     case 'live':
       return isLive() ? { top: '● LIVE', label: 'Streaming', bg: COL.pgm, fg: '#FFFFFF' } : { top: 'STREAM', label: 'Go live', bg: COL.idle, fg: '#E8EAED' };
     case 'campreset': {
-      const c = cams().find((x) => x.id === +s.cam) || cams()[0];
+      const c = pickCam(s, false);
       if (!c) return { top: 'CAMERA', label: 'Add cameras in the app', bg: COL.off, fg: '#C3C8CF' };
       const presets = (booth.store['gsr-campresets'] || {})[c.id] || {};
       const n = +s.preset || 1;
       return { top: c.name, label: s.label || 'Preset ' + n, bg: presets[n] ? '#1D3557' : COL.idle, fg: '#E8EAED' };
     }
     case 'camfollow': {
-      const c = cams().find((x) => x.id === +s.cam) || cams().find((x) => x.track);
+      const c = pickCam(s, true);
       if (!c) return { top: 'FOLLOW', label: 'Add cameras in the app', bg: COL.off, fg: '#C3C8CF' };
       return c.tracking ? { top: c.name, label: 'Following', bg: COL.pvw, fg: '#06130C' } : { top: c.name, label: 'Follow', bg: COL.idle, fg: '#E8EAED' };
     }
@@ -521,6 +566,11 @@ function look(action, s) {
       if (!p) return { top: 'LOWER THIRD', label: 'Save pages in the app', bg: COL.off, fg: '#C3C8CF' };
       const on = p.url === browserUrl();
       return { top: on ? 'SHOWING' : 'LOWER THIRD', label: p.name, bg: on ? '#1D3557' : COL.idle, fg: '#E8EAED', ring: on ? COL.amber : null };
+    }
+    case 'scene': {
+      const sc = scenesList()[+s.scene || 0];
+      if (!sc) return { top: 'SCENE', label: 'Make scenes in the app', bg: COL.off, fg: '#C3C8CF' };
+      return { top: 'SCENE', label: s.label || sc.name, bg: '#2B2152', fg: '#ECE6FF', ring: '#8E7CFF' };
     }
     case 'mslayout': {
       const sel = String(s.layout || 'q0');
@@ -564,6 +614,7 @@ function listsFor() {
     dskCount: +first(val('dskCount'), 2) || 2,
     cams: cams().map((c) => ({ v: c.id, l: c.name + (c.track ? ' (auto-tracking)' : '') })),
     pages: webPages().map((p, i) => ({ v: i, l: p.name })),
+    scenes: scenesList().map((p, i) => ({ v: i, l: p.name })),
     layouts: [
       ...savedLayouts().map((p, i) => ({ v: 's' + i, l: 'Saved: ' + p.name })),
       ...QUICK.map((q, i) => ({ v: 'q' + i, l: 'Quick: ' + q[0] })),
@@ -615,10 +666,12 @@ function press(ctx, action, s) {
       gsp('browser', 'set', [0, p.url]);
       return sd.send({ event: 'showOk', context: ctx });
     }
+    case 'scene':
+      return runScene(scenesList()[+s.scene || 0]) ? sd.send({ event: 'showOk', context: ctx }) : sd.send({ event: 'showAlert', context: ctx });
     case 'mslayout':
       return applyLayout(s.layout || 'q0') ? sd.send({ event: 'showOk', context: ctx }) : sd.send({ event: 'showAlert', context: ctx });
     case 'camfollow': {
-      const c = cams().find((x) => x.id === +s.cam) || cams().find((x) => x.track);
+      const c = pickCam(s, true);
       if (!c) return sd.send({ event: 'showAlert', context: ctx });
       return setTracking(c.id, !c.tracking);
     }
@@ -650,7 +703,7 @@ function onSd(m) {
       if (action === 'campreset') {
         const held = Date.now() - (pressedAt.get(ctx) || Date.now());
         const s = (m.payload && m.payload.settings) || {};
-        const c = cams().find((x) => x.id === +s.cam) || cams()[0];
+        const c = pickCam(s, false);
         if (!c || !booth.online) {
           sd.send({ event: 'showAlert', context: ctx });
           break;

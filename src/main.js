@@ -6,7 +6,7 @@
  *            network and shares the control screen with other computers and phones.
  *   remote - another computer that controls the switcher through the host.
  */
-const { app, BrowserWindow, ipcMain, dialog, powerSaveBlocker, shell, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, powerSaveBlocker, shell, screen, session, systemPreferences } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -28,6 +28,7 @@ let activePort = DEFAULT_PORT;
 const panelWins = new Map(); // panel id -> BrowserWindow
 let panelsRestored = false;
 const PANEL_TITLES = {
+  scenes: 'Scenes',
   switch: 'Program / Preview',
   trans: 'Transition',
   keys: 'Overlays (keys)',
@@ -396,6 +397,17 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(async () => {
+    // Live picture: let this app's own screens (on this computer) use a USB video device, e.g. the GoStream's USB output.
+    const localMedia = (wc, permission, origin) =>
+      permission === 'media' && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(String(origin || (wc && wc.getURL ? new URL(wc.getURL()).origin : '')));
+    session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
+      const origin = details && details.requestingUrl ? new URL(details.requestingUrl).origin : '';
+      if (!localMedia(wc, permission, origin)) return cb(false);
+      if (process.platform === 'darwin' && systemPreferences.askForMediaAccess) {
+        systemPreferences.askForMediaAccess('camera').then((ok) => cb(!!ok), () => cb(false));
+      } else cb(true);
+    });
+    session.defaultSession.setPermissionCheckHandler((wc, permission, origin) => localMedia(wc, permission, origin));
     settings = loadSettings();
     if (settings.mode === 'host') await startHost();
     else if (settings.mode === 'remote') await startRemote();

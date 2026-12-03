@@ -107,6 +107,10 @@ body.panelonly .msfit .stage{max-width:calc((100vh - 400px)*16/9)}body.panelonly
 .tplgrid .mini{width:58px}.tplgrid .tpl{width:74px;padding:4px}.tplgrid .tpl small{font-size:10px}
 @media(max-width:820px){.msfit{grid-template-columns:1fr}.msfit .stage{max-width:none}}
 .ctxmenu{position:fixed;z-index:1000;min-width:180px;background:var(--panel,#1F252D);border:1px solid var(--line,#3A3F46);border-radius:10px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:4px}.ctxmenu .ctxtitle{font-size:12px;opacity:.7;padding:2px 6px 4px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ctxmenu button{text-align:left;min-height:34px;font-size:14px}.ctxmenu .danger{color:#FF8A8D}
+.tplgrid .tpl.undo{width:56px}.tpl.undo .plus{display:grid;place-items:center;font-size:24px;font-weight:700;background:transparent!important;width:40px!important}.tpl.undo:disabled{opacity:.35}
+.scgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.scbtn{min-height:76px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;font-size:17px;font-weight:700;gap:4px;padding:10px 12px}.scbtn small{font-size:11px;font-weight:500;opacity:.7;line-height:1.3}
+.scform{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.scform label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}.scform input,.scform select{min-height:38px}
+#stage video.live{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;z-index:0;border-radius:inherit}#stage.haslive .win{background:rgba(0,0,0,.08)!important;backdrop-filter:none}#stage.haslive .win span{text-shadow:0 1px 3px #000,0 0 2px #000}#stage.haslive .stagelab{z-index:2}
 .tpl.savenew{border-style:dashed;border-color:light-dark(#2E7D5B,#2FB774)}.tpl.savenew .plus{display:grid;place-items:center;font-size:26px;font-weight:700;color:light-dark(#1E6B4A,#7CE0B0);background:transparent!important}.tpl.savenew small{color:light-dark(#1E6B4A,#7CE0B0);font-weight:700}
 .savepop{position:fixed;z-index:1000;width:300px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:8px}.savepop input{width:100%}
 .tpl.mine{border-color:light-dark(#B07A00,#8A6A2A);background:light-dark(#FFF6E0,#2A2416)}.tpl.mine small{color:light-dark(#7A5200,#F2C46B)}.tplsep{flex:none;width:2px;margin:4px 4px;background:var(--line,#3A3F46);border-radius:2px}
@@ -201,7 +205,7 @@ const MS_STYLES=['Zoom out (fit)','Crop, then zoom out','Zoom out, then crop','C
 const msFresh=(ti,nsrc)=>({name:MS_TEMPLATES[ti].name,fill:7,placeIn:'Background',style:0,
  wins:MS_TEMPLATES[ti].wins.map((w,i)=>({...w,crop:{...w.crop},src:i%nsrc,radius:0,bw:2,bh:210,bs:10,bb:90}))});
 const FOUND=[{model:'omni',name:'Sanctuary',ip:'192.168.1.40'},{model:'duet8',name:'Youth room',ip:'192.168.1.41'},{model:'deck',name:'Portable kit',ip:'192.168.1.42'}];
-const PANELS={mv:'Multi Source & multiview',switch:'Program / Preview',trans:'Transition',keys:'Overlays (keys)',web:'Lower thirds (web page)',ptz:'PTZ cameras',audio:'Audio'};
+const PANELS={scenes:'Scenes (one-button looks)',mv:'Multi Source & multiview',switch:'Program / Preview',trans:'Transition',keys:'Overlays (keys)',web:'Lower thirds (web page)',ptz:'PTZ cameras',audio:'Audio'};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}pushStore(k,v)};
@@ -576,10 +580,10 @@ function mvTally(v){const s=sw.s;if(!sw.real)return (v==='pgm'||v===s.pgm)?'t-pg
 
 /* ---------- App state ---------- */
 let mvTab='ms',msTab='src',mvSel=0,msSel=0,sw=null,dev=null,editNames=false,drawerOpen=false,scanning=true,manual=[];
-const DEF={order:['switch','trans','keys','web','ptz','audio','mv'],hide:{},size:'normal',bus:'two',pvwTop:false,cols:'auto',names:{},audioNames:{},presets:{},float:{}};
+const DEF={order:['scenes','switch','trans','keys','web','ptz','audio','mv'],hide:{},size:'normal',bus:'two',pvwTop:false,cols:'auto',names:{},audioNames:{},presets:{},float:{}};
 let L=DEF;
 const lkey=()=>'gsr-layout-'+(dev?dev.ip:'');
-function prefs(){L={...DEF,...load(lkey(),{})};L.float={...(L.float||{})};L.hide={...L.hide};L.order=[...L.order,...DEF.order.filter(p=>!L.order.includes(p))]}
+function prefs(){L={...DEF,...load(lkey(),{})};L.float={...(L.float||{})};L.hide={...L.hide};if(!L.order.includes('scenes'))L.order=['scenes',...L.order];L.order=[...L.order,...DEF.order.filter(p=>!L.order.includes(p))]}
 const keep=()=>save(lkey(),L);
 const srcName=i=>L.names[i]||sw.m.src[i];
 
@@ -695,6 +699,52 @@ function pWeb(){const s=sw.s,w=s.web||{url:'',mp:[]},pages=load('gsr-webpages',[
  ${bp>=0&&s.dsk.length&&mpSourceId(bp)!==undefined?`<div class="seg">${s.dsk.map((_,i)=>`<button data-act="webdsk" data-i="${i}">Use player ${bp+1} for DSK ${i+1}</button>`).join('')}</div>`:''}
  <div class="seg">${s.dsk.map((on,i)=>`<button data-act="dsk" data-i="${i}" class="${on?'on-red':''}" aria-pressed="${on}" style="min-height:52px">DSK ${i+1}${on?' · ON AIR':' · off'}</button>`).join('')}</div>
  <p class="hint" style="margin:0">The web page plays in a media player. A DSK whose fill and key are that player puts it over the program; the DSK buttons take it on and off air.</p></section>`}
+/* ---------- Scenes: one button sets several things at once ----------
+   Shared by every screen (store key gsr-scenes). Steps, in this order, each optional:
+   Multi Source layout, Preview source, camera preset, camera follow on/off, lower-third page, DSK on/off, then CUT or AUTO. */
+let sceneEdit=null,sceneMsg='';
+const scenes=()=>{const v=load('gsr-scenes',[]);return Array.isArray(v)?v:[]};
+function camById(id){return cams.find(c=>c.id===+id)}
+function onCam(c,fn){const k=camSel;camSel=c.id;try{fn()}finally{camSel=k}}
+function msLayoutNames(){return [...msPresets().map(p=>'★ '+p.name),...(sw.real?MS_TEMPLATES:sw.s.ms).map(t=>t.name).filter(n=>!(sw.real&&msHidden().includes(n)))]}
+function msApplyByName(name){if(!name)return false;if(name.startsWith('★ ')){const k=msPresets().findIndex(p=>p.name===name.slice(2));if(k<0)return false;msApply(msPresets()[k],0);return true}
+ const list=sw.real?MS_TEMPLATES:sw.s.ms,i=list.findIndex(t=>t.name===name);if(i<0)return false;
+ if(sw.real){const cur=sw.s.ms[0].wins;msApply({name,wins:MS_TEMPLATES[i].wins.map((w,k)=>({...cur[k],x:w.x,y:w.y,size:w.size,on:w.on,crop:{...w.crop}}))},0)}else sw.send('multiSourceTemplate','set',[i]);return true}
+function runScene(sc){if(!sc||!sw)return;const done=[];
+ if(sc.layout&&msApplyByName(sc.layout))done.push('layout '+sc.layout.replace('★ ',''));
+ if(sc.pvw!==''&&sc.pvw!==undefined&&sc.pvw!==null){sw.send('pvwIndex','set',[+sc.pvw]);done.push('preview '+(sw.m.src[+sc.pvw]||''))}
+ const c=camById(sc.cam);
+ if(c&&sc.track==='off'){onCam(c,()=>setTracking(c,false));done.push(c.name+' follow off')}
+ if(c&&+sc.preset>0){onCam(c,()=>visca(V.recall(+sc.preset),'preset '+sc.preset));done.push(c.name+' preset '+sc.preset)}
+ if(c&&sc.track==='on'){onCam(c,()=>setTracking(c,true));done.push(c.name+' follow on')}
+ const pg=load('gsr-webpages',[])[+sc.page];if(sc.page!==''&&sc.page!==undefined&&pg&&webSend(pg.url))done.push('page '+pg.name);
+ if(sc.dsk){const[n,on]=String(sc.dsk).split(':');sw.send('dskOnAir','set',[+n,on==='1'?1:0]);done.push('DSK '+(+n+1)+(on==='1'?' on':' off'))}
+ if(sc.take==='cut'||sc.take==='auto')setTimeout(()=>sw.send(sc.take==='cut'?'cutTransition':'autoTransition','set',[]),350),done.push(sc.take.toUpperCase());
+ sceneMsg='Ran “'+sc.name+'”: '+(done.join(' · ')||'nothing set in this scene');logRaw('<b>scene</b> '+esc(sc.name));render()}
+function pScenes(){const list=scenes();
+ if(sceneEdit){const e=sceneEdit,opt=(v,l,cur)=>`<option value="${esc(String(v))}" ${String(cur??'')===String(v)?'selected':''}>${esc(l)}</option>`,pages=load('gsr-webpages',[]);
+  return `<section class="panel"><div class="ph"><h2>${e.i<0?'NEW SCENE':'EDIT SCENE'}</h2></div>
+  <div class="scform">
+   <label>Name<input type="text" data-keep id="sc_name" maxlength="30" value="${esc(e.name||'')}" placeholder="e.g. Sermon"></label>
+   <label>Multi Source layout<select id="sc_layout">${opt('','— no change —',e.layout)}${msLayoutNames().map(n=>opt(n,n,e.layout)).join('')}</select></label>
+   <label>Preview source<select id="sc_pvw">${opt('','— no change —',e.pvw)}${sw.m.src.map((n,i)=>opt(i,(i+1)+' · '+n,e.pvw)).join('')}</select></label>
+   <label>Camera<select id="sc_cam">${opt('','— none —',e.cam)}${cams.map(c=>opt(c.id,c.name,e.cam)).join('')}</select></label>
+   <label>Camera preset<select id="sc_preset">${opt('','— no change —',e.preset)}${Array.from({length:16},(_,k)=>opt(k+1,'Preset '+(k+1),e.preset)).join('')}</select></label>
+   <label>Follow (auto-tracking)<select id="sc_track">${opt('','— no change —',e.track)}${opt('on','Turn on',e.track)}${opt('off','Turn off',e.track)}</select></label>
+   <label>Lower-third page<select id="sc_page">${opt('','— no change —',e.page)}${pages.map((p,i)=>opt(i,p.name,e.page)).join('')}</select></label>
+   <label>DSK<select id="sc_dsk">${opt('','— no change —',e.dsk)}${sw.s.dsk.map((_,i)=>opt(i+':1','DSK '+(i+1)+' on air',e.dsk)+opt(i+':0','DSK '+(i+1)+' off',e.dsk)).join('')}</select></label>
+   <label>Then<select id="sc_take">${opt('','Stay on Preview',e.take)}${opt('cut','CUT to Program',e.take)}${opt('auto','AUTO to Program',e.take)}</select></label>
+  </div>
+  <div class="row" style="gap:6px">${e.i>=0?'<button data-act="scdel" class="ftb">Delete scene</button>':''}<span style="flex:1"></span><button data-act="sccancel">Cancel</button><button data-act="scsave" class="on-green">Save scene</button></div></section>`}
+ return `<section class="panel"><div class="ph"><h2>SCENES</h2><button data-act="scnew">＋ New scene</button></div>
+  ${list.length?`<div class="scgrid">${list.map((sc,i)=>`<button data-act="scrun" data-i="${i}" class="scbtn" title="Right-click to edit">${esc(sc.name)}<small>${esc(sceneSummary(sc))}</small></button>`).join('')}</div>`
+   :'<span class="hint">A scene sets several things with one press: a Multi Source layout, the preview source, a camera preset, follow on/off, a lower third and a DSK, then CUT or AUTO if you want. Make one with ＋ New scene.</span>'}
+  ${sceneMsg?`<span class="hint">${esc(sceneMsg)}</span>`:''}${list.length?'<span class="hint">Right-click a scene to edit or delete it. Scenes also work on the Stream Deck.</span>':''}</section>`}
+function sceneSummary(sc){const c=camById(sc.cam),pg=load('gsr-webpages',[])[+sc.page],a=[];
+ if(sc.layout)a.push(sc.layout.replace('★ ',''));if(sc.pvw!==''&&sc.pvw!==undefined)a.push('PVW '+(sw.m.src[+sc.pvw]||''));
+ if(c&&+sc.preset>0)a.push(c.name+' P'+sc.preset);if(c&&sc.track)a.push('follow '+sc.track);if(sc.page!==''&&sc.page!==undefined&&pg)a.push(pg.name);
+ if(sc.dsk){const[n,on]=String(sc.dsk).split(':');a.push('DSK'+(+n+1)+(on==='1'?' on':' off'))}if(sc.take)a.push(sc.take.toUpperCase());return a.join(' · ')}
+document.addEventListener('contextmenu',e=>{const b=e.target.closest&&e.target.closest('[data-act=scrun]');if(!b)return;e.preventDefault();const i=+b.dataset.i;sceneEdit={...scenes()[i],i};render()});
 function pKeys(){const s=sw.s;
  const b=(arr,kind,lab)=>arr.map((on,i)=>`<button data-act="${kind}" data-i="${i}" class="${on?'on-red':''}" aria-pressed="${on}">${lab} ${i+1}${on?' · ON':''}</button>`).join('');
  return `<section class="panel"><div class="ph"><h2>OVERLAYS ON AIR</h2></div>
@@ -872,7 +922,7 @@ function pMs(tabs){const s=sw.s,T=s.ms[s.msTpl],wins=T.wins;if(msSel>=wins.lengt
  const num=(lab,f,val,min,max,step)=>`<label class="slid"><span>${lab}</span><input type="range" data-msf="${f}" min="${min}" max="${max}" step="${step}" value="${val}" ${msLocked(msSel)?'disabled':''}><b>${(+val).toFixed(step<1?1:0)}</b></label>`;
  const presets=msPresets();
  return `<section class="panel wide"><div class="ph"><h2>MULTIVIEW & MULTI SOURCE</h2></div>${tabs}
- <div class="tplgrid"><button data-act="mssavenew" class="tpl savenew" title="Save the windows as they are now as a new layout"><span class="mini plus" aria-hidden="true">＋</span><small>Save as new</small></button>${msPresets().map((t,k)=>`<button data-act="msload" data-i="${k}" class="tpl mine" title="My layout: ${esc(t.name)}">
+ <div class="tplgrid"><button data-act="msundo" class="tpl undo" title="Undo (Ctrl+Z)" ${msUndo.length?'':'disabled'}><span class="mini plus" aria-hidden="true">↶</span><small>Undo</small></button><button data-act="msredo" class="tpl undo" title="Redo (Ctrl+Y)" ${msRedo.length?'':'disabled'}><span class="mini plus" aria-hidden="true">↷</span><small>Redo</small></button><button data-act="mssavenew" class="tpl savenew" title="Save the windows as they are now as a new layout"><span class="mini plus" aria-hidden="true">＋</span><small>Save as new</small></button>${msPresets().map((t,k)=>`<button data-act="msload" data-i="${k}" class="tpl mine" title="My layout: ${esc(t.name)}">
   <span class="mini">${(t.wins||[]).filter(x=>x.on).map(x=>{const g=msBox(x),c=x.crop||{l:0,r:0,t:0,b:0};return `<i style="left:${g.l+g.s*c.l/100}%;top:${g.t+g.s*c.t/100}%;width:${g.s*(100-c.l-c.r)/100}%;height:${g.s*(100-c.t-c.b)/100}%"></i>`}).join('')}</span><small>★ ${esc(t.name)}</small></button>`).join('')}${msPresets().length?'<span class="tplsep" aria-hidden="true"></span>':''}${(sw.real?MS_TEMPLATES:s.ms).map((t,i)=>sw.real&&msHidden().includes(t.name)?'':`<button data-act="mstpl" data-i="${i}" class="tpl ${!sw.real&&s.msTpl===i?'on':''}" aria-pressed="${!sw.real&&s.msTpl===i}" title="${esc(t.name)}">
   <span class="mini">${t.wins.filter(x=>x.on).map(x=>{const g=msBox(x),c=x.crop;return `<i style="left:${g.l+g.s*c.l/100}%;top:${g.t+g.s*c.t/100}%;width:${g.s*(100-c.l-c.r)/100}%;height:${g.s*(100-c.t-c.b)/100}%"></i>`}).join('')}</span><small>${i+1}. ${esc(t.name)}</small></button>`).join('')}</div>
  <div class="msfit"><div style="display:flex;flex-direction:column;gap:6px;min-width:0">
@@ -880,6 +930,7 @@ function pMs(tabs){const s=sw.s,T=s.ms[s.msTpl],wins=T.wins;if(msSel>=wins.lengt
   <span class="stagelab">Background: ${esc(msFillNames()[T.fill]||'')}</span></div>
   <p class="hint" style="margin:0">Drag a window to move it · orange corner, or click it and use the mouse wheel, to resize · double-click to centre · the lock above a window stops accidental moves (clicking a layout still changes it). Take “Multi Source” to Program to put it on air.</p>
   ${sw.real?'':`<div class="row"><label class="hint" for="msname">Template name</label><input type="text" id="msname" value="${esc(T.name)}" maxlength="20" style="flex:1 1 160px"><button data-act="msrestore" class="ftb">Restore template</button></div>`}
+  <div class="row"><label class="hint" for="livecam">Live picture</label>${liveCan()?`<select id="livecam" style="flex:1 1 180px"><option value="">Off</option>${liveDevs.map(d=>`<option value="${esc(d.id)}" ${liveVid&&liveChoice()===d.id?'selected':''}>${esc(d.label)}</option>`).join('')}<option value="?find">${liveDevs.length?'Look for video devices again…':'Find video devices…'}</option></select>`:'<span class="hint" style="margin:0">Works on the booth computer, where the GoStream\'s USB cable is plugged in.</span>'}${liveErr?`<span class="hint" style="margin:0;color:var(--pgm)">${esc(liveErr)}</span>`:''}</div>
   <div class="row"><label class="hint" for="msfill">Background</label><select id="msfill">${msFillNames().map((f,i)=>`<option value="${i}" ${T.fill===i?'selected':''}>${esc(f)}</option>`).join('')}</select>
    <div class="seg" role="group" aria-label="Place in">${['Background','Foreground'].map(p=>`<button data-act="msplace" data-v="${p}" class="${T.placeIn===p?'on-white':''}">${p}</button>`).join('')}</div>
    ${sw.real&&!sw.has('multiSourceControlStyle')?'':`<label class="hint" for="msstyle">Fit sources</label><select id="msstyle">${MS_STYLES.map((f,i)=>`<option value="${i}" ${T.style===i?'selected':''}>${esc(f)}</option>`).join('')}</select>`}</div>
@@ -918,7 +969,7 @@ function pMs(tabs){const s=sw.s,T=s.ms[s.msTpl],wins=T.wins;if(msSel>=wins.lengt
    <label class="slid"><span>Animate over</span><input type="range" id="animdur" min="0.5" max="5" step="0.5" value="${load('gsr-animdur',1.5)}"><b id="animdurv">${load('gsr-animdur',1.5)} s</b></label>`}
   </div>
  </div></div></section>`}
-const PANEL_FN={mv:pMv,switch:pSwitch,trans:pTrans,keys:pKeys,web:pWeb,ptz:pPtz,audio:pAudio};
+const PANEL_FN={scenes:pScenes,mv:pMv,switch:pSwitch,trans:pTrans,keys:pKeys,web:pWeb,ptz:pPtz,audio:pAudio};
 /* Live updates redraw the screen; keep whatever is being typed (and the cursor) across redraws */
 function keepTyping(fn){const vals={},a=document.activeElement,fid=a&&a.id&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.type!=='range'?a.id:null;
  let s0=null,s1=null;if(fid){try{s0=a.selectionStart;s1=a.selectionEnd}catch(e){}}
@@ -926,7 +977,23 @@ function keepTyping(fn){const vals={},a=document.activeElement,fid=a&&a.id&&/^(I
  fn();
  Object.entries(vals).forEach(([id,v])=>{const el=$(id);if(el&&el.value!==v)el.value=v});
  if(fid){const el=$(fid);if(el&&document.activeElement!==el){el.focus();try{if(s0!==null)el.setSelectionRange(s0,s1)}catch(e){}}}}
-function render(){if(typeof msHeld!=='undefined'&&msHeld>=0){render.later=true;return}render.later=false;keepTyping(renderNow)}
+/* ---------- Live picture: a USB video device (e.g. the GoStream's USB-C output) shown behind the Multi Source boxes ----------
+   Only where the device is plugged in (the booth computer); chosen per computer. */
+let liveVid=null,liveStream=null,liveDevs=[],liveErr='';
+const liveCan=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+const liveSaved=()=>{try{const v=JSON.parse(localStorage.getItem('gsr-livecam2')||'null');return v&&typeof v==='object'?v:null}catch(e){return null}};
+const liveChoice=()=>{const v=liveSaved();if(!v)return '';const d=liveDevs.find(x=>x.id===v.id)||liveDevs.find(x=>v.label&&x.label===v.label);return d?d.id:''};
+async function liveList(ask){if(!liveCan())return;try{if(ask){const t=await navigator.mediaDevices.getUserMedia({video:true,audio:false});t.getTracks().forEach(x=>x.stop())}
+ liveDevs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput').map((d,k)=>({id:d.deviceId,label:d.label||('Video device '+(k+1))}));liveErr=''}catch(e){liveErr='Could not open video devices: '+(e&&e.message||e)}render()}
+function liveStop(){if(liveStream)liveStream.getTracks().forEach(t=>t.stop());liveStream=null;if(liveVid){liveVid.srcObject=null;liveVid.remove()}liveVid=null}
+async function liveStart(id){liveStop();if(!id||!liveCan()){render();return}
+ try{liveStream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:id},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:false});
+  liveVid=document.createElement('video');liveVid.className='live';liveVid.muted=true;liveVid.autoplay=true;liveVid.playsInline=true;liveVid.srcObject=liveStream;liveErr=''}
+ catch(e){liveErr='Could not open that video device: '+(e&&e.message||e);liveStop()}render()}
+function liveAttach(){const st=document.getElementById('stage');if(!st)return;st.classList.toggle('haslive',!!liveVid);if(!liveVid)return;
+ if(liveVid.parentNode!==st){st.insertBefore(liveVid,st.firstChild);const p=liveVid.play();if(p&&p.catch)p.catch(()=>{})}}
+if(liveCan()&&liveSaved())setTimeout(()=>liveList(false).then(()=>{const id=liveChoice();if(id)liveStart(id)}),300);
+function render(){if(typeof msHeld!=='undefined'&&msHeld>=0){render.later=true;return}render.later=false;keepTyping(renderNow);liveAttach()}
 function renderNow(){if(!sw){renderConnectNow();return}
  $('demobadge').style.display=sw.real?'none':'';$('log').style.display=showLog()?'':'none';
  if(PANEL_ONLY){const s=sw.s;const cols0=L.cols==='auto'?(sw.m.src.length>8?6:sw.m.src.length>6?4:sw.m.src.length):+L.cols;
@@ -1009,7 +1076,8 @@ document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)ret
 
 /* ---------- Events ---------- */
 let holdT=null;
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.act,i=+b.dataset.i,s=sw&&sw.s;
+const MS_UNDO_ACTS=new Set(['msshape','msfill','msall','mseye','mssrc','msswatch','msplace']);
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.act,i=+b.dataset.i,s=sw&&sw.s;if(MS_UNDO_ACTS.has(a)&&s&&s.ms)msSnap();
  if(b.dataset.set){let v=b.dataset.v;if(v==='true')v=true;if(v==='false')v=false;L[b.dataset.set]=v;keep();render();return}
  if(b.dataset.pop&&canRealWindows()){if(openPanelWindow(b.dataset.pop))return}
  if(b.dataset.pop){const p=b.dataset.pop,r=b.closest('section').getBoundingClientRect();L.float[p]={x:Math.round(Math.min(r.left+24,innerWidth-r.width/2)),y:Math.round(Math.max(72,r.top+24)),w:Math.round(Math.min(r.width,innerWidth*.6)),z:topZ()+1};keep();render();return}
@@ -1079,6 +1147,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
    if(msFolder()){const L={name:n,wins:JSON.parse(JSON.stringify(s.ms[s.msTpl].wins))};apiCmd({type:'layoutSave',name:n,text:JSON.stringify(msExportObj([L]),null,2)}).then(r=>{msImportMsg=r&&r.ok?'Saved “'+n+'” to the layouts folder.':'Could not save: '+((r&&r.error)||'no answer from the booth computer');render()});$('presetname').value='';break}
    const ps=msPresets();
    ps.push({name:n,wins:JSON.parse(JSON.stringify(s.ms[s.msTpl].wins))});save('gsr-mspresets',ps);logRaw('<b>saved</b> layout “'+esc(n)+'” on this device');render();break}
+  case'msundo':msStep(true);break;
+  case'msredo':msStep(false);break;
+  case'scrun':runScene(scenes()[i]);break;
+  case'scnew':sceneEdit={i:-1,name:'',layout:'',pvw:'',cam:'',preset:'',track:'',page:'',dsk:'',take:''};render();break;
+  case'sccancel':sceneEdit=null;render();break;
+  case'scdel':if(sceneEdit&&sceneEdit.i>=0&&confirm('Delete the scene “'+(sceneEdit.name||'')+'”?')){const l=scenes().slice();l.splice(sceneEdit.i,1);save('gsr-scenes',l);sceneEdit=null;render()}break;
+  case'scsave':{const v=id=>{const el=$(id);return el?el.value:''};const sc={name:v('sc_name').trim().slice(0,30)||'Scene',layout:v('sc_layout'),pvw:v('sc_pvw'),cam:v('sc_cam'),preset:v('sc_preset'),track:v('sc_track'),page:v('sc_page'),dsk:v('sc_dsk'),take:v('sc_take')};
+   const l=scenes().slice();if(sceneEdit.i>=0)l[sceneEdit.i]=sc;else l.push(sc);save('gsr-scenes',l);sceneEdit=null;sceneMsg='Saved scene “'+sc.name+'”.';render();break}
   case'mssavenew':msSaveNewPop(b);break;
   case'msopenfolder':apiCmd({type:'layoutsOpen'}).then(r=>{if(!r||!r.ok){msImportMsg='The folder can only be opened on the booth computer.';render()}});break;
   case'msimport':{const f=$('msimportfile');if(f){f.value='';f.click()}break}
@@ -1118,7 +1194,7 @@ function msBusy(i,id){return (msHeld===+i||Date.now()<msHeldUntil)&&msHeldF.has(
 function msLive(i,f,v){if(!sw)return;msLiveQ.set(f+'|'+i,[f,i,v]);msHeldF.add(f);if(!msLiveT)msLiveT=setTimeout(msLiveFlush,50)}
 function msLiveFlush(){clearTimeout(msLiveT);msLiveT=null;const last=msLiveFlush.sent||(msLiveFlush.sent=new Map());
  msLiveQ.forEach(([f,i,v],k)=>{if(last.get(k)!==v){last.set(k,v);sw.send(f,'set',[i,v])}});msLiveQ.clear()}
-function msHold(i){msHeld=i}
+function msHold(i){if(msHeld!==i)msSnap();msHeld=i}
 function msRelease(){msLiveFlush();if(msLiveFlush.sent)msLiveFlush.sent.clear();msHeld=-1;if(render.later)render();msHeldUntil=Date.now()+600;setTimeout(()=>{if(msHeld<0)msHeldF.clear()},650)}
 function msRedraw(i){const w=sw.s.ms[sw.s.msTpl].wins[i],el=document.querySelector('[data-win="'+i+'"]');if(el)el.setAttribute('style',msWinStyle(w))}
 document.addEventListener('pointerdown',e=>{const sl=e.target.closest&&e.target.closest('input[data-msf]');if(sl&&sw){msHold(msSel);const rel=()=>{removeEventListener('pointerup',rel);removeEventListener('pointercancel',rel);msRelease()};addEventListener('pointerup',rel);addEventListener('pointercancel',rel)}},true);
@@ -1136,7 +1212,8 @@ document.addEventListener('pointerdown',e=>{const w=e.target.closest('[data-win]
  addEventListener('pointermove',mv);addEventListener('pointerup',up)});
 document.addEventListener('wheel',e=>{const w=e.target.closest('[data-win]');if(!w||!sw)return;if(+w.dataset.win!==msSel||msLocked(+w.dataset.win))return;e.preventDefault();const i=+w.dataset.win,win=sw.s.ms[sw.s.msTpl].wins[i];
  win.size+=e.deltaY<0?2:-2;clampW(win);msRedraw(i);msHold(i);msLive(i,'multiSourceWindowSize',win.size);clearTimeout(w._t);w._t=setTimeout(msRelease,250)},{passive:false});
-document.addEventListener('dblclick',e=>{const w=e.target.closest('[data-win]');if(!w||!sw)return;if(msLocked(+w.dataset.win))return;const i=+w.dataset.win;sw.send('multiSourceWindowXPosition','set',[i,0]);sw.send('multiSourceWindowYPosition','set',[i,0])});
+document.addEventListener('pointerdown',e=>{if(e.target&&e.target.id==='bcol')msSnap()},true);
+document.addEventListener('dblclick',e=>{const w=e.target.closest('[data-win]');if(!w||!sw)return;if(msLocked(+w.dataset.win))return;const i=+w.dataset.win;msSnap();sw.send('multiSourceWindowXPosition','set',[i,0]);sw.send('multiSourceWindowYPosition','set',[i,0])});
 document.addEventListener('input',e=>{const t=e.target;if(!sw)return;
  if(t.dataset&&t.dataset.msf){const lab=t.parentNode.querySelector('b');if(lab)lab.textContent=(+t.value).toFixed(+t.step<1?1:0);
   const w=sw.s.ms[sw.s.msTpl].wins[msSel],f=t.dataset.msf;if(f.startsWith('crop.'))w.crop[f.slice(5)]=+t.value;else w[f]=+t.value;msRedraw(msSel);msHold(msSel);msLive(msSel,MSF[f],+t.value)}
@@ -1146,12 +1223,23 @@ document.addEventListener('change',e=>{const t=e.target;if(!sw)return;
  if(t.dataset&&t.dataset.msf){msLive(msSel,MSF[t.dataset.msf],+t.value);msRelease()}
  if(t.id==='msname'&&t.value.trim())sw.send('multiSourceName','set',[sw.s.msTpl,t.value.trim().slice(0,20)]);
  if(t.id==='bcol'){const w=sw.s.ms[sw.s.msTpl].wins[msSel];['bh','bs','bb','bw'].forEach(k=>sw.send(MSF[k],'set',[msSel,w[k]]))}
+ if(t.id==='livecam'){if(t.value==='?find'){t.value=liveVid?liveChoice():'';liveList(true)}else{const d=liveDevs.find(x=>x.id===t.value);try{t.value?localStorage.setItem('gsr-livecam2',JSON.stringify({id:t.value,label:d?d.label:''})):localStorage.removeItem('gsr-livecam2')}catch(e){}liveStart(t.value)}}
  if(t.id==='msfill')sw.send('multiSourceFillSource','set',[+t.value]);
  if(t.id==='msstyle')sw.send('multiSourceControlStyle','set',[+t.value]);
  if(t.id==='animdur')save('gsr-animdur',+t.value)});
 /* Apply a saved layout: instantly, or animated by stepping positions over time (each step is a normal set command). */
 let msAnimT=null;
-function msApply(p,dur){const s=sw.s,T=s.ms[s.msTpl],from=JSON.parse(JSON.stringify(T.wins));cancelAnimationFrame(msAnimT);
+/* ---------- Undo / redo for Multi Source (Ctrl+Z, Ctrl+Y) ----------
+   A copy of the 4 windows is kept before every change: drags, resizes, wheel, sliders, shapes, sources, show/hide, layouts. */
+const msUndo=[],msRedo=[];
+const msNow=()=>JSON.stringify(sw.s.ms[sw.s.msTpl].wins);
+function msSnap(){if(!sw||!sw.s||!sw.s.ms)return;const w=msNow();if(msUndo[msUndo.length-1]===w)return;msUndo.push(w);if(msUndo.length>60)msUndo.shift();msRedo.length=0;msUndoBtns()}
+function msUndoBtns(){const u=document.querySelector('[data-act=msundo]'),r=document.querySelector('[data-act=msredo]');if(u)u.disabled=!msUndo.length;if(r)r.disabled=!msRedo.length}
+function msStep(back){const from=back?msUndo:msRedo,to=back?msRedo:msUndo;if(!from.length)return;let w=from.pop();const cur=msNow();if(w===cur&&from.length)w=from.pop();if(w===cur){msUndoBtns();return}
+ to.push(cur);msApply({name:back?'undo':'redo',wins:JSON.parse(w)},0,true);render()}
+document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||!sw||!sw.s||!sw.s.ms)return;const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))&&t.type!=='range')return;
+ const k=e.key.toLowerCase();if(k==='z'&&!e.shiftKey){e.preventDefault();msStep(true)}else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();msStep(false)}});
+function msApply(p,dur,fromHistory){const s=sw.s,T=s.ms[s.msTpl];if(!fromHistory)msSnap();const from=JSON.parse(JSON.stringify(T.wins));cancelAnimationFrame(msAnimT);
  const skip=i=>false;
  const final=()=>p.wins.forEach((w,i)=>{if(skip(i))return;['on','src','size','x','y','radius','bw','bh','bs','bb'].forEach(k=>{if(T.wins[i][k]!==w[k]||!dur)sw.send(MSF[k]||(k==='on'?'multiSourceWindowEnable':'multiSourceWindowSource'),'set',[i,k==='on'?(w.on?1:0):w[k]])});
   ['l','r','t','b'].forEach(c=>sw.send(MSF['crop.'+c],'set',[i,w.crop[c]]))});

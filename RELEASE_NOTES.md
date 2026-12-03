@@ -1,4 +1,10 @@
-GoStream Remote 1.3.1
+GoStream Remote 1.4.0
+
+**New in 1.4.0**
+- **Scenes:** one button does several things at once (layout, preview source, camera preset, follow, lower third, DSK, then CUT or AUTO). Make them in the new Scenes panel; they also work on the Stream Deck.
+- **Undo / redo** in Multi Source: Ctrl+Z and Ctrl+Y, or the ↶ ↷ buttons in the top row.
+- **Live picture:** choose the GoStream's USB video under "Live picture" and see the real picture behind the Multi Source boxes (on the booth computer).
+- **Stream Deck XL profile** included: the Stream Deck app offers "GoStream Remote XL" when you install the plugin.
 
 **New in 1.3.1:** **＋ Save as new** at the start of the Multi Source top row: click a layout, change it, then save it as a new layout in one step.
 

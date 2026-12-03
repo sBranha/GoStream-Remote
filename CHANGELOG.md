@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+- Scenes: one button sets a Multi Source layout, the preview source, a camera preset, camera follow on/off, a lower-third page and a DSK, then CUT or AUTO. Shared on every screen; right-click to edit. New Scenes panel (top of the page) and a Scene key on the Stream Deck.
+- Undo and redo for Multi Source (Ctrl+Z / Ctrl+Y and buttons in the top row): drags, resizes, wheel, sliders, shapes, sources, show/hide and layouts.
+- Live picture: pick a USB video device (the GoStream's USB-C output) and the real picture shows behind the Multi Source boxes on the booth computer; remembered per computer. Mac asks for camera access the first time.
+- Stream Deck XL profile "GoStream Remote XL" ships with the plugin; the Stream Deck app offers it on install (32 keys: preview, cameras, lower thirds, DSK/key, scenes, record/stream, program).
+- Android: the build signs with a permanent key once the ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASSWORD secrets are set, so later updates install over the top.
+
 ## 1.3.1
 - Multi Source: "＋ Save as new" at the start of the top row saves the windows as they are now as a new layout, with a suggested name like "Quad (edited)".
 

@@ -1,7 +1,7 @@
 {
   "name": "gostream-remote",
   "productName": "GoStream Remote",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "description": "Control any OSEE GoStream switcher (Deck, Duet, Duet 8 ISO, Omni 12 ISO) and PTZOptics cameras from Windows, Mac and Android.",
   "main": "src/main.js",
   "author": "sBranha",
@@ -60,7 +60,8 @@
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
       "extendInfo": {
-        "NSLocalNetworkUsageDescription": "GoStream Remote uses the local network to control the GoStream switcher and PTZ cameras, and to let phones and other computers control them."
+        "NSLocalNetworkUsageDescription": "GoStream Remote uses the local network to control the GoStream switcher and PTZ cameras, and to let phones and other computers control them.",
+        "NSCameraUsageDescription": "GoStream Remote shows the GoStream switcher's USB video output behind the Multi Source editor."
       },
       "minimumSystemVersion": "10.15"
     },

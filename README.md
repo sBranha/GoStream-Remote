@@ -88,7 +88,7 @@ The `streamdeck/com.sbranha.gostreamremote.sdPlugin` folder is a plugin for the 
 
 The plugin talks to the GoStream Remote booth computer (it does not talk to the switcher directly), so the switcher, cameras, saved lower-third pages and saved Multi Source layouts are the same as in the app. It looks on the same computer first, then on the network (UDP 47833), or uses the address typed under **Booth computer** in any key's settings.
 
-Suggested Stream Deck XL layout (8 × 4):
+The plugin includes a ready-made profile, **GoStream Remote XL**, that the Stream Deck app offers when the plugin is installed (rebuild it with `python3 tools/make_streamdeck_profile.py`). Its layout (8 × 4), with Scene 1–3 where the layout keys were:
 
 | | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
@@ -98,3 +98,11 @@ Suggested Stream Deck XL layout (8 × 4):
 | Row 4 | Record Program | Record ISO | Stop | Go live | Program 1 | Program 2 | Program 3 | Program 4 |
 
 Test: `node --test test/streamdeck.test.js` runs the plugin against a pretend Stream Deck app, the booth server and a pretend GoStream.
+
+
+## Scenes, undo, live picture, layouts folder (1.3–1.4)
+
+- **Scenes** (store key `gsr-scenes`): each step optional, run in this order: Multi Source layout, preview source, camera follow off, camera preset, camera follow on, lower-third page, DSK, then CUT/AUTO.
+- **Undo/redo** keeps up to 60 copies of the four Multi Source windows on each screen.
+- **Live picture** uses `getUserMedia`, so it works on the booth computer (localhost); the Electron app allows camera access only for its own local pages.
+- **Layouts folder**: `Documents/GoStream Remote/Layouts` on the booth computer (`src/layouts.js`). Every `.json` (GoStream Remote) or `.vumspreset` (VU GoStream Controller) file there is a layout in the top row.
