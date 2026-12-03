@@ -1,0 +1,282 @@
+'use strict';
+/*
+ * Booth-computer side of GoStream Remote. Plain Node, no dependencies, so it can be tested
+ * without Electron.
+ *  - talks to the GoStream switcher (one shared TCP connection) and the PTZ cameras
+ *  - serves the control screen to this computer, other computers and phones
+ *  - keeps shared settings (saved layouts, cameras, source names) in one file, so every
+ *    screen sees the same ones
+ *
+ * HTTP API (POSTs need the header X-GSR: 1, plus X-PIN when a PIN is set):
+ *   GET  /api/info    -> { app, name, version, pinRequired }
+ *   GET  /api/check   -> 200 if the PIN is right
+ *   GET  /api/events  -> Server-Sent Events: status, found, scan, store, gsp
+ *   POST /api/cmd     -> { type: 'gsp' | 'connect' | 'disconnect' | 'scan' | 'visca' | 'camhttp' | 'store', ... }
+ */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { Switcher } = require('./switcher');
+const finder = require('./finder');
+const cameras = require('./cameras');
+const gsp = require('./gsp');
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json',
+};
+const STORE_KEY = /^[a-zA-Z0-9_.:-]{1,80}$/;
+
+function createHost(opts) {
+  const uiDir = path.resolve(opts.uiDir);
+  const switcher = opts.switcher || new Switcher();
+  const find = opts.find || finder.findSwitchers;
+  const clients = new Set();
+  const failedPins = new Map();
+  let found = [];
+  let scanning = false;
+  let store = {};
+
+  // ---------- shared settings file ----------
+  function loadStore() {
+    if (!opts.storeFile) return;
+    try {
+      store = JSON.parse(fs.readFileSync(opts.storeFile, 'utf8')) || {};
+    } catch (e) {
+      store = {};
+    }
+  }
+  let saveTimer = null;
+  function saveStore() {
+    if (!opts.storeFile) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try {
+        fs.mkdirSync(path.dirname(opts.storeFile), { recursive: true });
+        fs.writeFileSync(opts.storeFile, JSON.stringify(store, null, 1));
+      } catch (e) {
+        console.error('Could not save shared settings', e);
+      }
+    }, 300);
+  }
+  loadStore();
+
+  // ---------- events to every screen ----------
+  function broadcast(event, data) {
+    const msg = 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n';
+    clients.forEach((res) => res.write(msg));
+  }
+  switcher.on('message', (m) => broadcast('gsp', m));
+  switcher.on('status', (s) => {
+    broadcast('status', s);
+    if (opts.onStatus) opts.onStatus(s);
+    if (s.connected && s.ip) {
+      store.lastSwitcher = { ip: s.ip, port: s.port, name: s.name };
+      saveStore();
+    }
+  });
+
+  async function scan() {
+    if (scanning) return;
+    scanning = true;
+    broadcast('scan', { scanning: true });
+    try {
+      found = await find(
+        (list) => {
+          found = list;
+          broadcast('found', found);
+        },
+        { onProgress: (done, total) => broadcast('scan', { scanning: true, done, total }) }
+      );
+      broadcast('found', found);
+    } catch (e) {
+      console.error('Switcher search failed', e);
+    }
+    scanning = false;
+    broadcast('scan', { scanning: false });
+  }
+
+  // ---------- http ----------
+  function pinOk(req, url) {
+    const pin = opts.getPin ? String(opts.getPin() || '') : '';
+    if (!pin) return true;
+    const ip = req.socket.remoteAddress || '';
+    if (ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1') return true; // the booth computer itself
+    const f = failedPins.get(ip);
+    if (f && f.until > Date.now()) return false;
+    const given = String(req.headers['x-pin'] || url.searchParams.get('pin') || '');
+    if (given === pin) {
+      failedPins.delete(ip);
+      return true;
+    }
+    const count = (f ? f.count : 0) + 1;
+    failedPins.set(ip, { count, until: count >= 5 ? Date.now() + 30000 : 0 });
+    return false;
+  }
+
+  function send(res, status, body, type) {
+    res.writeHead(status, {
+      'Content-Type': type || 'application/json',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+  }
+
+  function serveFile(res, rel) {
+    const file = path.resolve(uiDir, '.' + path.sep + rel);
+    if (!file.startsWith(uiDir + path.sep)) return send(res, 404, { error: 'not found' });
+    const type = TYPES[path.extname(file).toLowerCase()];
+    if (!type) return send(res, 404, { error: 'not found' });
+    fs.readFile(file, (err, data) => (err ? send(res, 404, { error: 'not found' }) : send(res, 200, data, type)));
+  }
+
+  async function runCommand(cmd) {
+    switch (cmd.type) {
+      case 'gsp': {
+        if (typeof cmd.id !== 'string' || !/^[A-Za-z0-9_]{1,60}$/.test(cmd.id)) return { ok: false, error: 'bad id' };
+        const t = cmd.t === 'get' ? 'get' : 'set';
+        if (cmd.value !== undefined && !Array.isArray(cmd.value)) return { ok: false, error: 'bad value' };
+        return { ok: switcher.send(cmd.id, t, cmd.value) };
+      }
+      case 'connect': {
+        const ip = String(cmd.ip || '').trim();
+        if (!/^[a-zA-Z0-9.\-]{1,100}$/.test(ip)) return { ok: false, error: 'That address does not look right.' };
+        switcher.connect(ip, Number(cmd.port) || gsp.DEFAULT_PORT, String(cmd.name || '').slice(0, 60));
+        return { ok: true };
+      }
+      case 'disconnect':
+        switcher.disconnect();
+        if (store.lastSwitcher) {
+          delete store.lastSwitcher;
+          saveStore();
+        }
+        return { ok: true };
+      case 'scan':
+        scan();
+        return { ok: true };
+      case 'visca': {
+        const err = cameras.sendVisca(String(cmd.ip || ''), cmd.port, cmd.proto === 'tcp' ? 'tcp' : 'udp', cmd.bytes);
+        return err ? { ok: false, error: err } : { ok: true };
+      }
+      case 'camhttp':
+        return cameras.cameraHttp(String(cmd.ip || ''), String(cmd.path || ''));
+      case 'store': {
+        if (!STORE_KEY.test(String(cmd.key || ''))) return { ok: false, error: 'bad key' };
+        if (cmd.value === null || cmd.value === undefined) delete store[cmd.key];
+        else store[cmd.key] = cmd.value;
+        saveStore();
+        broadcast('store', { key: cmd.key, value: cmd.value === undefined ? null : cmd.value });
+        return { ok: true };
+      }
+      default:
+        return { ok: false, error: 'unknown command' };
+    }
+  }
+
+  const server = http.createServer((req, res) => {
+    let url;
+    try {
+      url = new URL(req.url, 'http://localhost');
+    } catch (e) {
+      return send(res, 400, { error: 'bad request' });
+    }
+    const p = url.pathname;
+
+    if (req.method === 'GET' && p === '/api/info') {
+      return send(res, 200, {
+        app: 'gostream-remote',
+        name: opts.getName ? opts.getName() : 'GoStream Remote',
+        version: opts.version || '',
+        pinRequired: !!(opts.getPin && opts.getPin()),
+        addresses: opts.getAddresses ? opts.getAddresses() : [],
+        port: server.address() ? server.address().port : 0,
+      });
+    }
+    if (req.method === 'GET' && p === '/api/check') {
+      return pinOk(req, url) ? send(res, 200, { ok: true }) : send(res, 401, { error: 'wrong PIN' });
+    }
+    if (req.method === 'GET' && p === '/api/events') {
+      if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+      res.write('retry: 2000\n\n');
+      res.write('event: store\ndata: ' + JSON.stringify({ all: store }) + '\n\n');
+      res.write('event: found\ndata: ' + JSON.stringify(found) + '\n\n');
+      res.write('event: scan\ndata: ' + JSON.stringify({ scanning }) + '\n\n');
+      res.write('event: status\ndata: ' + JSON.stringify(switcher.status()) + '\n\n');
+      switcher.snapshot().forEach((m) => res.write('event: gsp\ndata: ' + JSON.stringify(m) + '\n\n'));
+      clients.add(res);
+      const ping = setInterval(() => res.write(': ping\n\n'), 15000);
+      req.on('close', () => {
+        clearInterval(ping);
+        clients.delete(res);
+      });
+      return;
+    }
+    if (req.method === 'POST' && p === '/api/cmd') {
+      if (req.headers['x-gsr'] !== '1') return send(res, 403, { error: 'forbidden' });
+      if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
+      let body = '';
+      let tooBig = false;
+      req.on('data', (chunk) => {
+        body += chunk;
+        if (body.length > 256 * 1024) {
+          tooBig = true;
+          req.destroy();
+        }
+      });
+      req.on('end', async () => {
+        if (tooBig) return;
+        let cmd;
+        try {
+          cmd = JSON.parse(body);
+        } catch (e) {
+          return send(res, 400, { error: 'bad json' });
+        }
+        if (!cmd || typeof cmd.type !== 'string') return send(res, 400, { error: 'bad command' });
+        send(res, 200, await runCommand(cmd));
+      });
+      return;
+    }
+    if (req.method === 'GET') {
+      if (p === '/' || p === '/index.html') return serveFile(res, 'index.html');
+      const name = p.replace(/^\/+/, '');
+      if (/^[a-z0-9_-]+\.(js|css|svg|png|ico|json|webmanifest)$/i.test(name)) return serveFile(res, name);
+    }
+    send(res, 404, { error: 'not found' });
+  });
+
+  return {
+    switcher,
+    listen(port, host) {
+      return new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(port, host || '0.0.0.0', () => {
+          server.removeListener('error', reject);
+          // Reconnect to the switcher used last time, and look for switchers in the background
+          if (opts.autoConnect !== false && store.lastSwitcher && store.lastSwitcher.ip) {
+            switcher.connect(store.lastSwitcher.ip, store.lastSwitcher.port, store.lastSwitcher.name);
+          }
+          if (opts.autoScan !== false) scan();
+          resolve(server.address().port);
+        });
+      });
+    },
+    clientCount: () => clients.size,
+    close() {
+      clients.forEach((res) => res.end());
+      clients.clear();
+      switcher.disconnect(true);
+      cameras.closeAll();
+      return new Promise((r) => server.close(() => r()));
+    },
+  };
+}
+
+module.exports = { createHost };

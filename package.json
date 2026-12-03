@@ -1,0 +1,71 @@
+{
+  "name": "gostream-remote",
+  "productName": "GoStream Remote",
+  "version": "1.0.0",
+  "description": "Control any OSEE GoStream switcher (Deck, Duet, Duet 8 ISO, Omni 12 ISO) and PTZOptics cameras from Windows, Mac and Android.",
+  "main": "src/main.js",
+  "author": "sBranha",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "fake": "node test/fake-gostream.js",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never"
+  },
+  "devDependencies": {
+    "electron": "~32.3.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.sbranha.gostreamremote",
+    "productName": "GoStream Remote",
+    "files": [
+      "src/**/*",
+      "ui/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "artifactName": "GoStream-Remote-Setup-${version}.exe"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.video",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "GoStream Remote uses the local network to control the GoStream switcher and PTZ cameras, and to let phones and other computers control them."
+      },
+      "minimumSystemVersion": "10.15"
+    },
+    "dmg": {
+      "artifactName": "GoStream-Remote-${version}.dmg"
+    }
+  }
+}
