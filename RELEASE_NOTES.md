@@ -1,4 +1,6 @@
-GoStream Remote 1.2.7
+GoStream Remote 1.2.8
+
+**New in 1.2.8:** Monitor multiview has **Standard order**, **Save as my default** and **Restore my default**, to put the multiview monitor back after it gets moved around. Nothing on air changes.
 
 **New in 1.2.7:** Multi Source **Saved** tab: **Import…** brings in VU GoStream Controller presets (.vumspreset) and GoStream Remote layout files; **Export all** and ⤓ save layouts to a file.
 

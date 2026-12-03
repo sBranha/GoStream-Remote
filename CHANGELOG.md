@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.8
+- Monitor multiview: Standard order (Preview and Program first, then the inputs in order), Save as my default, and Restore my default (layout, boxes, meters and markers, kept per switcher). Monitor only; nothing changes on air.
+
 ## 1.2.7
 - Multi Source > Saved: Import… (VU GoStream Controller .vumspreset files and GoStream Remote .json files; several at once, or drop files on the panel), Export all, and ⤓ to export one layout. Exported files keep the switcher's own numbers and source ids.
 - Fixed: a quick second change to shared settings could briefly be undone by the first one.

@@ -539,6 +539,21 @@ const msInputs=()=>sw.real?sw.msSrcIds.map((x,i)=>({v:i,l:sw.nameOf(x)})):sw.m.s
 const msSrcLabel=i=>sw.real?(sw.msSrcIds[i]!==undefined?sw.nameOf(sw.msSrcIds[i]):'Source'):srcName(i);
 const msFillNames=()=>sw.real?(sw.fillIds.length?sw.fillIds.map(x=>sw.nameOf(x)):['Background']):MS_FILLS;
 function msFillColor(n){n=String(n).toLowerCase();return /bar/.test(n)?'repeating-linear-gradient(90deg,#c0c0c0 0 12.5%,#c0c000 0 25%,#00c0c0 0 37.5%,#00c000 0 50%,#c000c0 0 62.5%,#c00000 0 75%,#0000c0 0 87.5%,#000 0 100%)':/black/.test(n)?'#05070A':/2/.test(n)?'#22303f':/color|colour/.test(n)?'#2a1f3a':'#1b2a3a'}
+/* Multiview reset: OSEE gives no restore command, so "Standard order" puts Preview and Program first, then the inputs in order,
+   and "Save as my default" / "Restore my default" keep the whole multiview (layout, boxes, meters, markers) for this switcher. */
+let mvMsg='';
+const mvDefKey=()=>'gsr-mvdefault-'+((sw&&sw.dev&&sw.dev.ip)||'');
+const mvDefault=()=>load(mvDefKey(),null);
+function mvStandard(){const n=sw.counts.mvSize||sw.mvRaw.length||13,nm=id=>String(sw.nameOf(id)).toUpperCase();
+ const all=[...new Set([...sw.ids,...Object.values(sw.mvLists).flat(),...sw.mvRaw.filter(x=>x!==undefined)])];
+ const pvw=all.find(id=>/^(PVW|PREVIEW)$/.test(nm(id))),pgm=all.find(id=>/^(PGM|PROGRAM)$/.test(nm(id)));
+ const want=[pvw,pgm,...sw.ids.filter(id=>id!==pvw&&id!==pgm)].filter(x=>x!==undefined),used=new Set(),out=[];
+ for(let i=0;i<n;i++){const ok=sw.mvLists[i]&&sw.mvLists[i].length?sw.mvLists[i]:all;let pick=want.find(id=>!used.has(id)&&ok.includes(id));
+  if(pick===undefined)pick=ok.find(id=>!used.has(id));if(pick===undefined)pick=sw.mvRaw[i]!==undefined?sw.mvRaw[i]:ok[0];used.add(pick);out.push(pick)}
+ return out}
+function mvSendAll(d){if(d.layout!==undefined)sw.raw('multiViewLayout','set',[d.layout]);if(Array.isArray(d.windows)&&d.windows.length)sw.raw('multiViewWindows','set',d.windows);
+ if(Array.isArray(d.meters)&&d.meters.length)sw.raw('metersEnable','set',d.meters.map(x=>x?1:0));if(Array.isArray(d.markers)&&d.markers.length)sw.raw('markers','set',d.markers.map(x=>x?1:0));
+ setTimeout(()=>['multiViewLayout','multiViewWindows','metersEnable','markers'].forEach(id=>sw.raw(id,'get')),400)}
 function mvLayouts(){if(!sw.real)return MV_LAYOUTS;const n=(sw.counts.mvSize||13),shape=n===10?MV_LAYOUTS[0]:n===18?MV_LAYOUTS[2]:n===13?MV_LAYOUTS[1]:{cols:4,rows:Math.ceil(n/4),w:Array.from({length:n},(_,i)=>[1+i%4,1+(i/4|0),1,1])};
  return [0,1].map(i=>({...shape,name:'Layout '+(i+1)+' · '+n+' boxes'}))}
 function mvOptions(win){if(!sw.real)return [...sw.m.src.map((_,i)=>i),'pvw','pgm'];const l=sw.mvLists[win];return l&&l.length?l:[...new Set([...sw.ids,...sw.mvRaw.filter(x=>x!==undefined)])]}
@@ -719,6 +734,11 @@ function pMv(){const s=sw.s;
   const opts=mvOptions(mvSel);
   return `<section class="panel wide"><div class="ph"><h2>MULTI SOURCE & MULTIVIEW</h2></div>${tabs}
   <div class="seg">${LS.map((l,i)=>`<button data-act="mvlayout" data-i="${i}" class="${s.mvLayout===i?'on-white':''}" aria-pressed="${s.mvLayout===i}">${esc(l.name)}</button>`).join('')}</div>
+  ${sw.real?`<div class="row" style="gap:6px"><span class="hint">Monitor only, not on air:</span>
+   <button data-act="mvstd" title="Preview and Program in the big boxes, then the inputs in order">Standard order</button>
+   <button data-act="mvdefsave" title="Remember the multiview as it is now">Save as my default</button>
+   <button data-act="mvdefload" ${mvDefault()?'':'disabled'} title="${mvDefault()?'Put back the multiview you saved':'Save one first'}">Restore my default</button>
+   ${mvMsg?`<span class="hint">${esc(mvMsg)}</span>`:''}</div>`:''}
   <div class="mvsplit"><div class="mvgrid" style="grid-template-columns:repeat(${L0.cols},minmax(0,1fr));grid-template-rows:repeat(${L0.rows},minmax(0,1fr))">
   ${L0.w.map((g,i)=>`<button class="box ${tally(wins[i])} ${i===mvSel?'sel':''}" data-act="mvbox" data-i="${i}" style="grid-column:${g[0]}/span ${g[2]};grid-row:${g[1]}/span ${g[3]}" aria-label="Box ${i+1}: ${esc(mvSrcLabel(wins[i]))}"><span class="tag">${i+1}</span>${esc(mvSrcLabel(wins[i]))}${s.meter[s.mvLayout+':'+i]?'<small>♪ meters</small>':''}</button>`).join('')}</div>
   <div><div class="ph"><h2 class="green-t" style="color:var(--amber)!important">PUT IN BOX ${mvSel+1}</h2><span class="now">Now: <b>${esc(mvSrcLabel(cur))}</b></span></div>
@@ -968,6 +988,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'mvtab':mvTab=b.dataset.v;render();break;
   case'mstab':msTab=b.dataset.v;render();break;
   case'zoom':applyZoom(+b.dataset.v);render();break;
+  case'mvstd':{const w=mvStandard();sw.raw('multiViewWindows','set',w);setTimeout(()=>sw.raw('multiViewWindows','get'),400);mvMsg='Put back in standard order.';render();break}
+  case'mvdefsave':{const n=sw.counts.mvSize||sw.mvRaw.length;save(mvDefKey(),{layout:s.mvLayout,windows:sw.mvRaw.slice(0,n),meters:sw.metersRaw.slice(0,n),markers:sw.markersRaw.slice(0,n)});mvMsg='Saved. “Restore my default” puts it back any time.';render();break}
+  case'mvdefload':{const d=mvDefault();if(d){mvSendAll(d);mvMsg='Restored your default multiview.'}render();break}
   case'mvlayout':mvSel=0;sw.send('multiViewLayout','set',[i]);break;
   case'mvbox':mvSel=i;render();break;
   case'mvsrc':{const v=b.dataset.v;sw.send('multiViewWindow','set',[mvSel,isNaN(v)?v:+v]);break}
