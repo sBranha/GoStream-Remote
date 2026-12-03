@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   test:
@@ -22,8 +22,23 @@ jobs:
           node-version: 20
       - run: node --test test/*.test.js
 
-  build:
+  release:
     needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: GoStream Remote ${{ steps.version.outputs.version }}
+          body_path: RELEASE_NOTES.md
+
+  build:
+    needs: release
     strategy:
       fail-fast: false
       matrix:
@@ -49,9 +64,14 @@ jobs:
           name: installer-${{ matrix.os }}
           path: ${{ matrix.files }}
           if-no-files-found: error
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.release.outputs.version }}
+          files: ${{ matrix.files }}
+          overwrite_files: true
 
   android:
-    needs: test
+    needs: release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -84,9 +104,14 @@ jobs:
           name: installer-android
           path: apk/*.apk
           if-no-files-found: error
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.release.outputs.version }}
+          files: apk/*.apk
+          overwrite_files: true
 
   streamdeck:
-    needs: test
+    needs: release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -100,22 +125,8 @@ jobs:
           name: installer-streamdeck
           path: sd/*.streamDeckPlugin
           if-no-files-found: error
-
-  release:
-    needs: [build, android, streamdeck]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: installers
-          merge-multiple: true
-      - id: version
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.version.outputs.version }}
-          name: GoStream Remote ${{ steps.version.outputs.version }}
-          body_path: RELEASE_NOTES.md
-          files: installers/*
+          tag_name: v${{ needs.release.outputs.version }}
+          files: sd/*.streamDeckPlugin
           overwrite_files: true
