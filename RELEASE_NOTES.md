@@ -1,4 +1,6 @@
-GoStream Remote 1.2.12
+GoStream Remote 1.2.13
+
+**Changed in 1.2.13:** saved and imported layouts live only in the top row of the Multi Source panel. Right-click one to animate into it, export it or delete it.
 
 **Fixed in 1.2.12:** Monitor multiview Layout 1 now shows its real 10 boxes (big Preview left, big Program right, 8 small below), matching the monitor.
 

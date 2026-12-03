@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.13
+- Multi Source: saved and imported layouts live only in the top row; the list under Import is gone. Right-click a layout for Apply, Animate into it, Export to a file, or Delete.
+
 ## 1.2.12
 - Monitor multiview, Duet 8 ISO Layout 1: drawn as the real 10-box layout (big Preview left, big Program right, 8 small below), checked against the real monitor. Standard order keeps the audio meter panel where it is.
 

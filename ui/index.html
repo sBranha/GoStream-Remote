@@ -816,10 +816,12 @@ document.addEventListener('contextmenu',e=>{const t=e.target.closest&&e.target.c
  const mine=t.dataset.act==='msload',i=+t.dataset.i,name=mine?(msPresets()[i]||{}).name:((sw.real?MS_TEMPLATES:sw.s.ms)[i]||{}).name;if(!name)return;
  if(!mine&&!sw.real)return;
  const m=document.createElement('div');m.id='msctx';m.className='ctxmenu';m.setAttribute('role','menu');
- m.innerHTML=`<div class="ctxtitle">${esc(name)}</div><button role="menuitem" data-ctx="apply">Apply</button><button role="menuitem" data-ctx="del" class="danger">${mine?'Delete':'Delete (hide built-in)'}</button>`;
+ m.innerHTML=`<div class="ctxtitle">${esc(name)}</div><button role="menuitem" data-ctx="apply">Apply</button>${mine?'<button role="menuitem" data-ctx="anim">Animate into it</button><button role="menuitem" data-ctx="export">Export to a file</button>':''}<button role="menuitem" data-ctx="del" class="danger">${mine?'Delete':'Delete (hide built-in)'}</button>`;
  document.body.appendChild(m);const r=m.getBoundingClientRect();m.style.left=Math.min(e.clientX,innerWidth-r.width-8)+'px';m.style.top=Math.min(e.clientY,innerHeight-r.height-8)+'px';
  m.addEventListener('click',ev=>{const b=ev.target.closest('[data-ctx]');if(!b)return;msCtxClose();
   if(b.dataset.ctx==='apply'){t.click();return}
+  if(b.dataset.ctx==='anim'){const p=msPresets()[i];if(p)msApply(p,+load('gsr-animdur',1.5));return}
+  if(b.dataset.ctx==='export'){const p=msPresets()[i];if(p)msExport([p],p.name);return}
   if(mine){const ps=msPresets().slice();ps.splice(i,1);save('gsr-mspresets',ps);msImportMsg='Deleted “'+name+'”.'}
   else{const h=msHidden().slice();if(!h.includes(name))h.push(name);save('gsr-mshidden',h);msImportMsg='Hid built-in layout “'+name+'”. Saved tab can bring it back.'}
   render()});
@@ -881,9 +883,8 @@ function pMs(tabs){const s=sw.s,T=s.ms[s.msTpl],wins=T.wins;if(msSel>=wins.lengt
    <div class="row" style="gap:6px"><button data-act="msimport" style="flex:1 1 auto">Import…</button><button data-act="msexport" data-i="-1" style="flex:1 1 auto" ${presets.length?'':'disabled'}>Export all</button></div>
    <input type="file" id="msimportfile" accept=".vumspreset,.json,application/json" multiple hidden>
    <p class="hint" style="margin:0" id="msimportmsg">${esc(msImportMsg)||'Import VU GoStream Controller presets (.vumspreset) or GoStream Remote layout files (.json). You can also drop files here.'}</p>
-   ${presets.length?presets.map((p,i)=>`<div class="row" style="gap:6px"><span style="flex:1 1 100px;font-size:14px">${esc(p.name)}</span><button data-act="msload" data-i="${i}">Apply</button><button data-act="msanim" data-i="${i}">Animate</button><button data-act="msexport" data-i="${i}" aria-label="Export ${esc(p.name)}" title="Export this layout to a file">⤓</button><button data-act="msdelp" data-i="${i}" aria-label="Delete ${esc(p.name)}">✕</button></div>`).join(''):'<span class="hint">Save a layout to recall it later or animate into it.</span>'}
+   <p class="hint" style="margin:0">Saved and imported layouts go in the top row (★). Click one to put it on; right-click it to animate into it, export it or delete it.</p>
    ${sw.real&&msHidden().length?`<button data-act="msunhide">Bring back ${msHidden().length} hidden built-in layout${msHidden().length>1?'s':''}</button>`:''}
-   <p class="hint" style="margin:0">Tip: right-click any layout in the top row to delete it.</p>
    <label class="slid"><span>Animate over</span><input type="range" id="animdur" min="0.5" max="5" step="0.5" value="${load('gsr-animdur',1.5)}"><b id="animdurv">${load('gsr-animdur',1.5)} s</b></label>`}
   </div>
  </div></div></section>`}
