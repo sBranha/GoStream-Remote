@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.1
+- Version number next to the app name in the top bar (from the booth computer). First release delivered through the in-app updater.
+
 ## 1.5.0
 - In-app updates. Desktop: checks GitHub 15 s after start and every 6 hours, downloads the installer in the background and shows a "Restart and update" bar; Windows installs silently and reopens, Mac copies the new app out of the .dmg over the old one and reopens (falls back to opening the .dmg if it can't write there). Layout drawer › Updates: version and Check for updates.
 - Phones and browsers reload automatically when the booth computer comes back on a new version.

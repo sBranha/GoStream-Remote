@@ -1,4 +1,6 @@
-GoStream Remote 1.5.0
+GoStream Remote 1.5.1
+
+**New in 1.5.1:** the version number shows next to "GoStream Remote" at the top, so you can see at a glance which version each screen is on. (This is also the first update delivered by the new in-app updater.)
 
 **New in 1.5.0: updates by themselves**
 - **PC and Mac:** the app checks for new versions and downloads them in the background. When one is ready, a green bar says **Restart and update**. Nothing restarts until you press it, so it can't interrupt a service. Layout › Updates has **Check for updates**.
