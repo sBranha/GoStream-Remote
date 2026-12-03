@@ -6,7 +6,7 @@
  *            network and shares the control screen with other computers and phones.
  *   remote - another computer that controls the switcher through the host.
  */
-const { app, BrowserWindow, ipcMain, dialog, powerSaveBlocker, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, powerSaveBlocker, shell, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -25,13 +25,28 @@ let hosts = [];
 let sleepBlocker = null;
 let quitting = false;
 let activePort = DEFAULT_PORT;
+const panelWins = new Map(); // panel id -> BrowserWindow
+let panelsRestored = false;
+const PANEL_TITLES = {
+  switch: 'Program / Preview',
+  trans: 'Transition',
+  keys: 'Overlays (keys)',
+  web: 'Lower thirds (web page)',
+  ptz: 'PTZ cameras',
+  audio: 'Audio',
+  mv: 'Multi Source & multiview',
+};
 
 // ---------- settings ----------
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 function loadSettings() {
-  const defaults = { mode: null, hostName: 'Tech Booth', pin: '', port: DEFAULT_PORT, startAtLogin: true, lastRemote: null };
+  const defaults = { mode: null, hostName: 'Tech Booth', pin: '', port: DEFAULT_PORT, startAtLogin: true, lastRemote: null, panels: { open: [], bounds: {} } };
   try {
-    return Object.assign(defaults, JSON.parse(fs.readFileSync(settingsFile(), 'utf8')));
+    const s = Object.assign(defaults, JSON.parse(fs.readFileSync(settingsFile(), 'utf8')));
+    if (!s.panels || typeof s.panels !== 'object') s.panels = { open: [], bounds: {} };
+    if (!Array.isArray(s.panels.open)) s.panels.open = [];
+    if (!s.panels.bounds || typeof s.panels.bounds !== 'object') s.panels.bounds = {};
+    return s;
   } catch (e) {
     return defaults;
   }
@@ -45,7 +60,121 @@ function saveSettings() {
   }
 }
 
-// ---------- window ----------
+// ---------- windows ----------
+function guardWindow(w) {
+  w.on('page-title-updated', (e) => e.preventDefault());
+  w.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url) && !/^http:\/\/(127\.0\.0\.1|localhost)/.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  w.webContents.on('will-navigate', (e, url) => {
+    const u = new URL(url);
+    const current = w.webContents.getURL();
+    const sameOrigin = current && !current.startsWith('file:') && new URL(current).origin === u.origin;
+    if (u.protocol !== 'file:' && !sameOrigin) e.preventDefault();
+  });
+}
+
+const webPrefs = () => ({
+  preload: path.join(__dirname, 'preload.js'),
+  contextIsolation: true,
+  nodeIntegration: false,
+  sandbox: true,
+});
+
+function panelOrigin() {
+  if (settings.mode === 'host') return 'http://127.0.0.1:' + activePort;
+  if (settings.lastRemote) return 'http://' + settings.lastRemote.address + ':' + settings.lastRemote.port;
+  return null;
+}
+
+function notifyPanels() {
+  const list = Array.from(panelWins.keys());
+  if (win && !win.isDestroyed()) win.webContents.send('panel:list', list);
+}
+
+/** Bounds that are still on a connected screen (a second monitor may have been unplugged). */
+function visibleBounds(b) {
+  if (!b || !(b.width > 0) || !(b.height > 0)) return { width: 760, height: 600 };
+  const size = { width: Math.max(320, Math.round(b.width)), height: Math.max(240, Math.round(b.height)) };
+  if (typeof b.x !== 'number' || typeof b.y !== 'number') return size;
+  const onScreen = screen.getAllDisplays().some((d) => {
+    const a = d.workArea;
+    return b.x + 80 > a.x && b.x < a.x + a.width - 80 && b.y >= a.y - 10 && b.y < a.y + a.height - 60;
+  });
+  return onScreen ? Object.assign(size, { x: Math.round(b.x), y: Math.round(b.y) }) : size;
+}
+
+function openPanel(id) {
+  if (!PANEL_TITLES[id]) return;
+  const origin = panelOrigin();
+  if (!origin) return;
+  const existing = panelWins.get(id);
+  if (existing && !existing.isDestroyed()) {
+    if (existing.isMinimized()) existing.restore();
+    existing.focus();
+    return;
+  }
+  const saved = settings.panels.bounds[id];
+  const pw = new BrowserWindow(
+    Object.assign(visibleBounds(saved), {
+      minWidth: 320,
+      minHeight: 240,
+      backgroundColor: '#0F1216',
+      title: PANEL_TITLES[id] + ' · GoStream Remote',
+      autoHideMenuBar: true,
+      webPreferences: webPrefs(),
+    })
+  );
+  if (saved && saved.maximized) pw.maximize();
+  guardWindow(pw);
+  const remember = () => {
+    if (pw.isDestroyed()) return;
+    const b = pw.getNormalBounds ? pw.getNormalBounds() : pw.getBounds();
+    settings.panels.bounds[id] = { x: b.x, y: b.y, width: b.width, height: b.height, maximized: pw.isMaximized() };
+  };
+  let saveTimer = null;
+  const rememberSoon = () => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      remember();
+      saveSettings();
+    }, 500);
+  };
+  pw.on('move', rememberSoon);
+  pw.on('resize', rememberSoon);
+  pw.on('close', () => {
+    remember();
+    saveSettings();
+  });
+  pw.on('closed', () => {
+    clearTimeout(saveTimer);
+    panelWins.delete(id);
+    if (!quitting) {
+      settings.panels.open = settings.panels.open.filter((p) => p !== id);
+      saveSettings();
+    }
+    notifyPanels();
+  });
+  pw.loadURL(origin + '/?panel=' + id);
+  panelWins.set(id, pw);
+  if (!settings.panels.open.includes(id)) settings.panels.open.push(id);
+  saveSettings();
+  notifyPanels();
+}
+
+function closePanel(id) {
+  const pw = panelWins.get(id);
+  if (pw && !pw.isDestroyed()) pw.close();
+}
+
+/** Reopen the panels that were popped out last time, once the main screen has loaded. */
+function restorePanels() {
+  if (panelsRestored) return;
+  panelsRestored = true;
+  settings.panels.open.slice().forEach((id) => openPanel(id));
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1366,
@@ -55,26 +184,15 @@ function createWindow() {
     backgroundColor: '#0F1216',
     title: 'GoStream Remote ' + app.getVersion(),
     autoHideMenuBar: true,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
+    webPreferences: webPrefs(),
   });
-  win.on('page-title-updated', (e) => e.preventDefault());
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//.test(url) && !/^http:\/\/(127\.0\.0\.1|localhost)/.test(url)) shell.openExternal(url);
-    return { action: 'deny' };
-  });
-  win.webContents.on('will-navigate', (e, url) => {
-    const u = new URL(url);
-    const current = win.webContents.getURL();
-    const sameOrigin = current && !current.startsWith('file:') && new URL(current).origin === u.origin;
-    if (u.protocol !== 'file:' && !sameOrigin) e.preventDefault();
-  });
+  guardWindow(win);
   win.on('close', (e) => {
-    if (quitting || settings.mode !== 'host') return;
+    if (quitting) return;
+    if (settings.mode !== 'host') {
+      quitting = true; // closing the main window closes the popped-out panels too
+      return;
+    }
     const choice = dialog.showMessageBoxSync(win, {
       type: 'question',
       buttons: ['Minimize', 'Quit', 'Cancel'],
@@ -84,11 +202,17 @@ function createWindow() {
       message: 'This computer is the booth computer for GoStream Remote.',
       detail: 'If you quit, phones and other computers can no longer control the switcher and cameras. Minimize keeps it running.',
     });
-    if (choice === 1) return;
+    if (choice === 1) {
+      quitting = true;
+      return;
+    }
     e.preventDefault();
     if (choice === 0) win.minimize();
   });
-  win.on('closed', () => (win = null));
+  win.on('closed', () => {
+    win = null;
+    if (quitting) app.quit();
+  });
   return win;
 }
 
@@ -122,6 +246,7 @@ async function startHost() {
     }
   }
   if (!listening) return;
+  win.webContents.once('did-finish-load', restorePanels);
   win.loadURL(localPanelUrl());
   try {
     announcer = await discovery.startAnnouncer(() => ({ name: settings.hostName, port: activePort, version: app.getVersion() }));
@@ -179,7 +304,10 @@ function openRemote(address, port) {
     if (isMainFrame) showSetup({ error: 'Could not reach the booth computer at ' + address + ':' + port + '. Is it on, with GoStream Remote running?' });
   };
   win.webContents.once('did-fail-load', onFail);
-  win.webContents.once('did-finish-load', () => win && win.webContents.removeListener('did-fail-load', onFail));
+  win.webContents.once('did-finish-load', () => {
+    if (win) win.webContents.removeListener('did-fail-load', onFail);
+    restorePanels();
+  });
   win.loadURL('http://' + address + ':' + port + '/');
 }
 
@@ -234,6 +362,18 @@ ipcMain.handle('app:connectRemote', async (e, target) => {
   openRemote(address, port);
   return { ok: true };
 });
+
+const fromPanelOrigin = (e) => {
+  const o = panelOrigin();
+  return !!(o && e.senderFrame && e.senderFrame.url.startsWith(o + '/'));
+};
+ipcMain.on('panel:open', (e, id) => {
+  if (fromPanelOrigin(e)) openPanel(String(id));
+});
+ipcMain.on('panel:dock', (e, id) => {
+  if (fromPanelOrigin(e)) closePanel(String(id));
+});
+ipcMain.handle('panel:list', (e) => (fromPanelOrigin(e) ? Array.from(panelWins.keys()) : []));
 
 ipcMain.on('app:openSetup', () => showSetup());
 ipcMain.on('app:backToPanel', () => {

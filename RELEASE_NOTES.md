@@ -1,16 +1,11 @@
-First version of GoStream Remote.
+GoStream Remote 1.1.0
 
 **Download:** Windows `.exe`, Mac `.dmg` (macOS 10.15 Catalina or later, Intel and Apple Silicon), Android `.apk` (connects to the booth computer).
 
-- Works with any GoStream switcher: finds it on the network, reads its model, inputs and names
-- Program/Preview, CUT/AUTO, transitions, T-bar, fade to black, keys and DSKs
-- Go live, Program recording, Stop, ISO recording
-- Audio faders, mute, AFV and meters
-- PTZOptics camera control from the app (works with every GoStream), with focus and Move SE auto-tracking
-- Multi Source editor with shapes, borders, layers and saved layouts that can animate
-- Multiview box editor
-- The switcher's own menu settings
-- Layout you can change: show/hide/reorder panels, pop out panels, button size, rename sources
-- Booth computer shares control with other computers and phones; optional PIN
+New in 1.1.0
+- **Pop-out panels are real windows.** Drag a popped-out panel to a second monitor and size it however you like. The app remembers where each one goes (and on which monitor) and reopens them there. **Dock** puts a panel back.
+- **Lower thirds (web page)** panel: send a web page address to the switcher's browser input, save pages such as *Pastor* or *Worship* and switch with one tap, choose the media player that shows the page, set a DSK to use it, and take it on and off air.
+- The web page address and media player setting are also in **Switcher menu → Media players**.
+- Text you are typing (addresses, names) is no longer cleared when the switcher sends an update.
 
-First time at the switcher? See the README for setup. Please report anything that doesn't match the switcher.
+Everything from 1.0.0: works with any GoStream; switching, transitions, keys, program/ISO recording, streaming, audio; PTZOptics cameras with focus and Move SE auto-tracking; Multi Source editor; multiview editor; switcher menu; changeable layout; booth/remote/Android; optional PIN; demo mode.

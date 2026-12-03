@@ -1,6 +1,6 @@
 # GoStream Remote
 
-Version 1.0.0
+Version 1.1.0
 
 Control any **OSEE GoStream** switcher (Deck, Duet, Duet 8 ISO, Omni 12 ISO) and **PTZOptics** cameras from a Windows or Mac computer, and from an Android phone, with a layout you can change.
 
@@ -49,13 +49,15 @@ Install the .apk, join the **same Wi-Fi** as the booth computer, open **GoStream
 |---|---|
 | Switching | Program and Preview rows with your own source names, CUT, AUTO, Mix/Dip/Wipe with rate, T-bar, Fade to black |
 | Overlays | Upstream keys and DSKs on air |
+| Lower thirds (web page) | Send a web page address to the switcher's built-in browser input, save pages (e.g. *Pastor*, *Worship*) and switch with one tap, pick which media player shows it, set a DSK to use that player, and put it on and off air |
 | Recording / streaming | Go live; **Program recording**, **Stop**, **ISO recording** (ISO models) |
 | Audio | Faders, mute and AFV for every audio input, with meters |
 | PTZ cameras | Talks to the cameras directly (works with every GoStream): pan/tilt, zoom, home, presets (tap to go, hold to save), speeds, auto/manual focus with near/far and focus once, PTZOptics Move SE auto-tracking on/off and subject select |
 | Multi Source | 12 quick layouts, drag and resize windows, crop, shapes (rectangle, square, rounded, circle, pill, banner, tall slice), corner rounding, border width and colour, show/hide each layer, saved layouts that apply instantly or animate |
 | Multiview | Pick a layout and put any source in any box, audio meters, safe-area marker |
 | Switcher menu | The switcher's own settings, read from the switcher and changed right away: inputs, outputs, transitions, keys, DSK, colours, audio mixer, auto switching, media players, AUX sources (NDI/RTMP/SRT), recording, storage, streaming, network |
-| Layout | Show, hide and reorder panels, pop panels out, button size, buttons per row, Program+Preview or Preview+CUT, rename sources |
+| Layout | Show, hide and reorder panels, button size, buttons per row, Program+Preview or Preview+CUT, rename sources |
+| Pop-out windows | **Pop out** opens a panel in its own window that you can drag to another monitor and size as you like; the desktop app remembers each window's place and reopens it next time. **Dock** puts it back |
 | Demo | Try everything with pretend switchers |
 
 Saved layouts, cameras, presets and source names are kept on the booth computer and shared with every screen.

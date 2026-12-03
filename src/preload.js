@@ -6,6 +6,11 @@ const isLocal = location.protocol === 'file:';
 const api = {
   isElectron: true,
   openSetup: () => ipcRenderer.send('app:openSetup'),
+  // pop-out panels as their own windows
+  openPanel: (id) => ipcRenderer.send('panel:open', id),
+  dockPanel: (id) => ipcRenderer.send('panel:dock', id),
+  getPanels: () => ipcRenderer.invoke('panel:list'),
+  onPanels: (cb) => ipcRenderer.on('panel:list', (e, list) => cb(list)),
 };
 
 if (isLocal) {
