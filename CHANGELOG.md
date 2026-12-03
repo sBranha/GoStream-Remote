@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.5
+- PTZ cameras: "Arrow keys" on/off switch. When on, hold the arrow keys to move the selected camera (two keys for diagonal), let go to stop; Page Up / Page Down zoom. Ignored while typing in a box; stops if the window loses focus.
+
 ## 1.2.4
 - Multi Source: positions now use the switcher's real scale (X ±16 and Y ±9 reach the screen edges; checked against VU GoStream Controller). The app's picture matches the switcher output, and dragging moves the window the same distance on air. The 12 quick layouts (app and Stream Deck) were redrawn for this scale and all fit on screen.
 

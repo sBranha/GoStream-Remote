@@ -1,4 +1,6 @@
-GoStream Remote 1.2.4
+GoStream Remote 1.2.5
+
+**New in 1.2.5:** in the PTZ cameras panel, turn on **⌨ Arrow keys** and hold the arrow keys on your keyboard to move the selected camera; let go to stop. Two arrows together move diagonally. Page Up / Page Down zoom.
 
 **Fixed in 1.2.4:** the Multi Source picture in the app now matches the switcher. Before, the switcher moved windows twice as far as the app showed, so layouts ran off the screen. The quick layouts were redrawn and all fit.
 

@@ -261,7 +261,7 @@ const keepCams=()=>{save('gsr-cameras',cams);save('gsr-campresets',camPresets);s
 const curCam=()=>cams.find(x=>x.id===camSel)||cams[0];
 const hex=a=>a.map(b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
 const V={
- move:d=>{const ps=camSpeed.pan,ts=Math.min(20,camSpeed.pan),m={up:[3,1],down:[3,2],left:[1,3],right:[2,3],stop:[3,3]}[d];return[0x81,1,6,1,ps,ts,...m,0xFF]},
+ move:d=>{const ps=camSpeed.pan,ts=Math.min(20,camSpeed.pan),m={up:[3,1],down:[3,2],left:[1,3],right:[2,3],upleft:[1,1],upright:[2,1],downleft:[1,2],downright:[2,2],stop:[3,3]}[d]||[3,3];return[0x81,1,6,1,ps,ts,...m,0xFF]},
  home:()=>[0x81,1,6,4,0xFF],
  zoom:d=>[0x81,1,4,7,d==='in'?0x20|camSpeed.zoom:d==='out'?0x30|camSpeed.zoom:0,0xFF],
  af:()=>[0x81,1,4,0x38,2,0xFF],
@@ -282,6 +282,23 @@ function setTracking(c,on){c.tracking=on;keepCams();
  if(c.trackCmd==='http'&&HOSTED)apiCmd({type:'camhttp',ip:c.ip,path:'/cgi-bin/ptzctrl.cgi?post_image_value&autotrack&'+(on?2:3)});
  if(c.trackCmd==='http')logRaw('<b>http</b> '+esc(c.name)+' GET http://'+esc(c.ip)+'/cgi-bin/ptzctrl.cgi?post_image_value&amp;autotrack&amp;'+(on?2:3)+' (following '+(on?'on':'off')+')');
  else visca(V.recall(on?150:151),'following '+(on?'on':'off')+' (preset '+(on?150:151)+')')}
+/* Keyboard camera control: hold arrow keys to move the selected camera, let go to stop (on/off per computer). */
+function camKeysOn(){try{return localStorage.getItem('gsr-camkeys')==='1'}catch(e){return false}}
+const camHeld=new Set();let camKeyDir='stop',camZoomKey='';
+function camKeysApply(){const u=camHeld.has('ArrowUp')&&!camHeld.has('ArrowDown'),dn=camHeld.has('ArrowDown')&&!camHeld.has('ArrowUp'),
+  l=camHeld.has('ArrowLeft')&&!camHeld.has('ArrowRight'),r=camHeld.has('ArrowRight')&&!camHeld.has('ArrowLeft');
+ const d=(u?'up':dn?'down':'')+(l?'left':r?'right':'')||'stop';
+ if(d!==camKeyDir){camKeyDir=d;if(d!=='stop')manualTouch();visca(V.move(d),d==='stop'?'stop':'move '+d+' (keyboard)')}
+ document.querySelectorAll('[data-hold]').forEach(b=>{const k=b.dataset.hold;b.classList.toggle('on-white',(k==='up'&&u)||(k==='down'&&dn)||(k==='left'&&l)||(k==='right'&&r)||k==='zoom '+camZoomKey)})}
+function camKeysStop(){if(camKeyDir!=='stop'){camHeld.clear();camKeysApply()}if(camZoomKey){camZoomKey='';visca(V.zoom('stop'),'zoom stop')}camHeld.clear()}
+function camKeysTarget(e){const t=e.target;return !(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))}
+document.addEventListener('keydown',e=>{if(!camKeysOn()||!sw||!cams.length||e.ctrlKey||e.metaKey||e.altKey||!camKeysTarget(e))return;
+ if(e.key.startsWith('Arrow')){e.preventDefault();if(!camHeld.has(e.key)){camHeld.add(e.key);camKeysApply()}}
+ else if((e.key==='PageUp'||e.key==='PageDown')){e.preventDefault();const z=e.key==='PageUp'?'in':'out';if(camZoomKey!==z){camZoomKey=z;manualTouch();visca(V.zoom(z),'zoom '+z+' (keyboard)');camKeysApply()}}});
+document.addEventListener('keyup',e=>{if(e.key.startsWith('Arrow')&&camHeld.has(e.key)){camHeld.delete(e.key);camKeysApply()}
+ else if((e.key==='PageUp'||e.key==='PageDown')&&camZoomKey){camZoomKey='';visca(V.zoom('stop'),'zoom stop');camKeysApply()}});
+addEventListener('blur',()=>camKeysStop());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)camKeysStop()});
 function manualTouch(){const c=curCam();if(c&&c.track&&c.tracking){setTracking(c,false);render()}}
 
 /* ---------- Switcher menu: built from the GoStream's own settings list; values are read from and written to the connected switcher ---------- */
@@ -664,7 +681,9 @@ function pPtz(){
   <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
   <button data-act="subj" data-i="2" style="font-size:13px">◀ Person left</button><button data-act="subj" data-i="4" style="font-size:13px">Lock on</button><button data-act="subj" data-i="3" style="font-size:13px">Person right ▶</button></div>
   <span class="hint">${tr?'The camera moves on its own. Touching the arrows, zoom or a preset stops following.':'Pick who to follow with the left/right buttons, then Lock on.'}</span></div>`:''}
- <div class="row" style="gap:16px;align-items:flex-start">
+ <button data-act="camkeys" class="${camKeysOn()?'on-green':''}" aria-pressed="${camKeysOn()}" title="Arrow keys move the camera; Page Up / Page Down zoom" style="min-height:40px;font-size:14px;align-self:flex-start">⌨ Arrow keys: ${camKeysOn()?'On':'Off'}</button>
+ ${camKeysOn()?`<span class="hint" style="margin-top:-6px">Hold an arrow key to move ${esc(c.name)} (two keys for diagonal), let go to stop. Page Up / Page Down zoom.</span>`:''}
+ <div class="row" style="gap:16px;align-items:flex-start;margin-top:0">
  <div class="pad"><span></span>${arrow('up','M6 15l6-6 6 6')}<span></span>${arrow('left','M15 6l-6 6 6 6')}<button data-act="home" style="font-size:12px;padding:0">Home</button>${arrow('right','M9 6l6 6-6 6')}<span></span>${arrow('down','M6 9l6 6 6-6')}<span></span></div>
  <div style="display:flex;flex-direction:column;gap:6px"><button data-hold="zoom in" style="min-height:56px">Zoom +</button><button data-hold="zoom out" style="min-height:56px">Zoom –</button></div>
  <div style="flex:1 1 170px;display:flex;flex-direction:column;gap:6px"><span class="hint">Presets: tap to go, hold 1 s to save</span>
@@ -884,7 +903,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'recstop':if(s.rec)sw.send('recordStop','set',[]);break;
   case'mute':sw.send('audioMute','set',[i,s.audio[i].mute?0:1]);break;
   case'afv':sw.send('audioAfv','set',[i,s.audio[i].afv?0:1]);break;
-  case'cam':camSel=i;render();break;
+  case'cam':camKeysStop();camSel=i;render();break;
+  case'camkeys':camKeysStop();try{localStorage.setItem('gsr-camkeys',camKeysOn()?'0':'1')}catch(e){}render();break;
   case'home':manualTouch();visca(V.home(),'home');break;
   case'editms':{mvTab='ms';L.hide.mv=false;keep();render();const el=document.querySelector('[data-float="mv"]')||document.querySelector('section[data-p="mv"]');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});break}
   case'websave':{const u=($('weburl').value||'').trim()||(s.web&&s.web.url)||'',n=($('webname').value||'').trim();if(!/^https?:\/\/\S+$/i.test(u)){$('weberr').style.display='';break}
