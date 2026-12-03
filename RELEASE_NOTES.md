@@ -1,4 +1,6 @@
-GoStream Remote 1.2.8
+GoStream Remote 1.2.9
+
+**New in 1.2.9:** your saved and imported Multi Source layouts now show first in the top row of layout buttons (marked ★); one click puts them on.
 
 **New in 1.2.8:** Monitor multiview has **Standard order**, **Save as my default** and **Restore my default**, to put the multiview monitor back after it gets moved around. Nothing on air changes.
 
