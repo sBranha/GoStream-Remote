@@ -1,4 +1,6 @@
-GoStream Remote 1.2.3
+GoStream Remote 1.2.4
+
+**Fixed in 1.2.4:** the Multi Source picture in the app now matches the switcher. Before, the switcher moved windows twice as far as the app showed, so layouts ran off the screen. The quick layouts were redrawn and all fit.
 
 **New in 1.2.3:** in Multi Source, the window now moves on the switcher **while you drag it** (and while you resize or use the sliders), so you can watch it on your preview monitor as you go, instead of it jumping only when you let go.
 

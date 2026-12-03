@@ -386,18 +386,18 @@ function setTracking(camId, on) {
 // ---------------------------------------------------------------- Multi Source layouts
 const W = (x, y, size, on = true, crop) => ({ x, y, size, on, crop: crop || { l: 0, r: 0, t: 0, b: 0 } });
 const QUICK = [
-  ['Side by side', [W(-16, 0, 48), W(16, 0, 48), W(0, 0, 30, false), W(0, 0, 30, false)]],
-  ['Two left + large', [W(-20, 8, 32), W(-20, -8, 32), W(11, 0, 62), W(0, 0, 30, false)]],
-  ['Large + three right', [W(-9, 0, 64), W(22, 10, 26), W(22, 0, 26), W(22, -10, 26)]],
-  ['Four across', [W(-24, 0, 23), W(-8, 0, 23), W(8, 0, 23), W(24, 0, 23)]],
-  ['Large + small', [W(-8, 0, 66), W(23, 0, 30), W(0, 0, 30, false), W(0, 0, 30, false)]],
-  ['Small + large', [W(-23, 0, 30), W(8, 0, 66), W(0, 0, 30, false), W(0, 0, 30, false)]],
-  ['Three across', [W(-21, 0, 31), W(0, 0, 31), W(21, 0, 31), W(0, 0, 30, false)]],
-  ['Quad', [W(-16, 9, 48), W(16, 9, 48), W(-16, -9, 48), W(16, -9, 48)]],
-  ['Three left + large', [W(-22, 10, 26), W(-22, 0, 26), W(-22, -10, 26), W(9, 0, 64)]],
-  ['Full + corner PiP', [W(0, 0, 100), W(-23, 12.5, 25), W(0, 0, 30, false), W(0, 0, 30, false)]],
-  ['Side by side, cropped', [W(-16, 0, 70, true, { l: 15, r: 15, t: 0, b: 0 }), W(16, 0, 70, true, { l: 15, r: 15, t: 0, b: 0 }), W(0, 0, 30, false), W(0, 0, 30, false)]],
-  ['Large + two right', [W(-9, 0, 64), W(21.5, 8.5, 32), W(21.5, -8.5, 32), W(0, 0, 30, false)]],
+  ['Side by side', [W(-8, 0, 48), W(8, 0, 48), W(0, 0, 30, false), W(0, 0, 30, false)]],
+  ['Two left + large', [W(-10, 4, 32), W(-10, -4, 32), W(5.5, 0, 62), W(0, 0, 30, false)]],
+  ['Large + three right', [W(-4.5, 0, 64), W(11, 5, 26), W(11, 0, 26), W(11, -5, 26)]],
+  ['Four across', [W(-12, 0, 23), W(-4, 0, 23), W(4, 0, 23), W(12, 0, 23)]],
+  ['Large + small', [W(-4, 0, 66), W(11, 0, 30), W(0, 0, 30, false), W(0, 0, 30, false)]],
+  ['Small + large', [W(-11, 0, 30), W(4, 0, 66), W(0, 0, 30, false), W(0, 0, 30, false)]],
+  ['Three across', [W(-10.5, 0, 31), W(0, 0, 31), W(10.5, 0, 31), W(0, 0, 30, false)]],
+  ['Quad', [W(-8, 4.5, 48), W(8, 4.5, 48), W(-8, -4.5, 48), W(8, -4.5, 48)]],
+  ['Three left + large', [W(-11, 5, 26), W(-11, 0, 26), W(-11, -5, 26), W(4.5, 0, 64)]],
+  ['Full + corner PiP', [W(0, 0, 100), W(-11.5, 6, 25), W(0, 0, 30, false), W(0, 0, 30, false)]],
+  ['Side by side, cropped', [W(-8, 0, 70, true, { l: 15, r: 15, t: 0, b: 0 }), W(8, 0, 70, true, { l: 15, r: 15, t: 0, b: 0 }), W(0, 0, 30, false), W(0, 0, 30, false)]],
+  ['Large + two right', [W(-4.5, 0, 64), W(10.5, 4.5, 32), W(10.5, -4.5, 32), W(0, 0, 30, false)]],
 ];
 function applyLayout(sel) {
   const msIds = (val('multiSourceWindowSourceList') || []).filter((x) => typeof x === 'number');

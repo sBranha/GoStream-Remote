@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.4
+- Multi Source: positions now use the switcher's real scale (X ±16 and Y ±9 reach the screen edges; checked against VU GoStream Controller). The app's picture matches the switcher output, and dragging moves the window the same distance on air. The 12 quick layouts (app and Stream Deck) were redrawn for this scale and all fit on screen.
+
 ## 1.2.3
 - Multi Source: the switcher follows while you drag, resize or slide (about 20 updates a second), like VU GoStream Controller, instead of jumping when you let go.
 - The five tabs stay on one row and the headings are shorter, so nothing wraps.
