@@ -1,4 +1,6 @@
-GoStream Remote 1.2.11
+GoStream Remote 1.2.12
+
+**Fixed in 1.2.12:** Monitor multiview Layout 1 now shows its real 10 boxes (big Preview left, big Program right, 8 small below), matching the monitor.
 
 **Fixed in 1.2.11:** the Monitor multiview picture for Layout 2 now matches the real monitor box for box, numbered 1–13 the way you read the screen.
 

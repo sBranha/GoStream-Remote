@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.12
+- Monitor multiview, Duet 8 ISO Layout 1: drawn as the real 10-box layout (big Preview left, big Program right, 8 small below), checked against the real monitor. Standard order keeps the audio meter panel where it is.
+
 ## 1.2.11
 - Monitor multiview, Duet 8 ISO Layout 2: boxes are drawn where the switcher really puts them (checked against the real monitor). Boxes are numbered as you read the monitor (left to right, top to bottom). Standard order puts Program in the big box. The audio meter panel shows as "Audio meters".
 
