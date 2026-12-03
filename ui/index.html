@@ -448,7 +448,7 @@ class RealSwitcher{
    'multiSourceWindowCount','multiSourceWindowSourceList','multiSourceFillSourceList','multiSourceFillSource','multiSourcePlaceIn','multiSourceControlStyle','multiSourceTemplate'].forEach(id=>this.ask(id));
   [0,1,2].forEach(i=>this.ask('liveStreamOutputStatus',[i]));[0,1].forEach(i=>this.ask('mediaPlayer',[i]));this.ask('browser',[0]);this.askWindows(4)}
  askWindows(n){for(let i=0;i<n;i++)['Enable','Source','XPosition','YPosition','Size','CropLeft','CropRight','CropTop','CropBottom','CornerRadius','BorderWidth','BorderHue','BorderSaturation','BorderBrightness'].forEach(f=>this.ask('multiSourceWindow'+f,[i]))}
- nameOf(id){return this.names[id]||('Source '+id)}
+ nameOf(id){return this.names[id]||(+id===-1?'Audio meters':'Source '+id)}
  refreshNames(){this.m.src=this.ids.map(id=>this.nameOf(id));this.m.audio=this.audioIds.map((id,k)=>this.names[id]||(id>=1000&&!this.ids.includes(id)?'Mic '+(k+1):this.nameOf(id)))}
  listFrom(v){return v.map(x=>({v:x,l:typeof x==='number'?this.nameOf(x):String(x)}))}
  /* ----- incoming ----- */
@@ -549,15 +549,22 @@ const mvDefault=()=>load(mvDefKey(),null);
 function mvStandard(){const n=sw.counts.mvSize||sw.mvRaw.length||13,nm=id=>String(sw.nameOf(id)).toUpperCase();
  const all=[...new Set([...sw.ids,...Object.values(sw.mvLists).flat(),...sw.mvRaw.filter(x=>x!==undefined)])];
  const pvw=all.find(id=>/^(PVW|PREVIEW)$/.test(nm(id))),pgm=all.find(id=>/^(PGM|PROGRAM)$/.test(nm(id)));
- const want=[pvw,pgm,...sw.ids.filter(id=>id!==pvw&&id!==pgm)].filter(x=>x!==undefined),used=new Set(),out=[];
- for(let i=0;i<n;i++){const ok=sw.mvLists[i]&&sw.mvLists[i].length?sw.mvLists[i]:all;let pick=want.find(id=>!used.has(id)&&ok.includes(id));
+ const want=[pgm,pvw,...sw.ids.filter(id=>id!==pvw&&id!==pgm)].filter(x=>x!==undefined),used=new Set(),out=[];
+ const L=mvLayouts()[sw.s.mvLayout||0]||mvLayouts()[0],g=i=>L.w[i]||[99,99,1,1];
+ const order=Array.from({length:n},(_,i)=>i).sort((a,b)=>(g(b)[2]*g(b)[3]-g(a)[2]*g(a)[3])||(g(a)[1]-g(b)[1])||(g(a)[0]-g(b)[0]));
+ for(const i of order){const ok=sw.mvLists[i]&&sw.mvLists[i].length?sw.mvLists[i]:all;let pick=want.find(id=>!used.has(id)&&ok.includes(id));
   if(pick===undefined)pick=ok.find(id=>!used.has(id));if(pick===undefined)pick=sw.mvRaw[i]!==undefined?sw.mvRaw[i]:ok[0];used.add(pick);out.push(pick)}
- return out}
+ return Array.from({length:n},(_,i)=>out[order.indexOf(i)])}
 function mvSendAll(d){if(d.layout!==undefined)sw.raw('multiViewLayout','set',[d.layout]);if(Array.isArray(d.windows)&&d.windows.length)sw.raw('multiViewWindows','set',d.windows);
  if(Array.isArray(d.meters)&&d.meters.length)sw.raw('metersEnable','set',d.meters.map(x=>x?1:0));if(Array.isArray(d.markers)&&d.markers.length)sw.raw('markers','set',d.markers.map(x=>x?1:0));
  setTimeout(()=>['multiViewLayout','multiViewWindows','metersEnable','markers'].forEach(id=>sw.raw(id,'get')),400)}
+/* Duet 8 ISO (13 boxes), checked on the real monitor: on Layout 2 the switcher numbers the 8 small bottom boxes first (1-8, box 8 = audio meters),
+   then the big box (9), then the four small top-left boxes (10-13). */
+/* Box numbers as you read the monitor: left to right, top to bottom (the switcher's own order can differ). */
+function mvNum(L,i){const w=L.w,ord=w.map((g,k)=>k).sort((a,b)=>(w[a][1]-w[b][1])||(w[a][0]-w[b][0]));return ord.indexOf(i)+1}
+const MV13_L2={cols:4,rows:4,w:[...[0,1,2,3,4,5,6,7].map(i=>[1+i%4,3+(i/4|0),1,1]),[3,1,2,2],[1,1,1,1],[2,1,1,1],[1,2,1,1],[2,2,1,1]]};
 function mvLayouts(){if(!sw.real)return MV_LAYOUTS;const n=(sw.counts.mvSize||13),shape=n===10?MV_LAYOUTS[0]:n===18?MV_LAYOUTS[2]:n===13?MV_LAYOUTS[1]:{cols:4,rows:Math.ceil(n/4),w:Array.from({length:n},(_,i)=>[1+i%4,1+(i/4|0),1,1])};
- return [0,1].map(i=>({...shape,name:'Layout '+(i+1)+' · '+n+' boxes'}))}
+ return [0,1].map(i=>({...(n===13&&i===1?MV13_L2:shape),name:'Layout '+(i+1)+' · '+n+' boxes'}))}
 function mvOptions(win){if(!sw.real)return [...sw.m.src.map((_,i)=>i),'pvw','pgm'];const l=sw.mvLists[win];return l&&l.length?l:[...new Set([...sw.ids,...sw.mvRaw.filter(x=>x!==undefined)])]}
 function mvTally(v){const s=sw.s;if(!sw.real)return (v==='pgm'||v===s.pgm)?'t-pgm':(v==='pvw'||v===s.pvw)?'t-pvw':'';
  const n=String(sw.nameOf(v)).toUpperCase();return (v===sw.ids[s.pgm]||n==='PGM'||n==='PROGRAM')?'t-pgm':(v===sw.ids[s.pvw]||n==='PVW'||n==='PREVIEW')?'t-pvw':''}
@@ -742,8 +749,8 @@ function pMv(){const s=sw.s;
    <button data-act="mvdefload" ${mvDefault()?'':'disabled'} title="${mvDefault()?'Put back the multiview you saved':'Save one first'}">Restore my default</button>
    ${mvMsg?`<span class="hint">${esc(mvMsg)}</span>`:''}</div>`:''}
   <div class="mvsplit"><div class="mvgrid" style="grid-template-columns:repeat(${L0.cols},minmax(0,1fr));grid-template-rows:repeat(${L0.rows},minmax(0,1fr))">
-  ${L0.w.map((g,i)=>`<button class="box ${tally(wins[i])} ${i===mvSel?'sel':''}" data-act="mvbox" data-i="${i}" style="grid-column:${g[0]}/span ${g[2]};grid-row:${g[1]}/span ${g[3]}" aria-label="Box ${i+1}: ${esc(mvSrcLabel(wins[i]))}"><span class="tag">${i+1}</span>${esc(mvSrcLabel(wins[i]))}${s.meter[s.mvLayout+':'+i]?'<small>♪ meters</small>':''}</button>`).join('')}</div>
-  <div><div class="ph"><h2 class="green-t" style="color:var(--amber)!important">PUT IN BOX ${mvSel+1}</h2><span class="now">Now: <b>${esc(mvSrcLabel(cur))}</b></span></div>
+  ${L0.w.map((g,i)=>`<button class="box ${tally(wins[i])} ${i===mvSel?'sel':''}" data-act="mvbox" data-i="${i}" style="grid-column:${g[0]}/span ${g[2]};grid-row:${g[1]}/span ${g[3]}" aria-label="Box ${mvNum(L0,i)}: ${esc(mvSrcLabel(wins[i]))}"><span class="tag">${mvNum(L0,i)}</span>${esc(mvSrcLabel(wins[i]))}${s.meter[s.mvLayout+':'+i]?'<small>♪ meters</small>':''}</button>`).join('')}</div>
+  <div><div class="ph"><h2 class="green-t" style="color:var(--amber)!important">PUT IN BOX ${mvNum(L0,mvSel)}</h2><span class="now">Now: <b>${esc(mvSrcLabel(cur))}</b></span></div>
   <div class="picker">${opts.map(v=>`<button data-act="mvsrc" data-v="${v}" class="${cur===v?'on-green':''}" aria-pressed="${cur===v}">${esc(mvSrcLabel(v))}</button>`).join('')}</div>
   <div class="row">${(sw.real?mvTally(cur)==='t-pvw':cur==='pvw')?`<button data-act="mvmark" class="${s.marker[key]?'on-white':''}">Safe-area marker ${s.marker[key]?'on':'off'}</button>`:`<button data-act="mvmeter" class="${s.meter[key]?'on-white':''}">Audio meter ${s.meter[key]?'on':'off'}</button>`}
   </div><span class="hint">Red outline = live on Program, green = on Preview. Tap a box, then a source.</span></div></div></section>`}

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.11
+- Monitor multiview, Duet 8 ISO Layout 2: boxes are drawn where the switcher really puts them (checked against the real monitor). Boxes are numbered as you read the monitor (left to right, top to bottom). Standard order puts Program in the big box. The audio meter panel shows as "Audio meters".
+
 ## 1.2.10
 - Multi Source: right-click any layout in the top row to Apply or Delete it. Your own layouts are deleted; built-in ones are hidden, and the Saved tab can bring them back.
 - Monitor multiview: after switching Layout 1/2 the app reads the boxes back from the switcher.

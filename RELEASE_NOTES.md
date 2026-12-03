@@ -1,4 +1,6 @@
-GoStream Remote 1.2.10
+GoStream Remote 1.2.11
+
+**Fixed in 1.2.11:** the Monitor multiview picture for Layout 2 now matches the real monitor box for box, numbered 1–13 the way you read the screen.
 
 **New in 1.2.10:** right-click any layout in the Multi Source top row to delete it (built-in ones can be brought back from the Saved tab).
 
