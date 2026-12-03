@@ -12,6 +12,11 @@ const api = {
   getPanels: () => ipcRenderer.invoke('panel:list'),
   onPanels: (cb) => ipcRenderer.on('panel:list', (e, list) => cb(list)),
   // make everything smaller or bigger so it fits the screen
+  // updates: { state: idle|checking|none|downloading|ready|error, version, percent, current }
+  getUpdate: () => ipcRenderer.invoke('update:get'),
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  onUpdate: (cb) => ipcRenderer.on('update:state', (e, st) => cb(st)),
   setZoom: (f) => webFrame.setZoomFactor(Math.max(0.5, Math.min(2, Number(f) || 1))),
 };
 

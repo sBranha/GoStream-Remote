@@ -1,0 +1,192 @@
+'use strict';
+/*
+ * In-app updates for the desktop app.
+ *  - Checks GitHub a little after start and every 6 hours.
+ *  - Downloads the new installer in the background, then shows "Restart to update".
+ *    It never restarts by itself, so it can't interrupt a service.
+ *  - Windows: runs the new installer silently, which reopens the app when done.
+ *  - Mac: copies the new app out of the .dmg over the old one and reopens it.
+ *  - If the Stream Deck plugin is installed on this computer, its update is opened too.
+ */
+const { app, net, shell } = require('electron');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
+const { Readable } = require('stream');
+const { pipeline } = require('stream/promises');
+const { LATEST_URL, evaluate, compareVersions } = require('./update-check');
+
+const FIRST_CHECK_MS = 15 * 1000;
+const EVERY_MS = 6 * 60 * 60 * 1000;
+const PLUGIN_ID = 'com.sbranha.gostreamremote.sdPlugin';
+
+function createUpdater({ onState, beforeInstall }) {
+  let state = { state: 'idle', current: app.getVersion() };
+  let found = null;
+  let file = null;
+  let busy = false;
+  let timer = null;
+
+  const set = (s) => {
+    state = Object.assign({ current: app.getVersion() }, s);
+    try {
+      onState(state);
+    } catch (e) {}
+  };
+  const dir = () => {
+    const d = path.join(app.getPath('temp'), 'GoStream Remote updates');
+    fs.mkdirSync(d, { recursive: true });
+    return d;
+  };
+
+  async function download(asset, to, progress) {
+    const res = await net.fetch(asset.url, { headers: { 'User-Agent': 'GoStream-Remote' } });
+    if (!res.ok || !res.body) throw new Error('download failed (' + res.status + ')');
+    const total = asset.size || Number(res.headers.get('content-length')) || 0;
+    let got = 0;
+    let last = 0;
+    const body = Readable.fromWeb(res.body);
+    body.on('data', (c) => {
+      got += c.length;
+      if (progress && total && Date.now() - last > 500) {
+        last = Date.now();
+        progress(Math.round((got / total) * 100));
+      }
+    });
+    const part = to + '.part';
+    await pipeline(body, fs.createWriteStream(part));
+    if (asset.size && fs.statSync(part).size !== asset.size) throw new Error('download was incomplete');
+    fs.renameSync(part, to);
+  }
+
+  async function check(manual) {
+    if (busy) return state;
+    if (state.state === 'ready') return state;
+    busy = true;
+    try {
+      if (manual) set({ state: 'checking' });
+      const res = await net.fetch(LATEST_URL, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'GoStream-Remote' } });
+      if (!res.ok) throw new Error('GitHub answered ' + res.status);
+      const info = evaluate(await res.json(), app.getVersion(), process.platform);
+      if (!info) {
+        set({ state: 'none', checkedAt: Date.now() });
+        return state;
+      }
+      found = info;
+      const to = path.join(dir(), info.asset.name);
+      const have = fs.existsSync(to) && (!info.asset.size || fs.statSync(to).size === info.asset.size);
+      if (!have) {
+        set({ state: 'downloading', version: info.version, percent: 0 });
+        await download(info.asset, to, (p) => set({ state: 'downloading', version: info.version, percent: p }));
+      }
+      file = to;
+      set({ state: 'ready', version: info.version, notes: info.notes });
+    } catch (e) {
+      set({ state: 'error', error: String((e && e.message) || e), version: found && found.version });
+    } finally {
+      busy = false;
+    }
+    return state;
+  }
+
+  // ---------- Stream Deck plugin ----------
+  function pluginManifest() {
+    const base =
+      process.platform === 'win32'
+        ? path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'Elgato', 'StreamDeck', 'Plugins')
+        : path.join(os.homedir(), 'Library', 'Application Support', 'com.elgato.StreamDeck', 'Plugins');
+    return path.join(base, PLUGIN_ID, 'manifest.json');
+  }
+  async function updatePlugin() {
+    if (!found || !found.streamdeck) return;
+    let installed;
+    try {
+      installed = JSON.parse(fs.readFileSync(pluginManifest(), 'utf8')).Version;
+    } catch (e) {
+      return; // no Stream Deck plugin on this computer
+    }
+    if (compareVersions(found.version, installed) <= 0) return;
+    const to = path.join(dir(), found.streamdeck.name);
+    if (!fs.existsSync(to)) await download(found.streamdeck, to);
+    await shell.openPath(to); // the Stream Deck app installs it
+  }
+
+  // ---------- install ----------
+  function macAppPath() {
+    const p = path.resolve(process.execPath, '..', '..', '..');
+    return /\.app$/.test(p) ? p : null;
+  }
+  function canReplaceMacApp(appPath) {
+    if (!appPath || appPath.startsWith('/Volumes/')) return false;
+    try {
+      fs.accessSync(path.dirname(appPath), fs.constants.W_OK);
+      fs.accessSync(appPath, fs.constants.W_OK);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function install() {
+    if (state.state !== 'ready' || !file) return { ok: false };
+    try {
+      await updatePlugin();
+    } catch (e) {}
+    if (beforeInstall) beforeInstall();
+    if (process.platform === 'win32') {
+      // Silent install over the old version; --force-run opens the app again afterwards.
+      spawn(file, ['/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
+      setTimeout(() => app.quit(), 300);
+      return { ok: true };
+    }
+    if (process.platform === 'darwin') {
+      const appPath = macAppPath();
+      if (!canReplaceMacApp(appPath)) {
+        // Can't write where the app lives: open the .dmg so it can be dragged to Applications.
+        await shell.openPath(file);
+        return { ok: true, manual: true };
+      }
+      const script = path.join(dir(), 'install.sh');
+      fs.writeFileSync(
+        script,
+        [
+          '#!/bin/bash',
+          'PID="$1"; DMG="$2"; APP="$3"',
+          'for i in $(seq 1 120); do kill -0 "$PID" 2>/dev/null || break; sleep 0.5; done',
+          'MNT="$(mktemp -d)"',
+          'if hdiutil attach -nobrowse -noautoopen -quiet -mountpoint "$MNT" "$DMG"; then',
+          '  SRC="$(ls -d "$MNT"/*.app | head -1)"',
+          '  if [ -n "$SRC" ] && ditto "$SRC" "$APP.new"; then rm -rf "$APP" && mv "$APP.new" "$APP"; else rm -rf "$APP.new"; fi',
+          '  hdiutil detach "$MNT" -quiet || hdiutil detach "$MNT" -force -quiet',
+          'fi',
+          'xattr -dr com.apple.quarantine "$APP" 2>/dev/null',
+          'open "$APP"',
+          '',
+        ].join('\n'),
+        { mode: 0o755 }
+      );
+      spawn('/bin/bash', [script, String(process.pid), file, appPath], { detached: true, stdio: 'ignore' }).unref();
+      setTimeout(() => app.quit(), 300);
+      return { ok: true };
+    }
+    await shell.openExternal(found ? found.page : 'https://github.com/sBranha/gostream-remote/releases/latest');
+    return { ok: true, manual: true };
+  }
+
+  return {
+    get: () => state,
+    check: () => check(true),
+    install,
+    start() {
+      if (!app.isPackaged || !['win32', 'darwin'].includes(process.platform)) return;
+      setTimeout(() => check(false), FIRST_CHECK_MS);
+      timer = setInterval(() => check(false), EVERY_MS);
+    },
+    stop() {
+      clearInterval(timer);
+    },
+  };
+}
+
+module.exports = { createUpdater };

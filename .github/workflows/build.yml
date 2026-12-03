@@ -113,6 +113,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           V=$(node -p "require('./package.json').version")
+          # The plugin always carries the app's version, so the desktop app can tell when it needs updating
+          node -e "const f='streamdeck/com.sbranha.gostreamremote.sdPlugin/manifest.json',fs=require('fs'),m=JSON.parse(fs.readFileSync(f));m.Version='$V.0';m.Nodejs.Version='20';fs.writeFileSync(f,JSON.stringify(m,null,2))"
           mkdir -p sd
           cd streamdeck
           zip -r -X "../sd/GoStream-Remote-StreamDeck-$V.streamDeckPlugin" com.sbranha.gostreamremote.sdPlugin

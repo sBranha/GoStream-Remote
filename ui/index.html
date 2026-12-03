@@ -149,6 +149,9 @@ details{background:var(--btn);border-radius:10px;padding:6px 10px}summary{cursor
 .hint{font-size:13px;color:var(--muted);margin:0}
 .renaming{outline:2px dashed var(--blue);outline-offset:2px}
 @media(max-width:600px){.panel{flex-basis:100%}.big{font-size:20px}}
+#updbar{display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 20px;background:#EAF1FF;color:#1B2540;border-bottom:1px solid #B9CCF5;font-size:15px}
+#updbar.show{display:flex}#updbar.ready{background:#E6F7EE;border-color:#8CDDB1}#updbar .grow{flex:1;min-width:180px}
+#updbar .bar{height:8px;border-radius:4px;background:#C9D7F3;width:160px;overflow:hidden}#updbar .bar i{display:block;height:100%;background:var(--blue,#4c7dff)}
 </style>
 </head>
 <body>
@@ -156,6 +159,7 @@ details{background:var(--btn);border-radius:10px;padding:6px 10px}summary{cursor
 <div class="row"><span class="brand">GoStream Remote</span><span class="demo" id="demobadge">DEMO</span><span id="conn"></span></div>
 <div class="row" id="topbtns"></div>
 </header>
+<div id="updbar" role="status" aria-live="polite"></div>
 <main id="app"></main>
 <div class="log" id="log" aria-live="polite"><span>Demo mode: nothing is sent to a real switcher. Commands it <b>would</b> send show here.</span></div>
 <div id="floats"></div>
@@ -422,6 +426,8 @@ function openEvents(){if(es)es.close();
   else if(sw&&sw.real){sw.setLink(st.connected);if(st.connected&&!was)sw.sync()}
   if(!sw)renderConnect()});
  es.addEventListener('gsp',e=>{if(sw&&sw.real)sw.onMsg(JSON.parse(e.data))});
+ // After the booth computer updates, every phone and computer reloads to get the new screens
+ es.onopen=()=>{fetch('/api/info',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(i=>{if(i&&hostInfo&&i.version&&hostInfo.version&&i.version!==hostInfo.version)location.reload()}).catch(()=>{})};
  es.onerror=()=>{fetch('/api/check'+(boothPin?'?pin='+encodeURIComponent(boothPin):'')).then(r=>{if(r.status===401){pinNeeded=true;es.close();renderConnect()}}).catch(()=>{});
   if(sw&&sw.real)sw.setLink(false)}}
 let userOnPicker=false,renderT=null;
@@ -1061,7 +1067,23 @@ function renderDrawer(){const d=$('drawer');if(!drawerOpen||!sw){d.innerHTML='';
  ${HOSTED?`<h3>TESTING</h3><div class="opt"><span>Show command log</span>${seg('showLog',[[false,'Off'],[true,'On']])}</div>`:''}
  <h3>NAMES</h3><button data-act="names" class="${editNames?'on-white':''}">${editNames?'Done renaming':'Rename sources'}</button>
  <p class="hint">Names like “Pulpit cam” show on the buttons; the input number stays small above.</p>
+ ${GSAPP&&GSAPP.checkUpdate?`<h3>UPDATES</h3><div class="opt"><span>This app: ${esc(updNow.current||'')}</span><button data-act="updcheck" ${updNow.state==='checking'||updNow.state==='downloading'?'disabled':''}>Check for updates</button></div>
+ <p class="hint">${esc(updText())} New versions download by themselves; nothing restarts until you press <b>Restart and update</b>. Phones and other computers get the new screens from this computer automatically.</p>`:''}
  <button data-act="reset" class="ftb">Reset this layout</button></aside>`}
+
+/* ---------- Updates (desktop app): a bar under the top bar when a new version is ready ---------- */
+let updNow={},updLater='';
+function updText(){const u=updNow;switch(u.state){case'checking':return'Checking…';case'none':return'You have the newest version.';
+ case'downloading':return'Downloading '+u.version+'… '+(u.percent||0)+'%';case'ready':return'Version '+u.version+' is ready to install.';
+ case'error':return'Could not check for updates ('+(u.error||'no internet?')+').';default:return''}}
+function renderUpd(){const b=$('updbar');if(!b)return;const u=updNow;
+ const show=(u.state==='ready'&&updLater!==u.version)||u.state==='downloading';
+ b.className=show?'show'+(u.state==='ready'?' ready':''):'';
+ if(!show){b.innerHTML='';return}
+ b.innerHTML=u.state==='ready'
+  ?`<span class="grow"><b>Update ready:</b> GoStream Remote ${esc(u.version)} (you have ${esc(u.current||'')}). It takes about a minute and the app opens again by itself.</span><button data-act="updinstall" class="on-green">Restart and update</button><button data-act="updlater">Later</button>`
+  :`<span class="grow">Downloading GoStream Remote ${esc(u.version)} in the background…</span><span class="bar"><i style="width:${u.percent||0}%"></i></span><span>${u.percent||0}%</span>`}
+function setUpd(st){if(!st)return;updNow=st;renderUpd();if(drawerOpen&&drawerMode!=='cams')renderDrawer()}
 
 /* ---------- Fit to screen (zoom), remembered per window on this computer ---------- */
 const ZOOMS=[0.67,0.75,0.8,0.9,1,1.1,1.25];
@@ -1092,6 +1114,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'rdisconnect':apiCmd({type:'disconnect'});break;
   case'dockself':if(GSAPP&&GSAPP.dockPanel)GSAPP.dockPanel(PANEL_ONLY);else window.close();break;
   case'setup':if(window.gsapp&&window.gsapp.openSetup)window.gsapp.openSetup();break;
+  case'updcheck':if(GSAPP&&GSAPP.checkUpdate){setUpd(Object.assign({},updNow,{state:'checking'}));GSAPP.checkUpdate().then(setUpd)}break;
+  case'updinstall':if(GSAPP&&GSAPP.installUpdate){$('updbar').innerHTML='<span class="grow">Closing and installing the update… the app will open again by itself.</span>';GSAPP.installUpdate()}break;
+  case'updlater':updLater=updNow.version;renderUpd();break;
   case'disconnect':menuOpen=false;menuVals={};$('menu').innerHTML='';sw.close();sw=null;dev=null;drawerOpen=false;editNames=false;scanning=!HOSTED;userOnPicker=true;renderConnect();renderDrawer();setTimeout(()=>{scanning=false;if(!sw)renderConnect()},1400);break;
   case'pgm':sw.send('pgmIndex','set',[i]);break;
   case'pvw':sw.send('pvwIndex','set',[i]);break;
@@ -1261,6 +1286,8 @@ let rsT=null;addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=
 addEventListener('keydown',e=>{if(!sw||menuOpen||e.target.matches('input,select,button'))return;
  if(e.key===' '){e.preventDefault();sw.send('cutTransition','set',[])}else if(e.key==='Enter')sw.send('autoTransition','set',[]);
  else if(/^[1-9]$/.test(e.key)&&+e.key<=sw.m.src.length)sw.send('pvwIndex','set',[+e.key-1])});
+
+if(GSAPP&&GSAPP.onUpdate){GSAPP.onUpdate(setUpd);GSAPP.getUpdate().then(setUpd)}
 
 /* Start: inside GoStream Remote (served by the booth computer) use the real switcher; anywhere else, the demo */
 fetch('/api/info',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(info=>{

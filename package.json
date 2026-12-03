@@ -1,7 +1,7 @@
 {
   "name": "gostream-remote",
   "productName": "GoStream Remote",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Control any OSEE GoStream switcher (Deck, Duet, Duet 8 ISO, Omni 12 ISO) and PTZOptics cameras from Windows, Mac and Android.",
   "main": "src/main.js",
   "author": "sBranha",

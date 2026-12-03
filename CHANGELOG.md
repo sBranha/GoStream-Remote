@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+- In-app updates. Desktop: checks GitHub 15 s after start and every 6 hours, downloads the installer in the background and shows a "Restart and update" bar; Windows installs silently and reopens, Mac copies the new app out of the .dmg over the old one and reopens (falls back to opening the .dmg if it can't write there). Layout drawer › Updates: version and Check for updates.
+- Phones and browsers reload automatically when the booth computer comes back on a new version.
+- Android: checks on open, downloads the APK with progress and opens Android's installer (asks once for "install unknown apps").
+- Stream Deck: the desktop app installs the matching plugin with its update when the plugin is installed. CI stamps the plugin with the app version. Fixed Nodejs.Version (was overwritten with the app version).
+
 ## 1.4.0
 - Scenes: one button sets a Multi Source layout, the preview source, a camera preset, camera follow on/off, a lower-third page and a DSK, then CUT or AUTO. Shared on every screen; right-click to edit. New Scenes panel (top of the page) and a Scene key on the Stream Deck.
 - Undo and redo for Multi Source (Ctrl+Z / Ctrl+Y and buttons in the top row): drags, resizes, wheel, sliders, shapes, sources, show/hide and layouts.

@@ -74,7 +74,7 @@ kbd{font:600 13px ui-monospace,Menlo,Consolas,monospace;background:#1F252D;borde
 <body>
 <header class="top"><div class="wrap">
   <a class="brand" href="#"><span class="tally" aria-hidden="true"><i style="background:var(--pgm)"></i><i style="background:var(--pvw)"></i><i style="background:var(--amber)"></i></span>GoStream Remote</a>
-  <nav aria-label="Sections"><a href="#features">Features</a><a href="#multisource">Multi Source</a><a href="#cameras">Cameras</a><a href="#streamdeck">Stream Deck</a><a href="#download">Download</a><a href="#setup">Setup</a><a href="#faq">Questions</a></nav>
+  <nav aria-label="Sections"><a href="#download">Download</a><a href="#features">Features</a><a href="#multisource">Multi Source</a><a href="#cameras">Cameras</a><a href="#streamdeck">Stream Deck</a><a href="#updates">Updates</a><a href="#setup">Setup</a><a href="#faq">Questions</a></nav>
   <a class="btn primary" href="#download" style="padding:9px 14px;font-size:14px">Download</a>
 </div></header>
 
@@ -85,11 +85,24 @@ kbd{font:600 13px ui-monospace,Menlo,Consolas,monospace;background:#1F252D;borde
   <p class="lead">GoStream Remote is a free control app for GoStream switchers, built for a church tech booth. Switching, Multi Source layouts that move live as you drag, PTZOptics cameras with auto-tracking, lower thirds, scenes and a Stream Deck — on Windows, Mac and Android.</p>
   <div class="cta">
     <a class="btn primary" id="heroDl" href="#download">Download for your computer</a>
-    <a class="btn" href="/demo/">Try the demo in your browser</a>
+    <a class="btn" href="#features">See what it does</a>
     <small>Works with every GoStream model: Deck, Duet, Duet 8 ISO and Omni 12 ISO. No account, no subscription.</small>
   </div>
   <div class="shot"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/overview.jpg" width="2160" height="1350" alt="GoStream Remote: scenes, program and preview buttons with red and green tally, transition, overlays, lower thirds, PTZ cameras and audio on one screen"></div>
 </div></div>
+
+<section id="download"><div class="wrap">
+  <h2>Download</h2>
+  <p class="sub">Free. Install it on the computer in the tech booth first; everything else connects to that one. After that, it keeps itself up to date.</p>
+  <p class="ver" id="ver">Latest version</p>
+  <div class="dl">
+    <a class="dlcard" id="dl-win" href="https://github.com/sBranha/GoStream-Remote/releases/latest"><b>Windows</b><span>Windows 10 or 11 · installer (.exe)</span><em>Download</em></a>
+    <a class="dlcard" id="dl-mac" href="https://github.com/sBranha/GoStream-Remote/releases/latest"><b>Mac</b><span>macOS 10.15 Catalina or later · Intel and Apple silicon (.dmg)</span><em>Download</em></a>
+    <a class="dlcard" id="dl-apk" href="https://github.com/sBranha/GoStream-Remote/releases/latest"><b>Android</b><span>Phone or tablet · connects to the booth computer (.apk)</span><em>Download</em></a>
+    <a class="dlcard" id="dl-sd" href="https://github.com/sBranha/GoStream-Remote/releases/latest"><b>Stream Deck</b><span>Plugin for the Elgato Stream Deck app (.streamDeckPlugin)</span><em>Download</em></a>
+  </div>
+  <p class="sub" style="margin:18px 0 0;font-size:14px">All versions and what changed: <a href="https://github.com/sBranha/GoStream-Remote/releases">release notes on GitHub</a>.</p>
+</div></section>
 
 <section id="features"><div class="wrap">
   <h2>Everything the booth needs, laid out the way you work</h2>
@@ -151,17 +164,47 @@ kbd{font:600 13px ui-monospace,Menlo,Consolas,monospace;background:#1F252D;borde
   <div class="media"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/scenes.jpg" loading="lazy" alt="Scenes panel with Sermon, Worship and Announcements buttons"></div>
 </div></section>
 
-<section id="download"><div class="wrap">
-  <h2>Download</h2>
-  <p class="sub">Free. Install it on the computer in the tech booth first; everything else connects to that one.</p>
-  <p class="ver" id="ver">Latest version</p>
-  <div class="dl">
-    <a class="dlcard" id="dl-win" href="https://github.com/sBranha/GoStream-Remote/releases/latest"><b>Windows</b><span>Windows 10 or 11 · installer (.exe)</span><em>Download</em></a>
-    <a class="dlcard" id="dl-mac" href="https://github.com/sBranha/GoStream-Remote/releases/latest"><b>Mac</b><span>macOS 10.15 Catalina or later · Intel and Apple silicon (.dmg)</span><em>Download</em></a>
-    <a class="dlcard" id="dl-apk" href="https://github.com/sBranha/GoStream-Remote/releases/latest"><b>Android</b><span>Phone or tablet · connects to the booth computer (.apk)</span><em>Download</em></a>
-    <a class="dlcard" id="dl-sd" href="https://github.com/sBranha/GoStream-Remote/releases/latest"><b>Stream Deck</b><span>Plugin for the Elgato Stream Deck app (.streamDeckPlugin)</span><em>Download</em></a>
+
+
+<section id="phones"><div class="wrap split rev">
+  <div>
+    <h2>On your phone, too</h2>
+    <p class="sub" style="margin-bottom:0">The Android app finds the booth computer on the Wi-Fi by itself. Switch cameras from the front row, or hand a phone to whoever runs lower thirds.</p>
+    <ul class="ticks">
+      <li>Same buttons and colours as the booth, sized for a phone</li>
+      <li>Every screen stays in step: press CUT on one and all of them change</li>
+      <li>An optional PIN keeps visitors on the guest Wi-Fi out</li>
+    </ul>
   </div>
-  <p class="sub" style="margin:18px 0 0;font-size:14px">All versions and what changed: <a href="https://github.com/sBranha/GoStream-Remote/releases">release notes on GitHub</a>.</p>
+  <div class="media" style="max-width:340px;justify-self:center"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/phone.jpg" loading="lazy" alt="GoStream Remote on a phone: recording buttons, scenes, and program buttons with In 1 live in red"></div>
+</div></section>
+
+<section id="multiview"><div class="wrap split">
+  <div>
+    <h2>Put the multiview monitor back in one click</h2>
+    <p class="sub" style="margin-bottom:0">See the monitor's boxes exactly as they appear on the screen, numbered the way you read them.</p>
+    <ul class="ticks">
+      <li>Tap a box, then a source</li>
+      <li>Red outline is on air, green is up next</li>
+      <li>Standard order, or save your own default and restore it after it gets moved around</li>
+      <li>Only changes the monitor, never what's on air</li>
+    </ul>
+  </div>
+  <div class="media"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/multiview.jpg" loading="lazy" alt="Monitor multiview editor: ten boxes as on the monitor, with Standard order, Save as my default and Restore my default buttons"></div>
+</div></section>
+
+<section id="updates"><div class="wrap split rev">
+  <div>
+    <h2>Updates itself, everywhere at once</h2>
+    <p class="sub" style="margin-bottom:0">One new version covers the PC, the Mac, the phones and the Stream Deck.</p>
+    <ul class="ticks">
+      <li>New versions download in the background. A green bar says <b>Restart and update</b>; nothing restarts until you press it, so it never interrupts a service</li>
+      <li>Phones and other computers get the new screens from the booth computer by themselves</li>
+      <li>The Android app asks <b>Update?</b> when it opens and installs the new version</li>
+      <li>The Stream Deck plugin updates along with the app</li>
+    </ul>
+  </div>
+  <div class="media"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/updates.jpg" loading="lazy" alt="Green bar across the top of the app: Update ready, with Restart and update and Later buttons"></div>
 </div></section>
 
 <section id="setup"><div class="wrap">
@@ -179,7 +222,7 @@ kbd{font:600 13px ui-monospace,Menlo,Consolas,monospace;background:#1F252D;borde
   <h2>Questions</h2>
   <p class="sub">Works with these switchers:</p>
   <div class="models" style="margin:-20px 0 28px"><span>GoStream Deck</span><span>GoStream Deck 4K</span><span>GoStream Duet</span><span>GoStream Duet 8 ISO</span><span>GoStream Omni 12 ISO</span></div>
-  <details><summary>Can I try it without a switcher?</summary><p>Yes. <a href="/demo/">Open the demo</a> and pick a pretend switcher. Nothing is sent anywhere; the bottom line shows the commands it would send.</p></details>
+  <details><summary>How do updates work?</summary><p>The app checks for a new version when it starts and every few hours, and downloads it in the background. On the computer, press <b>Restart and update</b> when it suits you; it takes about a minute. On Android, tap <b>Update</b> when the app asks (the first time, Android asks you to allow installs from GoStream Remote). You can also check by hand under Layout › Updates.</p></details>
   <details><summary>Does it replace the OSEE software?</summary><p>It's a different layout for the same switcher. You can keep OSEE's software installed and use either one.</p></details>
   <details><summary>Windows says the installer is from an unknown publisher</summary><p>The app isn't code-signed yet. Choose "More info", then "Run anyway". On a Mac, right-click the app and choose Open the first time.</p></details>
   <details><summary>Which cameras work?</summary><p>PTZOptics cameras over VISCA (UDP 1259 or TCP 5678), and most Sony-style VISCA-over-IP cameras. Auto-tracking is for PTZOptics Move SE and Move cameras.</p></details>
@@ -190,7 +233,7 @@ kbd{font:600 13px ui-monospace,Menlo,Consolas,monospace;background:#1F252D;borde
 
 <footer><div class="wrap">
   <span>GoStream Remote · free control app for GoStream switchers</span>
-  <span><a href="/demo/">Demo</a> · <a href="#download">Download</a> · <a href="https://github.com/sBranha/GoStream-Remote">Source on GitHub</a></span>
+  <span><a href="#download">Download</a> · <a href="https://github.com/sBranha/GoStream-Remote">Source on GitHub</a></span>
 </div></footer>
 
 <script>

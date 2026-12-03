@@ -1,4 +1,12 @@
-GoStream Remote 1.4.0
+GoStream Remote 1.5.0
+
+**New in 1.5.0: updates by themselves**
+- **PC and Mac:** the app checks for new versions and downloads them in the background. When one is ready, a green bar says **Restart and update**. Nothing restarts until you press it, so it can't interrupt a service. Layout › Updates has **Check for updates**.
+- **Phones:** after the booth computer updates, phones and other computers reload the new screens by themselves. When the phone app itself has a new version, it asks **Update?** when it opens. Android asks once to allow installs from GoStream Remote.
+- **Stream Deck:** if the plugin is on that computer, its update installs along with the app.
+- Fixed the Stream Deck plugin's Node.js setting.
+
+Updates that are already on your devices from 1.4.0 have to be installed by hand one last time; after 1.5.0 they come by themselves.
 
 **New in 1.4.0**
 - **Scenes:** one button does several things at once (layout, preview source, camera preset, follow, lower third, DSK, then CUT or AUTO). Make them in the new Scenes panel; they also work on the Stream Deck.

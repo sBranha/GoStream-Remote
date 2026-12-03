@@ -12,6 +12,7 @@ const fs = require('fs');
 const http = require('http');
 const { createHost } = require('./host');
 const discovery = require('./discovery');
+const { createUpdater } = require('./updater');
 
 const UI_DIR = path.join(__dirname, '..', 'ui');
 const DEFAULT_PORT = 8733;
@@ -378,6 +379,17 @@ ipcMain.on('panel:dock', (e, id) => {
 });
 ipcMain.handle('panel:list', (e) => (fromPanelOrigin(e) ? Array.from(panelWins.keys()) : []));
 
+// ---------- updates ----------
+let updater = null;
+function sendUpdate(st) {
+  const all = [win, ...panelWins.values()];
+  for (const w of all) if (w && !w.isDestroyed()) w.webContents.send('update:state', st);
+}
+const fromAppScreen = (e) => fromPanelOrigin(e) || fromFile(e);
+ipcMain.handle('update:get', (e) => (fromAppScreen(e) && updater ? updater.get() : null));
+ipcMain.handle('update:check', (e) => (fromAppScreen(e) && updater ? updater.check() : null));
+ipcMain.handle('update:install', (e) => (fromAppScreen(e) && updater ? updater.install() : { ok: false }));
+
 ipcMain.on('app:openSetup', () => showSetup());
 ipcMain.on('app:backToPanel', () => {
   if (!win) return;
@@ -409,6 +421,8 @@ if (!app.requestSingleInstanceLock()) {
     });
     session.defaultSession.setPermissionCheckHandler((wc, permission, origin) => localMedia(wc, permission, origin));
     settings = loadSettings();
+    updater = createUpdater({ onState: sendUpdate, beforeInstall: () => { quitting = true; } });
+    updater.start();
     if (settings.mode === 'host') await startHost();
     else if (settings.mode === 'remote') await startRemote();
     else showSetup({ first: '1' });
@@ -416,6 +430,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('before-quit', () => {
     quitting = true;
+    if (updater) updater.stop();
     if (announcer) announcer.stop();
     if (hostBrowser) hostBrowser.stop();
     if (host) host.close();
