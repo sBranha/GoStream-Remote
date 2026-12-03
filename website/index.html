@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GoStream Remote — your own control app for GoStream switchers</title>
-<meta name="description" content="Free control app for OSEE GoStream switchers: a cleaner layout, a Multi Source editor that moves live, PTZOptics camera control, scenes and a Stream Deck plugin. Windows, Mac and Android.">
+<title>Tech Booth Apps — GoStream Remote and V-8HD Controller</title>
+<meta name="description" content="Free control apps for church video switchers: GoStream Remote for OSEE GoStream switchers and V-8HD Controller for the Roland V-8HD. Windows, Mac and Android.">
 <meta name="theme-color" content="#0F1216">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F1216'/%3E%3Crect x='6' y='9' width='8' height='6' rx='1.5' fill='%23C92A2F'/%3E%3Crect x='6' y='17' width='8' height='6' rx='1.5' fill='%232FB774'/%3E%3Crect x='18' y='9' width='8' height='14' rx='1.5' fill='%23F2A93B'/%3E%3C/svg%3E">
 <style>
@@ -68,31 +68,54 @@ details p{margin:10px 0 0;color:#B4BBC4}
 footer{border-top:1px solid var(--line);padding:34px 0 50px;color:var(--muted);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
 kbd{font:600 13px ui-monospace,Menlo,Consolas,monospace;background:#1F252D;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px}
+.apps{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;margin-top:8px}
+.app{display:flex;flex-direction:column;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px}
+.app .head{display:flex;align-items:center;gap:16px}.app img.ico{width:76px;height:76px;border-radius:18px;flex:none}
+.app h3{margin:0;font-size:24px;letter-spacing:-.02em}.app .for{color:var(--amber);font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.app p{margin:0;color:#C3C9D1}.app .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto}
+.apphead{display:flex;align-items:center;gap:18px;margin-bottom:12px}.apphead img{width:64px;height:64px;border-radius:15px}
+.apphead h2{margin:0}.band{background:linear-gradient(180deg,#131820,#0F1216 60%)}
 @media (max-width:860px){.split,.split.rev{grid-template-columns:1fr}.split.rev .media{order:0}nav{display:none}.hero{padding-top:48px}}
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <a class="brand" href="#"><span class="tally" aria-hidden="true"><i style="background:var(--pgm)"></i><i style="background:var(--pvw)"></i><i style="background:var(--amber)"></i></span>GoStream Remote</a>
-  <nav aria-label="Sections"><a href="#download">Download</a><a href="#features">Features</a><a href="#multisource">Multi Source</a><a href="#cameras">Cameras</a><a href="#streamdeck">Stream Deck</a><a href="#updates">Updates</a><a href="#setup">Setup</a><a href="#faq">Questions</a></nav>
-  <a class="btn primary" href="#download" style="padding:9px 14px;font-size:14px">Download</a>
+  <a class="brand" href="#"><span class="tally" aria-hidden="true"><i style="background:var(--pgm)"></i><i style="background:var(--pvw)"></i><i style="background:var(--amber)"></i></span>Tech Booth Apps</a>
+  <nav aria-label="Sections"><a href="#gostream">GoStream Remote</a><a href="#v8hd">V-8HD Controller</a><a href="#setup">Setup</a><a href="#faq">Questions</a></nav>
+  <a class="btn primary" href="#apps" style="padding:9px 14px;font-size:14px">Download</a>
 </div></header>
 
 <main>
 <div class="hero"><div class="wrap">
-  <span class="eyebrow"><b></b> For OSEE GoStream switchers</span>
-  <h1>Run the whole service from one screen.</h1>
-  <p class="lead">GoStream Remote is a free control app for GoStream switchers, built for a church tech booth. Switching, Multi Source layouts that move live as you drag, PTZOptics cameras with auto-tracking, lower thirds, scenes and a Stream Deck — on Windows, Mac and Android.</p>
-  <div class="cta">
-    <a class="btn primary" id="heroDl" href="#download">Download for your computer</a>
-    <a class="btn" href="#features">See what it does</a>
-    <small>Works with every GoStream model: Deck, Duet, Duet 8 ISO and Omni 12 ISO. No account, no subscription.</small>
+  <span class="eyebrow"><b></b> Free apps for church tech booths</span>
+  <h1>Run your switcher from anywhere in the building.</h1>
+  <p class="lead">Two free control apps, one for each switcher: <b>GoStream Remote</b> for OSEE GoStream switchers and <b>V-8HD Controller</b> for the Roland V-8HD. Run them in the tech booth, on another computer in the back, or on an Android phone, on Windows, Mac and Android.</p>
+  <div class="apps" id="apps">
+    <div class="app">
+      <div class="head"><img class="ico" src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/icon-gostream.png" alt=""><div><div class="for">For OSEE GoStream</div><h3>GoStream Remote</h3></div></div>
+      <p>Switching, Multi Source layouts that move live as you drag, PTZOptics cameras with auto-tracking, lower thirds, scenes and a Stream Deck plugin. Deck, Duet, Duet 8 ISO and Omni 12 ISO.</p>
+      <p class="ver" style="margin:0" id="ver-gs"></p>
+      <div class="row"><a class="btn primary" id="heroDl-gs" href="#download">Download</a><a class="btn" href="#gostream">See what it does</a></div>
+    </div>
+    <div class="app">
+      <div class="head"><img class="ico" src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/icon-v8hd.png" alt=""><div><div class="for">For Roland V-8HD</div><h3>V-8HD Controller</h3></div></div>
+      <p>Program and preview, CUT and AUTO, picture-in-picture, still images, memories, fade to black and the switcher's own menu, from the booth computer plugged in by USB or any computer on the network.</p>
+      <p class="ver" style="margin:0" id="ver-v8"></p>
+      <div class="row"><a class="btn primary" id="heroDl-v8" href="#v8download">Download</a><a class="btn" href="#v8hd">See what it does</a></div>
+    </div>
   </div>
-  <div class="shot"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/overview.jpg" width="2160" height="1350" alt="GoStream Remote: scenes, program and preview buttons with red and green tally, transition, overlays, lower thirds, PTZ cameras and audio on one screen"></div>
+  <p style="color:var(--muted);font-size:13px;margin:18px 0 0">No account, no subscription. Not made by OSEE or Roland.</p>
 </div></div>
 
+<section id="gostream" class="band"><div class="wrap">
+  <div class="apphead"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/icon-gostream.png" alt=""><div><span class="eyebrow">For OSEE GoStream switchers</span><h2>GoStream Remote</h2></div></div>
+  <p class="sub">Everything on one screen: scenes, program and preview with red and green tally, transitions, overlays, lower thirds, PTZ cameras and audio.</p>
+  <div class="shot"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/overview.jpg" width="2160" height="1350" alt="GoStream Remote: scenes, program and preview buttons with red and green tally, transition, overlays, lower thirds, PTZ cameras and audio on one screen"></div>
+</div>
+</div></section>
+
 <section id="download"><div class="wrap">
-  <h2>Download</h2>
+  <h2>Download GoStream Remote</h2>
   <p class="sub">Free. Install it on the computer in the tech booth first; everything else connects to that one. After that, it keeps itself up to date.</p>
   <p class="ver" id="ver">Latest version</p>
   <div class="dl">
@@ -195,7 +218,7 @@ kbd{font:600 13px ui-monospace,Menlo,Consolas,monospace;background:#1F252D;borde
 
 <section id="updates"><div class="wrap split rev">
   <div>
-    <h2>Updates itself, everywhere at once</h2>
+    <h2>GoStream Remote updates itself</h2>
     <p class="sub" style="margin-bottom:0">One new version covers the PC, the Mac, the phones and the Stream Deck.</p>
     <ul class="ticks">
       <li>New versions download in the background. A green bar says <b>Restart and update</b>; nothing restarts until you press it, so it never interrupts a service</li>
@@ -207,59 +230,117 @@ kbd{font:600 13px ui-monospace,Menlo,Consolas,monospace;background:#1F252D;borde
   <div class="media"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/updates.jpg" loading="lazy" alt="Green bar across the top of the app: Update ready, with Restart and update and Later buttons"></div>
 </div></section>
 
+<section id="v8hd" class="band"><div class="wrap">
+  <div class="apphead"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/icon-v8hd.png" alt=""><div><span class="eyebrow">For the Roland V-8HD</span><h2>V-8HD Controller</h2></div></div>
+  <p class="sub">The booth computer plugs into the V-8HD's USB port. Then every other computer and phone on the church network can switch it: put the auditorium camera on the TVs from the back of the room.</p>
+  <div class="shot" style="margin-top:0"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/v8-desk.jpg" loading="lazy" alt="V-8HD Controller: program and preview rows for inputs 1 to 8, CUT and AUTO, transition time, PinP 1 and 2, fade to black, still images and memories"></div>
+</div></section>
+
+<section id="v8features"><div class="wrap">
+  <h2>The whole V-8HD panel, on a screen</h2>
+  <p class="sub">Big buttons with red for on air and green for next, and the same picture on every screen that's connected.</p>
+  <div class="grid">
+    <div class="card"><h3>Program, preview, CUT, AUTO</h3><p>Hard cuts on the program row, or pick preview and take it with Mix or Wipe from 0 to 4 seconds.</p></div>
+    <div class="card"><h3>Picture in picture</h3><p>PinP 1 and 2: source, size, position, rectangle, circle or diamond, border colour or soft edge.</p></div>
+    <div class="card"><h3>Still images and memories</h3><p>Fade any of the 8 stills over everything with one tap, and recall the 8 memories saved on the switcher. Give them names.</p></div>
+    <div class="card"><h3>Fade to black and DSK</h3><p>One tap fades the program to black and back. DSK on and off, and the Output Fade control.</p></div>
+    <div class="card"><h3>The switcher's menu</h3><p>Video, transition, PinP, DSK, audio and system settings, read from the V-8HD and changed right away.</p></div>
+    <div class="card"><h3>Your input names</h3><p>Name the inputs once, like "Auditorium" or "Slides", and they show on every connected screen.</p></div>
+    <div class="card"><h3>Keyboard</h3><p><kbd>1</kbd>–<kbd>8</kbd> preview, <kbd>Shift</kbd>+number program, <kbd>Space</kbd> cut, <kbd>Enter</kbd> auto, <kbd>B</kbd> fade to black.</p></div>
+    <div class="card"><h3>Optional live view</h3><p>With an HDMI-to-USB capture device on the booth computer, remote screens can show the picture too.</p></div>
+  </div>
+</div></section>
+
+<section id="v8phone"><div class="wrap split rev">
+  <div>
+    <h2>From your phone or the back of the room</h2>
+    <p class="sub" style="margin-bottom:0">Remote computers and Android phones find the booth computer on the Wi-Fi by themselves.</p>
+    <ul class="ticks">
+      <li>Windows and Mac, including older Macs on macOS 10.15 Catalina</li>
+      <li>Android app, or any phone's web browser at the booth computer's address</li>
+      <li>An optional PIN keeps visitors out</li>
+      <li>Demo mode to try it without a switcher</li>
+    </ul>
+  </div>
+  <div class="media" style="max-width:340px;justify-self:center"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/v8-phone.jpg" loading="lazy" alt="V-8HD Controller on a phone: program and preview rows with input 1 live in red and input 2 next in green, CUT and AUTO"></div>
+</div></section>
+
+<section id="v8download"><div class="wrap">
+  <h2>Download V-8HD Controller</h2>
+  <p class="sub">Free. Install it on the computer plugged into the V-8HD's USB port first, then on any other computers and phones. Needs V-8HD firmware 3.11 or later.</p>
+  <p class="ver" id="ver-v8b">Latest version</p>
+  <div class="dl">
+    <a class="dlcard" id="v8-win" href="https://github.com/sBranha/V8HD-Controller/releases/latest"><b>Windows</b><span>Windows 10 or 11 · installer (.exe)</span><em>Download</em></a>
+    <a class="dlcard" id="v8-mac" href="https://github.com/sBranha/V8HD-Controller/releases/latest"><b>Mac</b><span>macOS 10.15 Catalina or later · Intel and Apple silicon (.dmg)</span><em>Download</em></a>
+    <a class="dlcard" id="v8-apk" href="https://github.com/sBranha/V8HD-Controller/releases/latest"><b>Android</b><span>Phone or tablet · connects to the booth computer (.apk)</span><em>Download</em></a>
+  </div>
+  <p class="sub" style="margin:18px 0 0;font-size:14px">All versions and what changed: <a href="https://github.com/sBranha/V8HD-Controller/releases">release notes on GitHub</a>.</p>
+</div></section>
+
 <section id="setup"><div class="wrap">
   <h2>Set up in a few minutes</h2>
-  <p class="sub">Same network as the switcher is all it needs. No internet is used during the service.</p>
+  <p class="sub">Both apps work the same way: one booth computer talks to the switcher, and everything else connects to it. No internet is used during the service.</p>
   <ol class="steps">
-    <li><b>Install on the booth computer</b><p>Open the app and choose "This is the booth computer". It lists the GoStream switchers it finds; pick yours.</p></li>
-    <li><b>Add your cameras</b><p>In PTZ cameras, choose Edit cameras and type each PTZOptics camera's IP address. Mark the Move SE as an auto-tracking camera.</p></li>
-    <li><b>Add other screens if you like</b><p>Install the app on another computer or an Android phone and choose the booth computer from the list. Set a PIN in Setup to keep visitors out.</p></li>
-    <li><b>Plug in the Stream Deck</b><p>Double-click the Stream Deck plugin file and accept the GoStream Remote XL profile, or drag the keys you want onto your own layout.</p></li>
+    <li><b>Install on the booth computer</b><p>GoStream Remote: on the same network as the GoStream; it lists the switchers it finds. V-8HD Controller: plug the computer into the V-8HD's USB port and choose "This computer is plugged into the V-8HD".</p></li>
+    <li><b>Turn off sleep</b><p>Set the booth computer not to sleep. While the app runs it keeps the computer awake.</p></li>
+    <li><b>Add other screens</b><p>Install the app on another computer or an Android phone and pick the booth computer from the list. Set a PIN to keep visitors out.</p></li>
+    <li><b>GoStream extras</b><p>Add your PTZOptics cameras under PTZ cameras › Edit cameras, and double-click the Stream Deck plugin file to add the keys.</p></li>
   </ol>
 </div></section>
 
 <section id="faq"><div class="wrap">
   <h2>Questions</h2>
   <p class="sub">Works with these switchers:</p>
-  <div class="models" style="margin:-20px 0 28px"><span>GoStream Deck</span><span>GoStream Deck 4K</span><span>GoStream Duet</span><span>GoStream Duet 8 ISO</span><span>GoStream Omni 12 ISO</span></div>
-  <details><summary>How do updates work?</summary><p>The app checks for a new version when it starts and every few hours, and downloads it in the background. On the computer, press <b>Restart and update</b> when it suits you; it takes about a minute. On Android, tap <b>Update</b> when the app asks (the first time, Android asks you to allow installs from GoStream Remote). You can also check by hand under Layout › Updates.</p></details>
-  <details><summary>Does it replace the OSEE software?</summary><p>It's a different layout for the same switcher. You can keep OSEE's software installed and use either one.</p></details>
+  <div class="models" style="margin:-20px 0 28px"><span>GoStream Deck</span><span>GoStream Deck 4K</span><span>GoStream Duet</span><span>GoStream Duet 8 ISO</span><span>GoStream Omni 12 ISO</span><span>Roland V-8HD</span></div>
+  <details><summary>How do updates work?</summary><p>GoStream Remote checks for a new version when it starts and every few hours, and downloads it in the background. On the computer, press <b>Restart and update</b> when it suits you; it takes about a minute. On Android, tap <b>Update</b> when the app asks (the first time, Android asks you to allow installs from GoStream Remote). You can also check by hand under Layout › Updates.</p></details>
+  <details><summary>Does it replace the OSEE or Roland software?</summary><p>It's a different layout for the same switcher. You can keep the maker's software installed and use either one.</p></details>
+  <details><summary>The V-8HD isn't found</summary><p>Check the USB cable and that the switcher is on, then pick it in the Device list. On Windows, if it never appears, install the V-8HD USB driver from Roland's support site. Update the V-8HD to firmware 3.11 or later.</p></details>
   <details><summary>Windows says the installer is from an unknown publisher</summary><p>The app isn't code-signed yet. Choose "More info", then "Run anyway". On a Mac, right-click the app and choose Open the first time.</p></details>
   <details><summary>Which cameras work?</summary><p>PTZOptics cameras over VISCA (UDP 1259 or TCP 5678), and most Sony-style VISCA-over-IP cameras. Auto-tracking is for PTZOptics Move SE and Move cameras.</p></details>
-  <details><summary>Do phones work?</summary><p>Android phones and tablets, with the Android app. They connect to the booth computer, so that has to be running.</p></details>
-  <details><summary>Is it made by OSEE?</summary><p>No. GoStream Remote is an independent project and isn't affiliated with OSEE, PTZOptics or Elgato. GoStream, PTZOptics and Stream Deck are their owners' names.</p></details>
+  <details><summary>Do phones work?</summary><p>Android phones and tablets, with each app's Android version. They connect to the booth computer, so that has to be running. There's no iPhone app; for the V-8HD, an iPhone can open the booth computer's address in its web browser.</p></details>
+  <details><summary>Are these made by OSEE or Roland?</summary><p>No. Both apps are independent projects and aren't affiliated with OSEE, Roland, PTZOptics or Elgato. GoStream, V-8HD, PTZOptics and Stream Deck are their owners' names.</p></details>
 </div></section>
 </main>
 
 <footer><div class="wrap">
-  <span>GoStream Remote · free control app for GoStream switchers</span>
-  <span><a href="#download">Download</a> · <a href="https://github.com/sBranha/GoStream-Remote">Source on GitHub</a></span>
+  <span>Tech Booth Apps · free control apps for GoStream and V-8HD switchers</span>
+  <span><a href="#download">GoStream Remote</a> · <a href="#v8download">V-8HD Controller</a> · <a href="https://github.com/sBranha">Source on GitHub</a></span>
 </div></footer>
 
 <script>
-// Point the download buttons at the newest release, and highlight the one for this computer.
+// Point the download buttons at each app's newest release, and highlight the ones for this computer.
 (function () {
-  var os = /Android/i.test(navigator.userAgent) ? 'apk' : /Mac/i.test(navigator.platform || navigator.userAgent) ? 'mac' : /Win/i.test(navigator.platform || navigator.userAgent) ? 'win' : '';
+  var ua = navigator.userAgent, pf = navigator.platform || ua;
+  var os = /Android/i.test(ua) ? 'apk' : /Mac/i.test(pf) ? 'mac' : /Win/i.test(pf) ? 'win' : '';
   var names = { win: 'Windows', mac: 'Mac', apk: 'Android' };
-  if (os) {
-    document.getElementById('dl-' + os).classList.add('mine');
-    document.getElementById('heroDl').textContent = 'Download for ' + names[os];
-  }
-  fetch('https://api.github.com/repos/sBranha/GoStream-Remote/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (rel) {
-      if (!rel || !rel.assets) return;
-      var pick = { win: /Setup-.*\.exe$/, mac: /\.dmg$/, apk: /\.apk$/, sd: /\.streamDeckPlugin$/ };
-      Object.keys(pick).forEach(function (k) {
-        var a = rel.assets.find(function (x) { return pick[k].test(x.name); });
-        if (a) document.getElementById('dl-' + k).href = a.browser_download_url;
-      });
-      var v = String(rel.tag_name || '').replace(/^v/, '');
-      var d = rel.published_at ? new Date(rel.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : '';
-      if (v) document.getElementById('ver').textContent = 'Version ' + v + (d ? ' · released ' + d : '');
-      if (os) document.getElementById('heroDl').href = document.getElementById('dl-' + os).href;
-    })
-    .catch(function () {});
+  var apps = [
+    { repo: 'sBranha/GoStream-Remote', pre: 'dl-', ver: ['ver', 'ver-gs'], hero: 'heroDl-gs',
+      pick: { win: /Setup-.*\.exe$/, mac: /\.dmg$/, apk: /\.apk$/, sd: /\.streamDeckPlugin$/ } },
+    { repo: 'sBranha/V8HD-Controller', pre: 'v8-', ver: ['ver-v8b', 'ver-v8'], hero: 'heroDl-v8',
+      pick: { win: /Setup-.*\.exe$/, mac: /\.dmg$/, apk: /\.apk$/ } }
+  ];
+  apps.forEach(function (a) {
+    if (os && document.getElementById(a.pre + os)) {
+      document.getElementById(a.pre + os).classList.add('mine');
+      document.getElementById(a.hero).textContent = 'Download for ' + names[os];
+    }
+    fetch('https://api.github.com/repos/' + a.repo + '/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rel) {
+        if (!rel || !rel.assets) return;
+        Object.keys(a.pick).forEach(function (k) {
+          var f = rel.assets.find(function (x) { return a.pick[k].test(x.name); });
+          var el = document.getElementById(a.pre + k);
+          if (f && el) el.href = f.browser_download_url;
+        });
+        var v = String(rel.tag_name || '').replace(/^v/, '');
+        var d = rel.published_at ? new Date(rel.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+        if (v) a.ver.forEach(function (id) { var e = document.getElementById(id); if (e) e.textContent = 'Version ' + v + (d ? ' · released ' + d : ''); });
+        var mine = os && document.getElementById(a.pre + os);
+        if (mine) document.getElementById(a.hero).href = mine.href;
+      })
+      .catch(function () {});
+  });
 })();
 </script>
 </body>

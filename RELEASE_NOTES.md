@@ -1,4 +1,6 @@
-GoStream Remote 1.5.1
+GoStream Remote 1.5.2
+
+**New in 1.5.2:** a real app icon on Windows, Mac and Android (red and green tally tiles and an amber take button).
 
 **New in 1.5.1:** the version number shows next to "GoStream Remote" at the top, so you can see at a glance which version each screen is on. (This is also the first update delivered by the new in-app updater.)
 

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.2
+- App icon: build/icon.png (1024) for Windows and Mac; matching Android adaptive icon foreground.
+
 ## 1.5.1
 - Version number next to the app name in the top bar (from the booth computer). First release delivered through the in-app updater.
 
