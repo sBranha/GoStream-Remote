@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.3
+- Update bar uses light-dark() colours so it matches the dark theme. Website pictures retaken in dark mode with realistic names.
+
 ## 1.5.2
 - App icon: build/icon.png (1024) for Windows and Mac; matching Android adaptive icon foreground.
 

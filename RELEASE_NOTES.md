@@ -1,4 +1,6 @@
-GoStream Remote 1.5.2
+GoStream Remote 1.5.3
+
+**Fixed in 1.5.3:** the update bar matches dark mode.
 
 **New in 1.5.2:** a real app icon on Windows, Mac and Android (red and green tally tiles and an amber take button).
 
