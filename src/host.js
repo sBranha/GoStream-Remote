@@ -11,7 +11,9 @@
  *   GET  /api/info    -> { app, name, version, pinRequired }
  *   GET  /api/check   -> 200 if the PIN is right
  *   GET  /api/events  -> Server-Sent Events: status, found, scan, store, gsp
- *   POST /api/cmd     -> { type: 'gsp' | 'connect' | 'disconnect' | 'scan' | 'visca' | 'camhttp' | 'store', ... }
+ *   POST /api/cmd     -> { type: 'gsp' | 'connect' | 'disconnect' | 'scan' | 'visca' | 'camhttp' | 'store'
+ *                           | 'layoutSave' | 'layoutImport' | 'layoutDelete' | 'layoutsOpen', ... }
+ *  Saved Multi Source layouts are files in the layouts folder; their list is shared as store key gsr-mspresets.
  */
 const http = require('http');
 const fs = require('fs');
@@ -20,6 +22,7 @@ const { Switcher } = require('./switcher');
 const finder = require('./finder');
 const cameras = require('./cameras');
 const gsp = require('./gsp');
+const { createLayouts } = require('./layouts');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -66,6 +69,55 @@ function createHost(opts) {
     }, 300);
   }
   loadStore();
+
+  // ---------- Multi Source layouts folder ----------
+  let layouts = null;
+  function publishLayouts(list) {
+    store['gsr-mspresets'] = list;
+    store['gsr-layoutsdir'] = opts.layoutsDir;
+    broadcast('store', { key: 'gsr-mspresets', value: list });
+    broadcast('store', { key: 'gsr-layoutsdir', value: opts.layoutsDir });
+  }
+  if (opts.layoutsDir) {
+    layouts = createLayouts({
+      dir: opts.layoutsDir,
+      onChange: publishLayouts,
+      // first run with a folder: move the layouts saved before into it, one file each
+      migrate: () =>
+        (Array.isArray(store['gsr-mspresets']) ? store['gsr-mspresets'] : [])
+          .filter((p) => p && p.name && Array.isArray(p.wins) && !p.file)
+          .map((p) => ({
+            name: p.name,
+            text: JSON.stringify(
+              {
+                app: 'gostream-remote',
+                type: 'multisource-layouts',
+                version: 1,
+                yAxis: 'down',
+                layouts: [
+                  {
+                    name: p.name,
+                    windows: p.wins.map((w) => ({
+                      enabled: !!w.on,
+                      source: srcIdOfIndex(w.src),
+                      size: w.size, x: w.x, y: -w.y || 0,
+                      cropLeft: (w.crop || {}).l || 0, cropRight: (w.crop || {}).r || 0, cropTop: (w.crop || {}).t || 0, cropBottom: (w.crop || {}).b || 0,
+                      cornerRadius: w.radius || 0, borderWidth: w.bw || 0, borderHue: w.bh || 0, borderSaturation: w.bs || 0, borderBrightness: w.bb === undefined ? 100 : w.bb,
+                    })),
+                  },
+                ],
+              },
+              null,
+              2
+            ),
+          })),
+    });
+  }
+  function srcIdOfIndex(i) {
+    const m = switcher.snapshot().find((x) => x.id === 'multiSourceWindowSourceList');
+    const ids = m && Array.isArray(m.value) ? m.value.filter((x) => typeof x === 'number') : [];
+    return ids[i] !== undefined ? ids[i] : i;
+  }
 
   // ---------- events to every screen ----------
   function broadcast(event, data) {
@@ -175,6 +227,24 @@ function createHost(opts) {
         broadcast('store', { key: cmd.key, value: cmd.value === undefined ? null : cmd.value });
         return { ok: true };
       }
+      case 'layoutSave':
+      case 'layoutImport':
+      case 'layoutDelete':
+      case 'layoutsOpen': {
+        if (!layouts) return { ok: false, error: 'no layouts folder' };
+        try {
+          if (cmd.type === 'layoutSave') return { ok: true, file: layouts.saveLayout(String(cmd.name || '').slice(0, 60), String(cmd.text || '')) };
+          if (cmd.type === 'layoutImport') return { ok: true, ...layouts.importFile(String(cmd.fileName || 'Layout').slice(0, 120), String(cmd.text || '')) };
+          if (cmd.type === 'layoutDelete') {
+            layouts.deleteFile(String(cmd.file || ''));
+            return { ok: true };
+          }
+          if (opts.openFolder) opts.openFolder(layouts.dir);
+          return { ok: !!opts.openFolder };
+        } catch (e) {
+          return { ok: false, error: e.message };
+        }
+      }
       default:
         return { ok: false, error: 'unknown command' };
     }
@@ -226,7 +296,7 @@ function createHost(opts) {
       let tooBig = false;
       req.on('data', (chunk) => {
         body += chunk;
-        if (body.length > 256 * 1024) {
+        if (body.length > 1024 * 1024) {
           tooBig = true;
           req.destroy();
         }
@@ -264,6 +334,7 @@ function createHost(opts) {
             switcher.connect(store.lastSwitcher.ip, store.lastSwitcher.port, store.lastSwitcher.name);
           }
           if (opts.autoScan !== false) scan();
+          if (layouts) layouts.start();
           resolve(server.address().port);
         });
       });
@@ -274,6 +345,7 @@ function createHost(opts) {
       clients.clear();
       switcher.disconnect(true);
       cameras.closeAll();
+      if (layouts) layouts.stop();
       return new Promise((r) => server.close(() => r()));
     },
   };

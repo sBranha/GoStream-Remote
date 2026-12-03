@@ -232,6 +232,8 @@ async function startHost() {
     uiDir: UI_DIR,
     version: app.getVersion(),
     storeFile: path.join(app.getPath('userData'), 'shared-settings.json'),
+    layoutsDir: path.join(app.getPath('documents'), 'GoStream Remote', 'Layouts'),
+    openFolder: (dir) => shell.openPath(dir),
     getName: () => settings.hostName,
     getPin: () => settings.pin,
     getAddresses: () => discovery.localAddresses(),

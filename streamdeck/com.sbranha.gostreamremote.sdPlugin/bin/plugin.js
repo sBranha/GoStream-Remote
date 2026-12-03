@@ -422,7 +422,8 @@ function applyLayout(sel) {
   if (!p || !Array.isArray(p.wins)) return false;
   p.wins.forEach((w, i) => {
     set('Enable', i, w.on ? 1 : 0);
-    if (msIds[w.src] !== undefined) set('Source', i, msIds[w.src]);
+    if (w.srcId !== undefined && w.srcId !== null) set('Source', i, w.srcId);
+    else if (msIds[w.src] !== undefined) set('Source', i, msIds[w.src]);
     set('Size', i, w.size);
     set('XPosition', i, w.x);
     set('YPosition', i, w.y);

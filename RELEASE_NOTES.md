@@ -1,4 +1,6 @@
-GoStream Remote 1.2.13
+GoStream Remote 1.3.0
+
+**New in 1.3.0:** your Multi Source layouts live in a **Layouts folder** on the booth computer (Documents › GoStream Remote › Layouts). Everything in that folder shows in the top row; importing or saving adds a file, right-click › Delete removes it. You can also copy VU presets straight into the folder. Clicking a layout now changes locked windows too (locks only stop accidental mouse moves).
 
 **Changed in 1.2.13:** saved and imported layouts live only in the top row of the Multi Source panel. Right-click one to animate into it, export it or delete it.
 

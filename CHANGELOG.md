@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+- Multi Source layouts folder on the booth computer (Documents/GoStream Remote/Layouts). Every layout file in it shows in the top row; Save current, Import and right-click Delete write and remove files there. VU .vumspreset files can be copied straight into the folder. Open folder button in the Saved tab. Layouts saved before are moved into the folder.
+- Locks no longer stop layouts: clicking a layout changes every window, locked or not. Locks still stop accidental dragging, wheel and slider changes.
+
 ## 1.2.13
 - Multi Source: saved and imported layouts live only in the top row; the list under Import is gone. Right-click a layout for Apply, Animate into it, Export to a file, or Delete.
 

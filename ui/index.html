@@ -777,9 +777,11 @@ let msImportMsg='';
 const msSrcIdOf=idx=>sw&&sw.real&&sw.msSrcIds&&sw.msSrcIds[idx]!==undefined?sw.msSrcIds[idx]:idx;
 function msIdxOfSrc(raw){if(sw&&sw.real&&sw.msSrcIds&&sw.msSrcIds.length){const k=sw.msSrcIds.indexOf(+raw);if(k>=0)return k}
  const n=Math.max(1,msInputs().length);return Math.max(0,Math.min(n-1,(+raw||0)))}
-function msExport(list,name){const out={app:'gostream-remote',type:'multisource-layouts',version:1,yAxis:'down',layouts:list.map(p=>({name:p.name,
+function msExportObj(list){return {app:'gostream-remote',type:'multisource-layouts',version:1,yAxis:'down',layouts:list.map(p=>({name:p.name,
   windows:p.wins.map(w=>({enabled:!!w.on,source:msSrcIdOf(w.src),sourceName:msSrcLabel(w.src),size:w.size,x:w.x,y:-w.y||0,cropLeft:w.crop.l,cropRight:w.crop.r,cropTop:w.crop.t,cropBottom:w.crop.b,
    cornerRadius:w.radius,borderWidth:w.bw,borderHue:w.bh,borderSaturation:w.bs,borderBrightness:w.bb}))}))};
+}
+function msExport(list,name){const out=msExportObj(list);
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));
  a.download=(String(name).replace(/[^A-Za-z0-9 ._-]+/g,'').trim()||'layouts')+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
  msImportMsg='Exported '+list.length+' layout'+(list.length>1?'s':'')+' to “'+a.download+'” (in your Downloads folder).';render()}
@@ -801,7 +803,11 @@ function msParseFile(text,fileName){let o;try{o=JSON.parse(text.replace(/^\uFEFF
  list.forEach((p,k)=>{const wins=msFindWindows(p,0);if(!wins)return;const nm=msPick(p,['name','presetName','label']);
   out.push({name:String(nm||base+(list.length>1?' '+(k+1):'')).slice(0,28),wins:wins.slice(0,4).map(w=>msWinFrom(w,true))})});
  if(!out.length)throw new Error('no Multi Source windows found');return out}
-async function msImportFiles(files){const ps=msPresets().slice();let added=0;const bad=[];
+async function msImportFiles(files){
+ if(msFolder()){let added=0;const bad=[];for(const f of files){let r;try{r=await apiCmd({type:'layoutImport',fileName:f.name,text:await f.text()})}catch(e){r={ok:false,error:e.message}}
+   if(r&&r.ok)added+=r.count||1;else bad.push(f.name+': '+((r&&r.error)||'no answer'))}
+  msImportMsg=(added?'Added '+added+' layout'+(added>1?'s':'')+' to the layouts folder. ':'')+(bad.length?'Could not read '+bad.join('; ')+'.':'');msTab='saved';render();return}
+const ps=msPresets().slice();let added=0;const bad=[];
  for(const f of files){try{const ls=msParseFile(await f.text(),f.name);ls.forEach(l=>{while(l.wins.length<4)l.wins.push({on:false,src:0,size:30,x:0,y:0,crop:{l:0,r:0,t:0,b:0},radius:0,bw:0,bh:0,bs:0,bb:100});
    let n=l.name,k=2;while(ps.some(p=>p.name===n))n=(l.name.slice(0,24)+' ('+(k++)+')');l.name=n;ps.push(l);added++})}catch(e){bad.push(f.name+': '+e.message)}}
  if(added)save('gsr-mspresets',ps);
@@ -822,6 +828,7 @@ document.addEventListener('contextmenu',e=>{const t=e.target.closest&&e.target.c
   if(b.dataset.ctx==='apply'){t.click();return}
   if(b.dataset.ctx==='anim'){const p=msPresets()[i];if(p)msApply(p,+load('gsr-animdur',1.5));return}
   if(b.dataset.ctx==='export'){const p=msPresets()[i];if(p)msExport([p],p.name);return}
+  if(mine&&msFolder()){const f=(msPresets()[i]||{}).file;if(f)apiCmd({type:'layoutDelete',file:f}).then(r=>{msImportMsg=r&&r.ok?'Deleted “'+name+'” from the layouts folder.':'Could not delete: '+((r&&r.error)||'no answer');render()});return}
   if(mine){const ps=msPresets().slice();ps.splice(i,1);save('gsr-mspresets',ps);msImportMsg='Deleted “'+name+'”.'}
   else{const h=msHidden().slice();if(!h.includes(name))h.push(name);save('gsr-mshidden',h);msImportMsg='Hid built-in layout “'+name+'”. Saved tab can bring it back.'}
   render()});
@@ -834,7 +841,9 @@ const MS_LOCK_SVG='<svg aria-hidden="true" width="15" height="15" viewBox="0 0 2
 function msWinHtml(w,i){
  return `<div class="win ${i===msSel?'sel':''} ${w.on?'':'off'} ${msLocked(i)?'locked':''}" data-win="${i}" title="${msLocked(i)?'Locked: unlock it above to move or resize':'Drag: move · corner: size · click it, then mouse wheel: size · double-click: centre'}" style="${msWinStyle(w)}">
   <span>${msLocked(i)?MS_LOCK_SVG+' ':''}${i+1} · ${esc(msSrcLabel(w.src))}</span>${i===msSel&&!msLocked(i)?'<i class="grip" data-grip="'+i+'" aria-hidden="true"></i>':''}</div>`}
-function msPresets(){ const nIn=Math.max(1,msInputs().length),s8=Math.min(7,nIn-1),bw={radius:0,bw:2,bh:210,bs:10,bb:90},z={l:0,r:0,t:0,b:0};
+const msFolder=()=>HOSTED&&!!load('gsr-layoutsdir',null);
+function msPresets(){ if(msFolder()){const l=load('gsr-mspresets',[]);return (Array.isArray(l)?l:[]).map(p=>({...p,wins:(p.wins||[]).map(w=>({...w,crop:w.crop||{l:0,r:0,t:0,b:0},src:w.src!==undefined?w.src:msIdxOfSrc(w.srcId===undefined?0:w.srcId)}))}))}
+ const nIn=Math.max(1,msInputs().length),s8=Math.min(7,nIn-1),bw={radius:0,bw:2,bh:210,bs:10,bb:90},z={l:0,r:0,t:0,b:0};
  return load('gsr-mspresets',null)||[{name:'Side screens background + Camera 1 (sample)',wins:[
   {...bw,on:true,src:s8,x:0,y:0,size:100,crop:{...z}},{...bw,on:true,src:0,x:-5.5,y:0,size:58,crop:{...z}},{...bw,on:true,src:s8,x:9.5,y:-3.5,size:34,crop:{...z}},{...bw,on:false,src:3%nIn,x:0,y:0,size:30,crop:{...z}}]}];}
 const srcNum=v=>(v+1)+' · '+msSrcLabel(v);
@@ -849,7 +858,7 @@ function pMs(tabs){const s=sw.s,T=s.ms[s.msTpl],wins=T.wins;if(msSel>=wins.lengt
  <div class="msfit"><div style="display:flex;flex-direction:column;gap:6px;min-width:0">
   <div class="stage" id="stage" style="background:${msFillColor(msFillNames()[T.fill]||'')}">${wins.map((x,i)=>msWinHtml(x,i)).join('')}
   <span class="stagelab">Background: ${esc(msFillNames()[T.fill]||'')}</span></div>
-  <p class="hint" style="margin:0">Drag a window to move it · orange corner, or click it and use the mouse wheel, to resize · double-click to centre · the lock above a window stops changes. Take “Multi Source” to Program to put it on air.</p>
+  <p class="hint" style="margin:0">Drag a window to move it · orange corner, or click it and use the mouse wheel, to resize · double-click to centre · the lock above a window stops accidental moves (clicking a layout still changes it). Take “Multi Source” to Program to put it on air.</p>
   ${sw.real?'':`<div class="row"><label class="hint" for="msname">Template name</label><input type="text" id="msname" value="${esc(T.name)}" maxlength="20" style="flex:1 1 160px"><button data-act="msrestore" class="ftb">Restore template</button></div>`}
   <div class="row"><label class="hint" for="msfill">Background</label><select id="msfill">${msFillNames().map((f,i)=>`<option value="${i}" ${T.fill===i?'selected':''}>${esc(f)}</option>`).join('')}</select>
    <div class="seg" role="group" aria-label="Place in">${['Background','Foreground'].map(p=>`<button data-act="msplace" data-v="${p}" class="${T.placeIn===p?'on-white':''}">${p}</button>`).join('')}</div>
@@ -883,6 +892,7 @@ function pMs(tabs){const s=sw.s,T=s.ms[s.msTpl],wins=T.wins;if(msSel>=wins.lengt
    <div class="row" style="gap:6px"><button data-act="msimport" style="flex:1 1 auto">Import…</button><button data-act="msexport" data-i="-1" style="flex:1 1 auto" ${presets.length?'':'disabled'}>Export all</button></div>
    <input type="file" id="msimportfile" accept=".vumspreset,.json,application/json" multiple hidden>
    <p class="hint" style="margin:0" id="msimportmsg">${esc(msImportMsg)||'Import VU GoStream Controller presets (.vumspreset) or GoStream Remote layout files (.json). You can also drop files here.'}</p>
+   ${msFolder()?`<div class="row" style="gap:6px;align-items:center"><span class="hint" style="flex:1 1 160px;margin:0;word-break:break-all">Layouts folder (booth computer): <b>${esc(load('gsr-layoutsdir',''))}</b></span><button data-act="msopenfolder">Open folder</button></div>`:''}
    <p class="hint" style="margin:0">Saved and imported layouts go in the top row (★). Click one to put it on; right-click it to animate into it, export it or delete it.</p>
    ${sw.real&&msHidden().length?`<button data-act="msunhide">Bring back ${msHidden().length} hidden built-in layout${msHidden().length>1?'s':''}</button>`:''}
    <label class="slid"><span>Animate over</span><input type="range" id="animdur" min="0.5" max="5" step="0.5" value="${load('gsr-animdur',1.5)}"><b id="animdurv">${load('gsr-animdur',1.5)} s</b></label>`}
@@ -1045,8 +1055,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'mson':sw.send('multiSourceWindowEnable','set',[msSel,s.ms[s.msTpl].wins[msSel].on?0:1]);break;
   case'msrestore':sw.send('multiSourceTemplateRestore','set',[]);break;
   case'msplace':sw.send('multiSourcePlaceIn','set',[b.dataset.v]);break;
-  case'mssave':{const n=($('presetname').value.trim()||s.ms[s.msTpl].name).slice(0,28),ps=msPresets();
+  case'mssave':{const n=($('presetname').value.trim()||s.ms[s.msTpl].name).slice(0,28);
+   if(msFolder()){const L={name:n,wins:JSON.parse(JSON.stringify(s.ms[s.msTpl].wins))};apiCmd({type:'layoutSave',name:n,text:JSON.stringify(msExportObj([L]),null,2)}).then(r=>{msImportMsg=r&&r.ok?'Saved “'+n+'” to the layouts folder.':'Could not save: '+((r&&r.error)||'no answer from the booth computer');render()});$('presetname').value='';break}
+   const ps=msPresets();
    ps.push({name:n,wins:JSON.parse(JSON.stringify(s.ms[s.msTpl].wins))});save('gsr-mspresets',ps);logRaw('<b>saved</b> layout “'+esc(n)+'” on this device');render();break}
+  case'msopenfolder':apiCmd({type:'layoutsOpen'}).then(r=>{if(!r||!r.ok){msImportMsg='The folder can only be opened on the booth computer.';render()}});break;
   case'msimport':{const f=$('msimportfile');if(f){f.value='';f.click()}break}
   case'msexport':{const ps=msPresets(),list=i>=0?[ps[i]].filter(Boolean):ps;if(!list.length)break;msExport(list,i>=0?list[0].name:'GoStream Remote layouts');break}
   case'msunhide':save('gsr-mshidden',[]);render();break;
@@ -1118,8 +1131,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!sw)return;
 /* Apply a saved layout: instantly, or animated by stepping positions over time (each step is a normal set command). */
 let msAnimT=null;
 function msApply(p,dur){const s=sw.s,T=s.ms[s.msTpl],from=JSON.parse(JSON.stringify(T.wins));cancelAnimationFrame(msAnimT);
- if(sw.real)p={...p,wins:p.wins.map((w,i)=>msLocked(i)?JSON.parse(JSON.stringify(T.wins[i])):w)};
- const skip=i=>sw.real&&msLocked(i);
+ const skip=i=>false;
  const final=()=>p.wins.forEach((w,i)=>{if(skip(i))return;['on','src','size','x','y','radius','bw','bh','bs','bb'].forEach(k=>{if(T.wins[i][k]!==w[k]||!dur)sw.send(MSF[k]||(k==='on'?'multiSourceWindowEnable':'multiSourceWindowSource'),'set',[i,k==='on'?(w.on?1:0):w[k]])});
   ['l','r','t','b'].forEach(c=>sw.send(MSF['crop.'+c],'set',[i,w.crop[c]]))});
  if(!dur){final();return}
