@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.0
+- Stream Deck plugin (Elgato Stream Deck app, Windows and Mac): preview/program source keys with live red/green tally, CUT, AUTO, fade to black, key/DSK on air, program/ISO recording and stop, go live, camera presets (tap to recall, hold to save), camera follow on/off, lower-third pages, Multi Source layouts. Finds the booth computer by itself.
+
 ## 1.1.0
 - Pop-out panels open as their own windows (move them to another monitor); positions are remembered and restored.
 - New Lower thirds (web page) panel for the switcher's browser input, with saved pages, media player choice and DSK on/off.

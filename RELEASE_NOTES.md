@@ -1,8 +1,14 @@
-GoStream Remote 1.1.0
+GoStream Remote 1.2.0
 
-**Download:** Windows `.exe`, Mac `.dmg` (macOS 10.15 Catalina or later, Intel and Apple Silicon), Android `.apk` (connects to the booth computer).
+**Download:** Windows `.exe`, Mac `.dmg` (macOS 10.15 Catalina or later, Intel and Apple Silicon), Android `.apk` (connects to the booth computer), and the **Stream Deck plugin** `.streamDeckPlugin`.
 
-New in 1.1.0
+New in 1.2.0: **Stream Deck**
+- Double-click the `.streamDeckPlugin` file on any Windows or Mac computer that has the Elgato Stream Deck app. A **GoStream Remote** group appears in the list of actions; drag buttons onto your keys.
+- It finds the GoStream Remote booth computer by itself (the booth app must be running). If it can't, click any GoStream key, open **Booth computer** and type the address shown in the app (for example `192.168.1.50:8733`) and the PIN if you set one.
+- Buttons: Preview source, Program source, CUT, AUTO, Fade to black, Key / DSK on air, Record (Program, ISO or Stop), Go live, Camera preset (tap = go, hold 1 second = save), Camera follow (Move SE auto-tracking on/off), Lower third page, Multi Source layout.
+- Keys light up like the switcher: **red** = on air, **green** = on preview. They show the source names from the switcher (or the names you gave them in the app).
+
+Earlier, in 1.1.0
 - **Pop-out panels are real windows.** Drag a popped-out panel to a second monitor and size it however you like. The app remembers where each one goes (and on which monitor) and reopens them there. **Dock** puts a panel back.
 - **Lower thirds (web page)** panel: send a web page address to the switcher's browser input, save pages such as *Pastor* or *Worship* and switch with one tap, choose the media player that shows the page, set a DSK to use it, and take it on and off air.
 - The web page address and media player setting are also in **Switcher menu → Media players**.

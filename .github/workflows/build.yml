@@ -85,8 +85,24 @@ jobs:
           path: apk/*.apk
           if-no-files-found: error
 
+  streamdeck:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          V=$(node -p "require('./package.json').version")
+          mkdir -p sd
+          cd streamdeck
+          zip -r -X "../sd/GoStream-Remote-StreamDeck-$V.streamDeckPlugin" com.sbranha.gostreamremote.sdPlugin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-streamdeck
+          path: sd/*.streamDeckPlugin
+          if-no-files-found: error
+
   release:
-    needs: [build, android]
+    needs: [build, android, streamdeck]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

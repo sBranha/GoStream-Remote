@@ -1,0 +1,11 @@
+body{margin:0;background:#2D2D2D;color:#D8D8D8;font:13px/1.4 -apple-system,"Segoe UI",Arial,sans-serif}
+.wrap{padding:8px 12px 16px;display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:90px 1fr;align-items:center;gap:8px}
+label{color:#9A9A9A;text-align:right}
+select,input{background:#3D3D3D;color:#EEE;border:1px solid #4A4A4A;border-radius:4px;padding:5px 6px;font:inherit;min-width:0}
+.status{margin:0;padding:6px 8px;border-radius:4px;background:#3A3A3A}
+.status.ok{background:#1E3A2A;color:#9BE3BC}
+.hint{margin:0 0 0 98px;color:#9A9A9A;font-size:12px}
+details{margin-top:6px}summary{cursor:pointer;color:#BDBDBD}
+details .hint{margin:6px 0}
+[hidden]{display:none!important}

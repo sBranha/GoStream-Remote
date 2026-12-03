@@ -80,3 +80,21 @@ npm start
 ```
 
 Pushing to `main` builds the Windows, Mac and Android installers on GitHub and publishes them as a release.
+
+
+## Stream Deck
+
+The `streamdeck/com.sbranha.gostreamremote.sdPlugin` folder is a plugin for the Elgato Stream Deck app (version 6.4 or later, Windows 10+ or macOS 10.15+). GitHub builds it into `GoStream-Remote-StreamDeck-<version>.streamDeckPlugin`; double-click that file to install.
+
+The plugin talks to the GoStream Remote booth computer (it does not talk to the switcher directly), so the switcher, cameras, saved lower-third pages and saved Multi Source layouts are the same as in the app. It looks on the same computer first, then on the network (UDP 47833), or uses the address typed under **Booth computer** in any key's settings.
+
+Suggested Stream Deck XL layout (8 × 4):
+
+| | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| Row 1 | Preview 1 | Preview 2 | Preview 3 | Preview 4 | Preview 5 | Preview 6 | CUT | AUTO |
+| Row 2 | Cam 1 preset 1 | Cam 1 preset 2 | Cam 1 preset 3 | Cam 2 preset 1 | Cam 2 preset 2 | Cam 2 preset 3 | Camera follow | Fade to black |
+| Row 3 | Lower third: Pastor | Lower third: Worship | Lower third 3 | DSK 1 | Key 1 | Layout 1 | Layout 2 | Layout 3 |
+| Row 4 | Record Program | Record ISO | Stop | Go live | Program 1 | Program 2 | Program 3 | Program 4 |
+
+Test: `node --test test/streamdeck.test.js` runs the plugin against a pretend Stream Deck app, the booth server and a pretend GoStream.

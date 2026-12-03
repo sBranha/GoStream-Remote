@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GoStream Remote key settings</title>
+<link rel="stylesheet" href="pi.css">
+</head>
+<body>
+<div class="wrap">
+  <p class="status" id="status">Looking for the GoStream Remote booth computer…</p>
+
+  <div class="row" data-for="preview program"><label for="src">Source</label><select id="src" data-setting="src"></select></div>
+  <div class="row" data-for="key"><label for="kind">Which</label><select id="kind" data-setting="kind"><option value="usk">Upstream key</option><option value="dsk">DSK (downstream key)</option></select></div>
+  <div class="row" data-for="key"><label for="n">Number</label><select id="n" data-setting="n"></select></div>
+  <div class="row" data-for="record"><label for="mode">Button</label><select id="mode" data-setting="mode"><option value="pgm">Program recording (press again to stop)</option><option value="iso">ISO recording (press again to stop)</option><option value="stop">Stop recording</option></select></div>
+  <div class="row" data-for="campreset camfollow"><label for="cam">Camera</label><select id="cam" data-setting="cam"></select></div>
+  <div class="row" data-for="campreset"><label for="preset">Preset</label><select id="preset" data-setting="preset"></select></div>
+  <p class="hint" data-for="campreset">Tap to go to the preset. Hold for 1 second to save the camera’s current position as this preset.</p>
+  <p class="hint" data-for="camfollow">Turns auto-tracking (follow the speaker) on and off for a PTZOptics Move camera. Set the camera up as an auto-tracking camera in GoStream Remote first.</p>
+  <div class="row" data-for="lowerthird"><label for="page">Web page</label><select id="page" data-setting="page"></select></div>
+  <p class="hint" data-for="lowerthird">Shows a page saved in GoStream Remote (Lower thirds panel) on the switcher’s browser input. Put it on air with a DSK key.</p>
+  <div class="row" data-for="mslayout"><label for="layout">Layout</label><select id="layout" data-setting="layout"></select></div>
+  <p class="hint" data-for="mslayout">Arranges the Multi Source windows. Saved layouts come from GoStream Remote’s Multi Source panel.</p>
+  <div class="row" data-for="preview program key campreset mslayout"><label for="label">Key name</label><input type="text" id="label" data-setting="label" maxlength="20" placeholder="(automatic)"></div>
+
+  <details>
+    <summary>Booth computer</summary>
+    <p class="hint">Leave the address empty to find the booth computer automatically. If the Stream Deck is on the booth computer itself, it is found straight away.</p>
+    <div class="row"><label for="address">Address</label><input type="text" id="address" data-global="address" placeholder="e.g. 192.168.1.50:8733"></div>
+    <div class="row"><label for="pin">PIN</label><input type="text" id="pin" data-global="pin" inputmode="numeric" placeholder="only if one is set"></div>
+  </details>
+</div>
+<script src="pi.js"></script>
+</body>
+</html>

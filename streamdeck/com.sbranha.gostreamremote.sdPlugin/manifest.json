@@ -1,0 +1,236 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "Name": "GoStream Remote",
+  "Description": "Control any OSEE GoStream switcher and PTZOptics cameras through the GoStream Remote booth computer.",
+  "Author": "sBranha",
+  "UUID": "com.sbranha.gostreamremote",
+  "Version": "1.2.0.0",
+  "Icon": "imgs/plugin/icon",
+  "Category": "GoStream Remote",
+  "CategoryIcon": "imgs/plugin/category",
+  "CodePath": "bin/plugin.js",
+  "Nodejs": {
+    "Version": "20",
+    "Debug": "disabled"
+  },
+  "SDKVersion": 2,
+  "Software": {
+    "MinimumVersion": "6.4"
+  },
+  "OS": [
+    {
+      "Platform": "mac",
+      "MinimumVersion": "10.15"
+    },
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Actions": [
+    {
+      "UUID": "com.sbranha.gostreamremote.preview",
+      "Name": "Preview source",
+      "Tooltip": "Puts a source on Preview. Lights green when it is next, red when it is live.",
+      "Icon": "imgs/actions/preview",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": true
+        }
+      ],
+      "SupportedInMultiActions": true
+    },
+    {
+      "UUID": "com.sbranha.gostreamremote.program",
+      "Name": "Program source",
+      "Tooltip": "Cuts a source straight to Program. Lights red when it is live.",
+      "Icon": "imgs/actions/program",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": true
+        }
+      ],
+      "SupportedInMultiActions": true
+    },
+    {
+      "UUID": "com.sbranha.gostreamremote.cut",
+      "Name": "CUT",
+      "Tooltip": "Swaps Preview and Program instantly.",
+      "Icon": "imgs/actions/cut",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": true
+        }
+      ],
+      "SupportedInMultiActions": true
+    },
+    {
+      "UUID": "com.sbranha.gostreamremote.auto",
+      "Name": "AUTO",
+      "Tooltip": "Runs the transition (mix, dip or wipe).",
+      "Icon": "imgs/actions/auto",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": true
+        }
+      ],
+      "SupportedInMultiActions": true
+    },
+    {
+      "UUID": "com.sbranha.gostreamremote.ftb",
+      "Name": "Fade to black",
+      "Tooltip": "Fades the program to black and back.",
+      "Icon": "imgs/actions/ftb",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": true
+        }
+      ],
+      "SupportedInMultiActions": true
+    },
+    {
+      "UUID": "com.sbranha.gostreamremote.key",
+      "Name": "Key / DSK on air",
+      "Tooltip": "Turns an upstream key or a DSK (e.g. lower thirds) on and off air.",
+      "Icon": "imgs/actions/key",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": true
+        }
+      ],
+      "SupportedInMultiActions": true
+    },
+    {
+      "UUID": "com.sbranha.gostreamremote.record",
+      "Name": "Record",
+      "Tooltip": "Program recording, ISO recording, or Stop.",
+      "Icon": "imgs/actions/record",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": true
+        }
+      ],
+      "SupportedInMultiActions": true
+    },
+    {
+      "UUID": "com.sbranha.gostreamremote.live",
+      "Name": "Go live",
+      "Tooltip": "Starts and stops streaming.",
+      "Icon": "imgs/actions/live",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": true
+        }
+      ],
+      "SupportedInMultiActions": true
+    },
+    {
+      "UUID": "com.sbranha.gostreamremote.campreset",
+      "Name": "Camera preset",
+      "Tooltip": "Tap: go to a PTZ preset. Hold 1 s: save it.",
+      "Icon": "imgs/actions/campreset",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": true
+        }
+      ],
+      "SupportedInMultiActions": true
+    },
+    {
+      "UUID": "com.sbranha.gostreamremote.camfollow",
+      "Name": "Camera follow",
+      "Tooltip": "Auto-tracking on/off for a PTZOptics Move camera.",
+      "Icon": "imgs/actions/camfollow",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": true
+        }
+      ],
+      "SupportedInMultiActions": true
+    },
+    {
+      "UUID": "com.sbranha.gostreamremote.lowerthird",
+      "Name": "Lower third page",
+      "Tooltip": "Shows a saved web page on the switcher’s browser input.",
+      "Icon": "imgs/actions/lowerthird",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": true
+        }
+      ],
+      "SupportedInMultiActions": true
+    },
+    {
+      "UUID": "com.sbranha.gostreamremote.mslayout",
+      "Name": "Multi Source layout",
+      "Tooltip": "Arranges the Multi Source windows (quick or saved layout).",
+      "Icon": "imgs/actions/mslayout",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": true
+        }
+      ],
+      "SupportedInMultiActions": true
+    }
+  ]
+}
