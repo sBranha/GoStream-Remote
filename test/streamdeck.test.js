@@ -106,7 +106,7 @@ test('Stream Deck plugin controls the switcher through the booth and lights keys
     // In 1 is live in the pretend switcher, In 2 is on preview
     assert.ok(await until(() => latest('k-pgm1') && svgOf(latest('k-pgm1')).includes('#C92A2F')), 'program key is red');
     assert.ok(await until(() => latest('k-pvw2') && svgOf(latest('k-pvw2')).includes('#2FB774')), 'preview key is green');
-    assert.ok(svgOf(latest('k-pvw2')).includes('In 2'), 'key shows the source name from the switcher');
+    assert.ok(await until(() => svgOf(latest('k-pvw2')).includes('In 2')), 'key shows the source name from the switcher');
 
     sd.send({ event: 'keyDown', action: A('cut'), context: 'k-cut', payload: { settings: {} } });
     assert.ok(await until(() => fake.received.some((m) => m.id === 'cutTransition')), 'CUT reaches the switcher');
