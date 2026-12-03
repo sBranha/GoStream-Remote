@@ -1,4 +1,6 @@
-GoStream Remote 1.2.9
+GoStream Remote 1.2.10
+
+**New in 1.2.10:** right-click any layout in the Multi Source top row to delete it (built-in ones can be brought back from the Saved tab).
 
 **New in 1.2.9:** your saved and imported Multi Source layouts now show first in the top row of layout buttons (marked ★); one click puts them on.
 

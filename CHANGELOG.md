@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.10
+- Multi Source: right-click any layout in the top row to Apply or Delete it. Your own layouts are deleted; built-in ones are hidden, and the Saved tab can bring them back.
+- Monitor multiview: after switching Layout 1/2 the app reads the boxes back from the switcher.
+
 ## 1.2.9
 - Multi Source: your saved and imported layouts appear first in the top row of layout buttons (★, gold outline); one click applies them.
 
