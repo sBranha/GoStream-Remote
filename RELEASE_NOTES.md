@@ -1,4 +1,6 @@
-GoStream Remote 1.2.6
+GoStream Remote 1.2.7
+
+**New in 1.2.7:** Multi Source **Saved** tab: **Import…** brings in VU GoStream Controller presets (.vumspreset) and GoStream Remote layout files; **Export all** and ⤓ save layouts to a file.
 
 **New in 1.2.6:** each Multi Source window has a **lock** next to its eye. Locked windows can't be moved or resized by accident (no dragging, no mouse wheel, no sliders, and layouts leave them where they are). Also, the mouse wheel now only resizes the window you clicked.
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.7
+- Multi Source > Saved: Import… (VU GoStream Controller .vumspreset files and GoStream Remote .json files; several at once, or drop files on the panel), Export all, and ⤓ to export one layout. Exported files keep the switcher's own numbers and source ids.
+- Fixed: a quick second change to shared settings could briefly be undone by the first one.
+
 ## 1.2.6
 - Multi Source: a lock on each window (next to its eye). A locked window can't be moved, resized, cropped or reshaped by mouse, wheel, sliders, shapes or layouts; its source and show/hide still work. Shared by every screen.
 - The mouse wheel only resizes the window you clicked (selected), not any window the pointer passes over.

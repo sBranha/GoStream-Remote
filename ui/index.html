@@ -397,14 +397,15 @@ let HOSTED=false,hostInfo=null,boothFound=[],boothScan={scanning:false},boothSta
 try{boothPin=sessionStorage.getItem('gsr-pin')||''}catch(e){}
 const apiCmd=(cmd)=>fetch('/api/cmd',{method:'POST',headers:{'Content-Type':'application/json','X-GSR':'1','X-PIN':boothPin},body:JSON.stringify(cmd)}).then(r=>r.status===401?(pinNeeded=true,renderConnect(),{ok:false}):r.json()).catch(()=>({ok:false}));
 const storeTimers={};
-function pushStore(k,v){if(!HOSTED||!/^[a-zA-Z0-9_.:-]{1,80}$/.test(k))return;clearTimeout(storeTimers[k]);storeTimers[k]=setTimeout(()=>apiCmd({type:'store',key:k,value:v}),300)}
+const storeSentAt={};
+function pushStore(k,v){if(!HOSTED||!/^[a-zA-Z0-9_.:-]{1,80}$/.test(k))return;clearTimeout(storeTimers[k]);storeSentAt[k]=Date.now()+300;storeTimers[k]=setTimeout(()=>{storeTimers[k]=null;storeSentAt[k]=Date.now();apiCmd({type:'store',key:k,value:v})},300)}
 function reloadShared(){cams=load('gsr-cameras',HOSTED?[]:SAMPLE_CAMS);if(!cams.some(c=>c.id===camSel))camSel=(cams[0]||{}).id;
  camSpeed={pan:12,zoom:4,focus:3,...load('gsr-camspeed',{})};camPresets=load('gsr-campresets',{});if(sw)prefs()}
 function openEvents(){if(es)es.close();
  es=new EventSource('/api/events'+(boothPin?'?pin='+encodeURIComponent(boothPin):''));
  es.addEventListener('store',e=>{const d=JSON.parse(e.data);
   if(d.all){Object.entries(d.all).forEach(([k,v])=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(x){}})}
-  else{try{d.value===null?localStorage.removeItem(d.key):localStorage.setItem(d.key,JSON.stringify(d.value))}catch(x){}}
+  else{if(storeTimers[d.key])return;try{d.value===null?localStorage.removeItem(d.key):localStorage.setItem(d.key,JSON.stringify(d.value))}catch(x){}}
   reloadShared();if(sw)scheduleRender()});
  es.addEventListener('found',e=>{boothFound=JSON.parse(e.data);if(!sw)renderConnect()});
  es.addEventListener('scan',e=>{boothScan=JSON.parse(e.data);if(!sw)renderConnect()});
@@ -737,6 +738,45 @@ function msWinStyle(w){const v=msVis(w),bw=w.bw?`box-shadow:inset 0 0 0 ${(w.bw*
 /* Window locks: a locked window can't be moved, resized, cropped or reshaped (by mouse, wheel, sliders or layouts). Shared by every screen. */
 const msLocks=()=>{const v=load('gsr-mslocks',[]);return Array.isArray(v)?v:[]};
 const msLocked=i=>!!msLocks()[i];
+/* ---------- Import / export of saved Multi Source layouts ----------
+   Our files: {app:'gostream-remote',type:'multisource-layouts',layouts:[...]} with positions as the switcher counts them
+   (Y downward) and each window's source as the switcher's source id. VU GoStream Controller .vumspreset files are read too. */
+let msImportMsg='';
+const msSrcIdOf=idx=>sw&&sw.real&&sw.msSrcIds&&sw.msSrcIds[idx]!==undefined?sw.msSrcIds[idx]:idx;
+function msIdxOfSrc(raw){if(sw&&sw.real&&sw.msSrcIds&&sw.msSrcIds.length){const k=sw.msSrcIds.indexOf(+raw);if(k>=0)return k}
+ const n=Math.max(1,msInputs().length);return Math.max(0,Math.min(n-1,(+raw||0)))}
+function msExport(list,name){const out={app:'gostream-remote',type:'multisource-layouts',version:1,yAxis:'down',layouts:list.map(p=>({name:p.name,
+  windows:p.wins.map(w=>({enabled:!!w.on,source:msSrcIdOf(w.src),sourceName:msSrcLabel(w.src),size:w.size,x:w.x,y:-w.y||0,cropLeft:w.crop.l,cropRight:w.crop.r,cropTop:w.crop.t,cropBottom:w.crop.b,
+   cornerRadius:w.radius,borderWidth:w.bw,borderHue:w.bh,borderSaturation:w.bs,borderBrightness:w.bb}))}))};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));
+ a.download=(String(name).replace(/[^A-Za-z0-9 ._-]+/g,'').trim()||'layouts')+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+ msImportMsg='Exported '+list.length+' layout'+(list.length>1?'s':'')+' to “'+a.download+'” (in your Downloads folder).';render()}
+function msPick(o,names){if(!o||typeof o!=='object')return undefined;const keys=Object.keys(o);for(const n of names){const k=keys.find(k=>k.toLowerCase()===n.toLowerCase());if(k!==undefined&&o[k]!==null&&o[k]!==undefined)return o[k]}return undefined}
+const msNum=(v,d)=>{const n=Number(v);return Number.isFinite(n)?n:d};
+function msFindWindows(o,depth){if(!o||typeof o!=='object'||depth>6)return null;
+ if(Array.isArray(o)){if(o.length&&o.every(w=>w&&typeof w==='object'&&!Array.isArray(w))&&o.some(w=>msPick(w,['scale','size'])!==undefined))return o;for(const v of o){const r=msFindWindows(v,depth+1);if(r)return r}return null}
+ const direct=msPick(o,['windows','wins']);if(Array.isArray(direct)){const r=msFindWindows(direct,depth+1);if(r)return r}
+ for(const k of Object.keys(o)){const r=msFindWindows(o[k],depth+1);if(r)return r}return null}
+function msWinFrom(w,yDown){const g=n=>msPick(w,n),z=(v,lo,hi,d)=>Math.max(lo,Math.min(hi,msNum(v,d)));const y=msNum(g(['positionY','y','yPosition']),0);
+ return {on:!!msNum(g(['enabled','isEnabled','on','visible','enable']),1),src:msIdxOfSrc(g(['source','videoSource','src'])??0),
+  size:z(g(['scale','size']),15,100,50),x:z(g(['positionX','x','xPosition']),-32,32,0),y:z(yDown?-y:y,-18,18,0),
+  crop:{l:z(g(['cropLeft']),0,100,0),r:z(g(['cropRight']),0,100,0),t:z(g(['cropTop']),0,100,0),b:z(g(['cropBottom']),0,100,0)},
+  radius:z(g(['cornerRadius','radius']),0,480,0),bw:z(g(['borderWidth','bw']),0,10,0),bh:z(g(['borderHue','bh']),0,359,0),bs:z(g(['borderSaturation','bs']),0,100,0),bb:z(g(['borderBrightness','bb']),0,100,100)}}
+function msParseFile(text,fileName){let o;try{o=JSON.parse(text.replace(/^\uFEFF/,''))}catch(e){throw new Error('not a layout file')}
+ const base=String(fileName||'Imported').replace(/\.[^.]+$/,'');
+ if(o&&o.app==='gostream-remote'&&Array.isArray(o.layouts))return o.layouts.map(l=>({name:String(l.name||base).slice(0,28),wins:(l.windows||[]).slice(0,4).map(w=>msWinFrom(w,o.yAxis!=='up'))}));
+ const list=Array.isArray(o)?o:(Array.isArray(msPick(o,['presets','items']))?msPick(o,['presets','items']):[o]);const out=[];
+ list.forEach((p,k)=>{const wins=msFindWindows(p,0);if(!wins)return;const nm=msPick(p,['name','presetName','label']);
+  out.push({name:String(nm||base+(list.length>1?' '+(k+1):'')).slice(0,28),wins:wins.slice(0,4).map(w=>msWinFrom(w,true))})});
+ if(!out.length)throw new Error('no Multi Source windows found');return out}
+async function msImportFiles(files){const ps=msPresets().slice();let added=0;const bad=[];
+ for(const f of files){try{const ls=msParseFile(await f.text(),f.name);ls.forEach(l=>{while(l.wins.length<4)l.wins.push({on:false,src:0,size:30,x:0,y:0,crop:{l:0,r:0,t:0,b:0},radius:0,bw:0,bh:0,bs:0,bb:100});
+   let n=l.name,k=2;while(ps.some(p=>p.name===n))n=(l.name.slice(0,24)+' ('+(k++)+')');l.name=n;ps.push(l);added++})}catch(e){bad.push(f.name+': '+e.message)}}
+ if(added)save('gsr-mspresets',ps);
+ msImportMsg=(added?'Imported '+added+' layout'+(added>1?'s':'')+'. ':'')+(bad.length?'Could not read '+bad.join('; ')+'.':'');msTab='saved';render()}
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='msimportfile'&&e.target.files&&e.target.files.length)msImportFiles([...e.target.files])});
+document.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('.msbody')&&e.dataTransfer&&[...e.dataTransfer.types].includes('Files'))e.preventDefault()});
+document.addEventListener('drop',e=>{if(!(e.target.closest&&e.target.closest('.msbody'))||!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();msImportFiles([...e.dataTransfer.files])});
 function msLockedNote(){const n=document.getElementById('mslocknote');if(n){n.classList.remove('flash');void n.offsetWidth;n.classList.add('flash')}}
 const MS_LOCK_SVG='<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',MS_UNLOCK_SVG='<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>';
 function msWinHtml(w,i){
@@ -744,7 +784,7 @@ function msWinHtml(w,i){
   <span>${msLocked(i)?MS_LOCK_SVG+' ':''}${i+1} · ${esc(msSrcLabel(w.src))}</span>${i===msSel&&!msLocked(i)?'<i class="grip" data-grip="'+i+'" aria-hidden="true"></i>':''}</div>`}
 function msPresets(){ const nIn=Math.max(1,msInputs().length),s8=Math.min(7,nIn-1),bw={radius:0,bw:2,bh:210,bs:10,bb:90},z={l:0,r:0,t:0,b:0};
  return load('gsr-mspresets',null)||[{name:'Side screens background + Camera 1 (sample)',wins:[
-  {...bw,on:true,src:s8,x:0,y:0,size:100,crop:{...z}},{...bw,on:true,src:0,x:-11,y:0,size:58,crop:{...z}},{...bw,on:true,src:s8,x:19,y:-7,size:34,crop:{...z}},{...bw,on:false,src:3%nIn,x:0,y:0,size:30,crop:{...z}}]}];}
+  {...bw,on:true,src:s8,x:0,y:0,size:100,crop:{...z}},{...bw,on:true,src:0,x:-5.5,y:0,size:58,crop:{...z}},{...bw,on:true,src:s8,x:9.5,y:-3.5,size:34,crop:{...z}},{...bw,on:false,src:3%nIn,x:0,y:0,size:30,crop:{...z}}]}];}
 const srcNum=v=>(v+1)+' · '+msSrcLabel(v);
 function pMs(tabs){const s=sw.s,T=s.ms[s.msTpl],wins=T.wins;if(msSel>=wins.length)msSel=0;const w=wins[msSel];
  const inputs=msInputs();
@@ -787,7 +827,10 @@ function pMs(tabs){const s=sw.s,T=s.ms[s.msTpl],wins=T.wins;if(msSel>=wins.lengt
    <p class="hint" style="margin:0">Circle and Pill shrink a large window to 60 so it can round fully. The switcher can't rotate or flip windows.</p>`
   :`<h2 style="color:var(--amber);margin:0">MY SAVED LAYOUTS</h2>
    <div class="row"><input type="text" data-keep id="presetname" placeholder="Name, e.g. Sermon + slides" maxlength="28" style="flex:1 1 140px" aria-label="Name for saved layout"><button data-act="mssave">Save current</button></div>
-   ${presets.length?presets.map((p,i)=>`<div class="row" style="gap:6px"><span style="flex:1 1 100px;font-size:14px">${esc(p.name)}</span><button data-act="msload" data-i="${i}">Apply</button><button data-act="msanim" data-i="${i}">Animate</button><button data-act="msdelp" data-i="${i}" aria-label="Delete ${esc(p.name)}">✕</button></div>`).join(''):'<span class="hint">Save a layout to recall it later or animate into it.</span>'}
+   <div class="row" style="gap:6px"><button data-act="msimport" style="flex:1 1 auto">Import…</button><button data-act="msexport" data-i="-1" style="flex:1 1 auto" ${presets.length?'':'disabled'}>Export all</button></div>
+   <input type="file" id="msimportfile" accept=".vumspreset,.json,application/json" multiple hidden>
+   <p class="hint" style="margin:0" id="msimportmsg">${esc(msImportMsg)||'Import VU GoStream Controller presets (.vumspreset) or GoStream Remote layout files (.json). You can also drop files here.'}</p>
+   ${presets.length?presets.map((p,i)=>`<div class="row" style="gap:6px"><span style="flex:1 1 100px;font-size:14px">${esc(p.name)}</span><button data-act="msload" data-i="${i}">Apply</button><button data-act="msanim" data-i="${i}">Animate</button><button data-act="msexport" data-i="${i}" aria-label="Export ${esc(p.name)}" title="Export this layout to a file">⤓</button><button data-act="msdelp" data-i="${i}" aria-label="Delete ${esc(p.name)}">✕</button></div>`).join(''):'<span class="hint">Save a layout to recall it later or animate into it.</span>'}
    <label class="slid"><span>Animate over</span><input type="range" id="animdur" min="0.5" max="5" step="0.5" value="${load('gsr-animdur',1.5)}"><b id="animdurv">${load('gsr-animdur',1.5)} s</b></label>`}
   </div>
  </div></div></section>`}
@@ -947,6 +990,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'msplace':sw.send('multiSourcePlaceIn','set',[b.dataset.v]);break;
   case'mssave':{const n=($('presetname').value.trim()||s.ms[s.msTpl].name).slice(0,28),ps=msPresets();
    ps.push({name:n,wins:JSON.parse(JSON.stringify(s.ms[s.msTpl].wins))});save('gsr-mspresets',ps);logRaw('<b>saved</b> layout “'+esc(n)+'” on this device');render();break}
+  case'msimport':{const f=$('msimportfile');if(f){f.value='';f.click()}break}
+  case'msexport':{const ps=msPresets(),list=i>=0?[ps[i]].filter(Boolean):ps;if(!list.length)break;msExport(list,i>=0?list[0].name:'GoStream Remote layouts');break}
   case'msdelp':{const ps=msPresets();ps.splice(i,1);save('gsr-mspresets',ps);render();break}
   case'msload':case'msanim':{const p=msPresets()[i];if(p)msApply(p,a==='msanim'?+load('gsr-animdur',1.5):0);break}
   case'track':{const c=curCam();setTracking(c,!c.tracking);render();break}
