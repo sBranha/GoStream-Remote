@@ -7,7 +7,7 @@ const release = (tag, names, extra) =>
   Object.assign(
     {
       tag_name: tag,
-      html_url: 'https://github.com/sBranha/gostream-remote/releases/tag/' + tag,
+      html_url: 'https://github.com/sBranha/GoStream-Remote/releases/tag/' + tag,
       body: 'notes',
       assets: names.map((n) => ({ name: n, browser_download_url: 'https://x/' + n, size: 10, state: 'uploaded' })),
     },

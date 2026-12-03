@@ -170,7 +170,7 @@ function createUpdater({ onState, beforeInstall }) {
       setTimeout(() => app.quit(), 300);
       return { ok: true };
     }
-    await shell.openExternal(found ? found.page : 'https://github.com/sBranha/gostream-remote/releases/latest');
+    await shell.openExternal(found ? found.page : 'https://github.com/sBranha/GoStream-Remote/releases/latest');
     return { ok: true, manual: true };
   }
 

@@ -5,7 +5,7 @@
  * version number, so one release updates everything.
  */
 
-const REPO = 'sBranha/gostream-remote';
+const REPO = 'sBranha/GoStream-Remote';
 const LATEST_URL = 'https://api.github.com/repos/' + REPO + '/releases/latest';
 
 /** "v1.4.10" -> [1,4,10]; anything odd -> null */

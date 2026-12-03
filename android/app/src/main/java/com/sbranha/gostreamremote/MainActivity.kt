@@ -388,6 +388,6 @@ class MainActivity : Activity() {
     companion object {
         const val DISCOVERY_PORT = 47833
         const val DEFAULT_PORT = 8733
-        const val LATEST_URL = "https://api.github.com/repos/sBranha/gostream-remote/releases/latest"
+        const val LATEST_URL = "https://api.github.com/repos/sBranha/GoStream-Remote/releases/latest"
     }
 }
