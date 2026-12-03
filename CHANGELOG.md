@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.1
+- Multi Source: moving a window up or down now moves it the same way on the switcher (it was backwards). Quick and saved layouts, and the Stream Deck layout keys, are fixed too.
+
 ## 1.2.0
 - Stream Deck plugin (Elgato Stream Deck app, Windows and Mac): preview/program source keys with live red/green tally, CUT, AUTO, fade to black, key/DSK on air, program/ISO recording and stop, go live, camera presets (tap to recall, hold to save), camera follow on/off, lower-third pages, Multi Source layouts. Finds the booth computer by itself.
 

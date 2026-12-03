@@ -401,7 +401,8 @@ const QUICK = [
 ];
 function applyLayout(sel) {
   const msIds = (val('multiSourceWindowSourceList') || []).filter((x) => typeof x === 'number');
-  const set = (f, w, v) => gsp('multiSourceWindow' + f, 'set', [w, v]);
+  // The switcher counts Y downward; layouts are written with Y upward like the app
+  const set = (f, w, v) => gsp('multiSourceWindow' + f, 'set', [w, f === 'YPosition' ? -v || 0 : v]);
   if (String(sel).startsWith('q')) {
     const q = QUICK[+String(sel).slice(1)];
     if (!q) return false;

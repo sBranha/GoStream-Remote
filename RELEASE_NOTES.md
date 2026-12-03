@@ -1,4 +1,6 @@
-GoStream Remote 1.2.0
+GoStream Remote 1.2.1
+
+**Fixed in 1.2.1:** in the Multi Source editor, moving a window down moved it up on the switcher (and the other way round). Up and down now match, for dragging, the sliders, the quick layouts, saved layouts and the Stream Deck layout keys.
 
 **Download:** Windows `.exe`, Mac `.dmg` (macOS 10.15 Catalina or later, Intel and Apple Silicon), Android `.apk` (connects to the booth computer), and the **Stream Deck plugin** `.streamDeckPlugin`.
 

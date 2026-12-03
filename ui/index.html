@@ -465,7 +465,7 @@ class RealSwitcher{
      const f={multiSourceWindowEnable:'on',multiSourceWindowXPosition:'x',multiSourceWindowYPosition:'y',multiSourceWindowSize:'size',multiSourceWindowCornerRadius:'radius',
       multiSourceWindowBorderWidth:'bw',multiSourceWindowBorderHue:'bh',multiSourceWindowBorderSaturation:'bs',multiSourceWindowBorderBrightness:'bb'}[id];
      const c={multiSourceWindowCropLeft:'l',multiSourceWindowCropRight:'r',multiSourceWindowCropTop:'t',multiSourceWindowCropBottom:'b'}[id];
-     if(id==='multiSourceWindowSource'){w.srcRaw=val;w.src=Math.max(0,this.msSrcIds.indexOf(val))}else if(f)w[f]=f==='on'?!!val:+val;else if(c)w.crop[c]=+val}
+     if(id==='multiSourceWindowSource'){w.srcRaw=val;w.src=Math.max(0,this.msSrcIds.indexOf(val))}else if(f)w[f]=f==='on'?!!val:f==='y'?(-(+val)||0):+val;else if(c)w.crop[c]=+val}
    }}
   if(typeof menuOnMsg==='function')menuOnMsg(m);
   this.emit(ev)}
@@ -489,6 +489,8 @@ class RealSwitcher{
    case'meterEnable':{const a=this.metersRaw.slice();a[v[0]]=v[1]?1:0;for(let i=0;i<a.length;i++)a[i]=a[i]?1:0;this.raw('metersEnable','set',a);return}
    case'marker':{const a=this.markersRaw.slice();a[v[0]]=v[1]?1:0;for(let i=0;i<a.length;i++)a[i]=a[i]?1:0;this.raw('markers','set',a);return}
    case'multiSourceWindowSource':this.raw(id,'set',[v[0],this.msSrcIds[v[1]]!==undefined?this.msSrcIds[v[1]]:v[1]]);return;
+   // The switcher counts Y downward (positive = lower on screen); the app counts it upward
+   case'multiSourceWindowYPosition':this.raw(id,'set',[v[0],-(+v[1])||0]);return;
    case'multiSourceFillSource':this.raw(id,'set',[this.fillIds[v[0]]!==undefined?this.fillIds[v[0]]:v[0]]);return;
    case'ptzCamera':return;
    default:this.raw(id,'set',v)}}
