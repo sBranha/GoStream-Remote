@@ -1,4 +1,6 @@
-GoStream Remote 1.2.1
+GoStream Remote 1.2.2
+
+**New in 1.2.2:** the Multi Source panel now fits on one screen, without scrolling, in the main window and when popped out. The settings for the chosen window are in tabs: **Source, Size, Crop, Shape, Saved**. **Fit to screen** (in the Layout menu, or Ctrl + and Ctrl −) makes everything smaller or bigger on that screen.
 
 **Fixed in 1.2.1:** in the Multi Source editor, moving a window down moved it up on the switcher (and the other way round). Up and down now match, for dragging, the sliders, the quick layouts, saved layouts and the Stream Deck layout keys.
 

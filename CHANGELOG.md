@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2
+- Multi Source panel fits on one screen: smaller layout buttons in one row, the picture sized to the window, windows in one row, and tabs (Source, Size, Crop, Shape, Saved) instead of one long column.
+- New Fit to screen setting (Layout menu, or Ctrl + / Ctrl − / Ctrl 0) to make everything smaller or bigger on each screen.
+
 ## 1.2.1
 - Multi Source: moving a window up or down now moves it the same way on the switcher (it was backwards). Quick and saved layouts, and the Stream Deck layout keys, are fixed too.
 

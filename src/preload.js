@@ -1,5 +1,5 @@
 'use strict';
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
 const isLocal = location.protocol === 'file:';
 
@@ -11,6 +11,8 @@ const api = {
   dockPanel: (id) => ipcRenderer.send('panel:dock', id),
   getPanels: () => ipcRenderer.invoke('panel:list'),
   onPanels: (cb) => ipcRenderer.on('panel:list', (e, list) => cb(list)),
+  // make everything smaller or bigger so it fits the screen
+  setZoom: (f) => webFrame.setZoomFactor(Math.max(0.5, Math.min(2, Number(f) || 1))),
 };
 
 if (isLocal) {
