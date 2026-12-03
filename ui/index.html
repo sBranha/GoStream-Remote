@@ -107,6 +107,8 @@ body.panelonly .msfit .stage{max-width:calc((100vh - 400px)*16/9)}body.panelonly
 .tplgrid .mini{width:58px}.tplgrid .tpl{width:74px;padding:4px}.tplgrid .tpl small{font-size:10px}
 @media(max-width:820px){.msfit{grid-template-columns:1fr}.msfit .stage{max-width:none}}
 .ctxmenu{position:fixed;z-index:1000;min-width:180px;background:var(--panel,#1F252D);border:1px solid var(--line,#3A3F46);border-radius:10px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:4px}.ctxmenu .ctxtitle{font-size:12px;opacity:.7;padding:2px 6px 4px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ctxmenu button{text-align:left;min-height:34px;font-size:14px}.ctxmenu .danger{color:#FF8A8D}
+.tpl.savenew{border-style:dashed;border-color:light-dark(#2E7D5B,#2FB774)}.tpl.savenew .plus{display:grid;place-items:center;font-size:26px;font-weight:700;color:light-dark(#1E6B4A,#7CE0B0);background:transparent!important}.tpl.savenew small{color:light-dark(#1E6B4A,#7CE0B0);font-weight:700}
+.savepop{position:fixed;z-index:1000;width:300px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:8px}.savepop input{width:100%}
 .tpl.mine{border-color:light-dark(#B07A00,#8A6A2A);background:light-dark(#FFF6E0,#2A2416)}.tpl.mine small{color:light-dark(#7A5200,#F2C46B)}.tplsep{flex:none;width:2px;margin:4px 4px;background:var(--line,#3A3F46);border-radius:2px}
 .tpl{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;min-height:0;height:auto}.tpl.on{border-color:var(--amber);box-shadow:0 0 0 2px var(--amber)}
 .tpl small{font-size:11px;font-weight:500;line-height:1.2;text-align:center}
@@ -836,6 +838,24 @@ document.addEventListener('contextmenu',e=>{const t=e.target.closest&&e.target.c
 document.addEventListener('pointerdown',e=>{if(!(e.target.closest&&e.target.closest('#msctx')))msCtxClose()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')msCtxClose()});
 addEventListener('blur',msCtxClose);
+/* "＋ Save as new" in the top row: name it and save the windows as they are now as a new layout. */
+let msLastName='';
+function msSaveNewPop(btn){msCtxClose();const old=document.getElementById('savepop');if(old)old.remove();
+ const T=sw.s.ms[sw.s.msTpl],base=(msLastName||T.name||'My layout').replace(/ \(edited( \d+)?\)$/,'');
+ const names=new Set(msPresets().map(p=>p.name));let sug=base+' (edited)';for(let k=2;names.has(sug);k++)sug=base+' (edited '+k+')';
+ const m=document.createElement('div');m.id='savepop';m.className='savepop';m.setAttribute('role','dialog');m.setAttribute('aria-label','Save as new layout');
+ m.innerHTML=`<b style="font-size:14px">Save as a new layout</b><input type="text" id="savepopname" maxlength="40" value="${esc(sug)}" aria-label="Layout name"><div class="row" style="gap:6px;justify-content:flex-end"><button data-sp="cancel">Cancel</button><button data-sp="save" class="on-green">Save</button></div><span class="hint" id="savepopmsg" style="margin:0"></span>`;
+ document.body.appendChild(m);const r=btn.getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left,innerWidth-310))+'px';m.style.top=Math.min(r.bottom+6,innerHeight-160)+'px';
+ const inp=m.querySelector('input');inp.focus();inp.select();
+ const close=()=>m.remove();
+ const doSave=()=>{const n=inp.value.trim().slice(0,40);if(!n){inp.focus();return}
+  if(names.has(n)&&!confirm('A layout called “'+n+'” already exists. Replace it?'))return;
+  const L={name:n,wins:JSON.parse(JSON.stringify(sw.s.ms[sw.s.msTpl].wins))};
+  if(msFolder()){apiCmd({type:'layoutSave',name:n,text:JSON.stringify(msExportObj([L]),null,2)}).then(r2=>{if(r2&&r2.ok){msLastName=n;msImportMsg='Saved “'+n+'”.';close();render()}else m.querySelector('#savepopmsg').textContent='Could not save: '+((r2&&r2.error)||'no answer from the booth computer')})}
+  else{const ps=msPresets().filter(p=>p.name!==n);ps.push(L);save('gsr-mspresets',ps);msLastName=n;close();render()}};
+ m.addEventListener('click',e=>{const b2=e.target.closest('[data-sp]');if(!b2)return;b2.dataset.sp==='save'?doSave():close()});
+ inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();doSave()}else if(e.key==='Escape')close()});
+ setTimeout(()=>document.addEventListener('pointerdown',function away(e){if(!m.isConnected){document.removeEventListener('pointerdown',away,true);return}if(!m.contains(e.target)){m.remove();document.removeEventListener('pointerdown',away,true)}},true),0)}
 function msLockedNote(){const n=document.getElementById('mslocknote');if(n){n.classList.remove('flash');void n.offsetWidth;n.classList.add('flash')}}
 const MS_LOCK_SVG='<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',MS_UNLOCK_SVG='<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>';
 function msWinHtml(w,i){
@@ -852,7 +872,7 @@ function pMs(tabs){const s=sw.s,T=s.ms[s.msTpl],wins=T.wins;if(msSel>=wins.lengt
  const num=(lab,f,val,min,max,step)=>`<label class="slid"><span>${lab}</span><input type="range" data-msf="${f}" min="${min}" max="${max}" step="${step}" value="${val}" ${msLocked(msSel)?'disabled':''}><b>${(+val).toFixed(step<1?1:0)}</b></label>`;
  const presets=msPresets();
  return `<section class="panel wide"><div class="ph"><h2>MULTIVIEW & MULTI SOURCE</h2></div>${tabs}
- <div class="tplgrid">${msPresets().map((t,k)=>`<button data-act="msload" data-i="${k}" class="tpl mine" title="My layout: ${esc(t.name)}">
+ <div class="tplgrid"><button data-act="mssavenew" class="tpl savenew" title="Save the windows as they are now as a new layout"><span class="mini plus" aria-hidden="true">＋</span><small>Save as new</small></button>${msPresets().map((t,k)=>`<button data-act="msload" data-i="${k}" class="tpl mine" title="My layout: ${esc(t.name)}">
   <span class="mini">${(t.wins||[]).filter(x=>x.on).map(x=>{const g=msBox(x),c=x.crop||{l:0,r:0,t:0,b:0};return `<i style="left:${g.l+g.s*c.l/100}%;top:${g.t+g.s*c.t/100}%;width:${g.s*(100-c.l-c.r)/100}%;height:${g.s*(100-c.t-c.b)/100}%"></i>`}).join('')}</span><small>★ ${esc(t.name)}</small></button>`).join('')}${msPresets().length?'<span class="tplsep" aria-hidden="true"></span>':''}${(sw.real?MS_TEMPLATES:s.ms).map((t,i)=>sw.real&&msHidden().includes(t.name)?'':`<button data-act="mstpl" data-i="${i}" class="tpl ${!sw.real&&s.msTpl===i?'on':''}" aria-pressed="${!sw.real&&s.msTpl===i}" title="${esc(t.name)}">
   <span class="mini">${t.wins.filter(x=>x.on).map(x=>{const g=msBox(x),c=x.crop;return `<i style="left:${g.l+g.s*c.l/100}%;top:${g.t+g.s*c.t/100}%;width:${g.s*(100-c.l-c.r)/100}%;height:${g.s*(100-c.t-c.b)/100}%"></i>`}).join('')}</span><small>${i+1}. ${esc(t.name)}</small></button>`).join('')}</div>
  <div class="msfit"><div style="display:flex;flex-direction:column;gap:6px;min-width:0">
@@ -1040,7 +1060,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'mvsrc':{const v=b.dataset.v;sw.send('multiViewWindow','set',[mvSel,isNaN(v)?v:+v]);break}
   case'mvmeter':sw.send('meterEnable','set',[mvSel,s.meter[s.mvLayout+':'+mvSel]?0:1]);break;
   case'mvmark':sw.send('marker','set',[mvSel,s.marker[s.mvLayout+':'+mvSel]?0:1]);break;
-  case'mstpl':if(sw.real){const cur=s.ms[0].wins;msApply({name:MS_TEMPLATES[i].name,wins:MS_TEMPLATES[i].wins.map((w,k)=>({...cur[k],x:w.x,y:w.y,size:w.size,on:w.on,crop:{...w.crop}}))},0);break}
+  case'mstpl':msLastName=((sw.real?MS_TEMPLATES:s.ms)[i]||{}).name||'';if(sw.real){const cur=s.ms[0].wins;msApply({name:MS_TEMPLATES[i].name,wins:MS_TEMPLATES[i].wins.map((w,k)=>({...cur[k],x:w.x,y:w.y,size:w.size,on:w.on,crop:{...w.crop}}))},0);break}
    msSel=0;sw.send('multiSourceTemplate','set',[i]);break;
   case'mswin':msSel=i;render();break;
   case'mssrc':sw.send('multiSourceWindowSource','set',[msSel,+b.dataset.v]);break;
@@ -1059,12 +1079,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
    if(msFolder()){const L={name:n,wins:JSON.parse(JSON.stringify(s.ms[s.msTpl].wins))};apiCmd({type:'layoutSave',name:n,text:JSON.stringify(msExportObj([L]),null,2)}).then(r=>{msImportMsg=r&&r.ok?'Saved “'+n+'” to the layouts folder.':'Could not save: '+((r&&r.error)||'no answer from the booth computer');render()});$('presetname').value='';break}
    const ps=msPresets();
    ps.push({name:n,wins:JSON.parse(JSON.stringify(s.ms[s.msTpl].wins))});save('gsr-mspresets',ps);logRaw('<b>saved</b> layout “'+esc(n)+'” on this device');render();break}
+  case'mssavenew':msSaveNewPop(b);break;
   case'msopenfolder':apiCmd({type:'layoutsOpen'}).then(r=>{if(!r||!r.ok){msImportMsg='The folder can only be opened on the booth computer.';render()}});break;
   case'msimport':{const f=$('msimportfile');if(f){f.value='';f.click()}break}
   case'msexport':{const ps=msPresets(),list=i>=0?[ps[i]].filter(Boolean):ps;if(!list.length)break;msExport(list,i>=0?list[0].name:'GoStream Remote layouts');break}
   case'msunhide':save('gsr-mshidden',[]);render();break;
   case'msdelp':{const ps=msPresets();ps.splice(i,1);save('gsr-mspresets',ps);render();break}
-  case'msload':case'msanim':{const p=msPresets()[i];if(p)msApply(p,a==='msanim'?+load('gsr-animdur',1.5):0);break}
+  case'msload':case'msanim':{const p=msPresets()[i];if(p)msLastName=p.name;if(p)msApply(p,a==='msanim'?+load('gsr-animdur',1.5):0);break}
   case'track':{const c=curCam();setTracking(c,!c.tracking);render();break}
   case'subj':visca(V.subject(i),{2:'pick person left',3:'pick person right',4:'lock on person'}[i]);break;
   case'fmode':{const c=curCam(),m=b.dataset.v;c.focus=m;keepCams();visca(m==='manual'?V.mf():V.af(),m==='manual'?'manual focus':'auto focus');render();break}

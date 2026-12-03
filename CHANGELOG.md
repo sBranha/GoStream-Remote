@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.1
+- Multi Source: "＋ Save as new" at the start of the top row saves the windows as they are now as a new layout, with a suggested name like "Quad (edited)".
+
 ## 1.3.0
 - Multi Source layouts folder on the booth computer (Documents/GoStream Remote/Layouts). Every layout file in it shows in the top row; Save current, Import and right-click Delete write and remove files there. VU .vumspreset files can be copied straight into the folder. Open folder button in the Saved tab. Layouts saved before are moved into the folder.
 - Locks no longer stop layouts: clicking a layout changes every window, locked or not. Locks still stop accidental dragging, wheel and slider changes.
