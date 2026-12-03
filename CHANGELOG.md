@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.3
+- Multi Source: the switcher follows while you drag, resize or slide (about 20 updates a second), like VU GoStream Controller, instead of jumping when you let go.
+- The five tabs stay on one row and the headings are shorter, so nothing wraps.
+
 ## 1.2.2
 - Multi Source panel fits on one screen: smaller layout buttons in one row, the picture sized to the window, windows in one row, and tabs (Source, Size, Crop, Shape, Saved) instead of one long column.
 - New Fit to screen setting (Layout menu, or Ctrl + / Ctrl − / Ctrl 0) to make everything smaller or bigger on each screen.

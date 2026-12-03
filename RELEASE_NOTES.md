@@ -1,4 +1,6 @@
-GoStream Remote 1.2.2
+GoStream Remote 1.2.3
+
+**New in 1.2.3:** in Multi Source, the window now moves on the switcher **while you drag it** (and while you resize or use the sliders), so you can watch it on your preview monitor as you go, instead of it jumping only when you let go.
 
 **New in 1.2.2:** the Multi Source panel now fits on one screen, without scrolling, in the main window and when popped out. The settings for the chosen window are in tabs: **Source, Size, Crop, Shape, Saved**. **Fit to screen** (in the Layout menu, or Ctrl + and Ctrl −) makes everything smaller or bigger on that screen.
 

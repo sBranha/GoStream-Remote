@@ -93,7 +93,8 @@ input[type=range]{accent-color:var(--amber);width:100%;min-height:32px}
 .msfit{display:grid;grid-template-columns:minmax(360px,calc((100vh - 420px)*16/9)) minmax(300px,1fr);gap:14px;align-items:start}body.panelonly .msfit{grid-template-columns:minmax(360px,calc((100vh - 400px)*16/9)) minmax(300px,1fr)}
 .msfit .stage{width:100%;max-width:calc((100vh - 420px)*16/9);min-width:min(100%,360px)}
 .msside{display:flex;flex-direction:column;gap:8px;min-width:0}
-.mstabs{display:flex;gap:4px;flex-wrap:wrap}.mstabs button{min-height:36px;padding:0 10px;font-size:13px;flex:1 1 auto}
+.mstabs{display:flex;gap:4px}.mstabs button{min-height:36px;padding:0 4px;font-size:13px;flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msbody h2{font-size:14px;letter-spacing:.04em}
 .mstabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .msbody{display:flex;flex-direction:column;gap:8px}
 .layers.compact{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px}.layers.compact .layer{padding:2px;flex-direction:column;gap:2px;align-items:stretch}.layers.compact .eye{width:100%;min-height:30px}.layers.compact .lname{padding:2px 4px;align-items:center;text-align:center;min-height:0}.layers.compact .lname b{font-size:12px}.layers.compact .lname small{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -475,6 +476,7 @@ class RealSwitcher{
    case'mediaPlayer':if(v.length>=2)s.web.mp[v[0]]={type:String(v[1]||''),idx:+v[2]||0};break;
    default:{
     if(id.startsWith('multiSourceWindow')&&v.length>=2){const w=s.ms[0].wins[v[0]];if(!w)break;const val=v[1];
+     if(typeof msBusy==='function'&&msBusy(v[0],id))break;
      const f={multiSourceWindowEnable:'on',multiSourceWindowXPosition:'x',multiSourceWindowYPosition:'y',multiSourceWindowSize:'size',multiSourceWindowCornerRadius:'radius',
       multiSourceWindowBorderWidth:'bw',multiSourceWindowBorderHue:'bh',multiSourceWindowBorderSaturation:'bs',multiSourceWindowBorderBrightness:'bb'}[id];
      const c={multiSourceWindowCropLeft:'l',multiSourceWindowCropRight:'r',multiSourceWindowCropTop:'t',multiSourceWindowCropBottom:'b'}[id];
@@ -739,12 +741,12 @@ function pMs(tabs){const s=sw.s,T=s.ms[s.msTpl],wins=T.wins;if(msSel>=wins.lengt
     <button data-act="mswin" data-i="${i}" class="lname"><b>Window ${i+1}</b><small>${i===3?'front':i===0?'back':'layer '+(i+1)}</small><small>${x.on?esc(msSrcLabel(x.src)):'hidden'}</small></button></div>`).join('')}
   </div>
   <div class="mstabs" role="tablist" aria-label="Window ${msSel+1} settings">${[['src','Source'],['size','Size'],['crop','Crop'],['shape','Shape'],['saved','Saved']].map(([k,l])=>`<button role="tab" data-act="mstab" data-v="${k}" class="${msTab===k?'on':''}" aria-selected="${msTab===k}">${l}</button>`).join('')}</div>
-  <div class="msbody">${msTab==='src'?`<div class="ph"><h2 style="color:var(--amber)">WINDOW ${msSel+1} SOURCE</h2><button data-act="msfill">Fill screen</button></div>
+  <div class="msbody">${msTab==='src'?`<div class="ph"><h2 style="color:var(--amber)">WINDOW ${msSel+1} · SOURCE</h2><button data-act="msfill">Fill screen</button></div>
    <div class="picker">${inputs.map(({v,l})=>`<button data-act="mssrc" data-v="${v}" class="${w.src===v?'on-green':''}" aria-pressed="${w.src===v}"><small style="opacity:.7">${v+1}</small> ${esc(l)}</button>`).join('')}</div>
    <p class="hint" style="margin:0">The same source can go in more than one window.</p>`
-  :msTab==='size'?`<h2 style="color:var(--amber);margin:0">WINDOW ${msSel+1} SIZE & POSITION</h2>${num('Size','size',w.size,15,100,1)}${num('Left / right','x',w.x,-32,32,0.5)}${num('Down / up','y',w.y,-18,18,0.5)}<button data-act="msfill">Fill screen</button>`
-  :msTab==='crop'?`<h2 style="color:var(--amber);margin:0">WINDOW ${msSel+1} CROP</h2>${num('Left','crop.l',w.crop.l,0,100,1)}${num('Right','crop.r',w.crop.r,0,100,1)}${num('Top','crop.t',w.crop.t,0,100,1)}${num('Bottom','crop.b',w.crop.b,0,100,1)}`
-  :msTab==='shape'?`<h2 style="color:var(--amber);margin:0">WINDOW ${msSel+1} SHAPE & BORDER</h2>
+  :msTab==='size'?`<h2 style="color:var(--amber);margin:0">WINDOW ${msSel+1} · SIZE</h2>${num('Size','size',w.size,15,100,1)}${num('Left / right','x',w.x,-32,32,0.5)}${num('Down / up','y',w.y,-18,18,0.5)}<button data-act="msfill">Fill screen</button>`
+  :msTab==='crop'?`<h2 style="color:var(--amber);margin:0">WINDOW ${msSel+1} · CROP</h2>${num('Left','crop.l',w.crop.l,0,100,1)}${num('Right','crop.r',w.crop.r,0,100,1)}${num('Top','crop.t',w.crop.t,0,100,1)}${num('Bottom','crop.b',w.crop.b,0,100,1)}`
+  :msTab==='shape'?`<h2 style="color:var(--amber);margin:0">WINDOW ${msSel+1} · SHAPE</h2>
    <div class="shapes" role="group" aria-label="Window shape">${MS_SHAPES.map(sh=>{const on=sh.c.every((v,k)=>w.crop['lrtb'[k]]===v)&&w.radius===sh.r;
     return `<button data-act="msshape" data-v="${sh.id}" class="shape ${on?'on':''}" aria-pressed="${on}"><i aria-hidden="true" style="width:${sh.iw}px;height:${sh.ih}px;border-radius:${sh.ir}"></i><span>${sh.name}</span></button>`}).join('')}</div>
    ${num('Round corners','radius',w.radius,0,480,10)}${num('Border width','bw',w.bw,0,10,1)}
@@ -767,7 +769,7 @@ function keepTyping(fn){const vals={},a=document.activeElement,fid=a&&a.id&&/^(I
  fn();
  Object.entries(vals).forEach(([id,v])=>{const el=$(id);if(el&&el.value!==v)el.value=v});
  if(fid){const el=$(fid);if(el&&document.activeElement!==el){el.focus();try{if(s0!==null)el.setSelectionRange(s0,s1)}catch(e){}}}}
-function render(){keepTyping(renderNow)}
+function render(){if(typeof msHeld!=='undefined'&&msHeld>=0){render.later=true;return}render.later=false;keepTyping(renderNow)}
 function renderNow(){if(!sw){renderConnectNow();return}
  $('demobadge').style.display=sw.real?'none':'';$('log').style.display=showLog()?'':'none';
  if(PANEL_ONLY){const s=sw.s;const cols0=L.cols==='auto'?(sw.m.src.length>8?6:sw.m.src.length>6?4:sw.m.src.length):+L.cols;
@@ -940,25 +942,38 @@ document.addEventListener('pointerdown',e=>{if(!sw||!curCam())return;const h=e.t
   const up=()=>{clearTimeout(holdT);if(!saved)visca(V.recall(n),'go to preset '+n);removeEventListener('pointerup',up)};addEventListener('pointerup',up)}});
 const MSF={size:'multiSourceWindowSize',x:'multiSourceWindowXPosition',y:'multiSourceWindowYPosition',bw:'multiSourceWindowBorderWidth',bh:'multiSourceWindowBorderHue',bs:'multiSourceWindowBorderSaturation',bb:'multiSourceWindowBorderBrightness',radius:'multiSourceWindowCornerRadius','crop.l':'multiSourceWindowCropLeft','crop.r':'multiSourceWindowCropRight','crop.t':'multiSourceWindowCropTop','crop.b':'multiSourceWindowCropBottom'};
 const clampW=w=>{w.size=Math.max(15,Math.min(100,Math.round(w.size)));w.x=Math.max(-32,Math.min(32,Math.round(w.x*2)/2));w.y=Math.max(-18,Math.min(18,Math.round(w.y*2)/2))};
+/* Live moves: while dragging or sliding, send the new values to the switcher about 20 times a second,
+   so the window moves on the real output as you move it (not only when you let go). */
+const msLiveQ=new Map();let msLiveT=null,msHeld=-1,msHeldUntil=0;const msHeldF=new Set();
+function msBusy(i,id){return (msHeld===+i||Date.now()<msHeldUntil)&&msHeldF.has(id)}
+function msLive(i,f,v){if(!sw)return;msLiveQ.set(f+'|'+i,[f,i,v]);msHeldF.add(f);if(!msLiveT)msLiveT=setTimeout(msLiveFlush,50)}
+function msLiveFlush(){clearTimeout(msLiveT);msLiveT=null;const last=msLiveFlush.sent||(msLiveFlush.sent=new Map());
+ msLiveQ.forEach(([f,i,v],k)=>{if(last.get(k)!==v){last.set(k,v);sw.send(f,'set',[i,v])}});msLiveQ.clear()}
+function msHold(i){msHeld=i}
+function msRelease(){msLiveFlush();if(msLiveFlush.sent)msLiveFlush.sent.clear();msHeld=-1;if(render.later)render();msHeldUntil=Date.now()+600;setTimeout(()=>{if(msHeld<0)msHeldF.clear()},650)}
 function msRedraw(i){const w=sw.s.ms[sw.s.msTpl].wins[i],el=document.querySelector('[data-win="'+i+'"]');if(el)el.setAttribute('style',msWinStyle(w))}
+document.addEventListener('pointerdown',e=>{const sl=e.target.closest&&e.target.closest('input[data-msf]');if(sl&&sw){msHold(msSel);const rel=()=>{removeEventListener('pointerup',rel);removeEventListener('pointercancel',rel);msRelease()};addEventListener('pointerup',rel);addEventListener('pointercancel',rel)}},true);
 document.addEventListener('pointerdown',e=>{const w=e.target.closest('[data-win]');if(!w||!sw)return;e.preventDefault();
  const i=+w.dataset.win,r=$('stage').getBoundingClientRect(),win=sw.s.ms[sw.s.msTpl].wins[i],sx=e.clientX,sy=e.clientY,ox=win.x,oy=win.y,os=win.size,grip=!!e.target.closest('[data-grip]');let moved=false;
  if(msSel!==i){msSel=i;render()}
+ msHold(i);
  const mv=ev=>{moved=true;const dx=(ev.clientX-sx)/r.width,dy=(ev.clientY-sy)/r.height;
-  if(grip)win.size=os+Math.max(dx,dy)*100*2;else{win.x=ox+dx*64;win.y=oy-dy*36}clampW(win);msRedraw(i)};
- const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);if(!moved)return;
-  if(grip)sw.send('multiSourceWindowSize','set',[i,win.size]);else{sw.send('multiSourceWindowXPosition','set',[i,win.x]);sw.send('multiSourceWindowYPosition','set',[i,win.y])}};
+  if(grip)win.size=os+Math.max(dx,dy)*100*2;else{win.x=ox+dx*64;win.y=oy-dy*36}clampW(win);msRedraw(i);
+  if(grip)msLive(i,'multiSourceWindowSize',win.size);else{msLive(i,'multiSourceWindowXPosition',win.x);msLive(i,'multiSourceWindowYPosition',win.y)}};
+ const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);msRelease();
+  if(moved&&!sw.real)render()};
+ addEventListener('pointercancel',up);
  addEventListener('pointermove',mv);addEventListener('pointerup',up)});
 document.addEventListener('wheel',e=>{const w=e.target.closest('[data-win]');if(!w||!sw)return;e.preventDefault();const i=+w.dataset.win,win=sw.s.ms[sw.s.msTpl].wins[i];
- win.size+=e.deltaY<0?2:-2;clampW(win);msRedraw(i);clearTimeout(w._t);w._t=setTimeout(()=>sw.send('multiSourceWindowSize','set',[i,win.size]),250)},{passive:false});
+ win.size+=e.deltaY<0?2:-2;clampW(win);msRedraw(i);msHold(i);msLive(i,'multiSourceWindowSize',win.size);clearTimeout(w._t);w._t=setTimeout(msRelease,250)},{passive:false});
 document.addEventListener('dblclick',e=>{const w=e.target.closest('[data-win]');if(!w||!sw)return;const i=+w.dataset.win;sw.send('multiSourceWindowXPosition','set',[i,0]);sw.send('multiSourceWindowYPosition','set',[i,0])});
 document.addEventListener('input',e=>{const t=e.target;if(!sw)return;
  if(t.dataset&&t.dataset.msf){const lab=t.parentNode.querySelector('b');if(lab)lab.textContent=(+t.value).toFixed(+t.step<1?1:0);
-  const w=sw.s.ms[sw.s.msTpl].wins[msSel],f=t.dataset.msf;if(f.startsWith('crop.'))w.crop[f.slice(5)]=+t.value;else w[f]=+t.value;msRedraw(msSel)}
+  const w=sw.s.ms[sw.s.msTpl].wins[msSel],f=t.dataset.msf;if(f.startsWith('crop.'))w.crop[f.slice(5)]=+t.value;else w[f]=+t.value;msRedraw(msSel);msHold(msSel);msLive(msSel,MSF[f],+t.value)}
  if(t.id==='bcol'){const[h,sa,v]=hex2hsv(t.value),w=sw.s.ms[sw.s.msTpl].wins[msSel];w.bh=h;w.bs=sa;w.bb=v;if(!w.bw)w.bw=2;msRedraw(msSel)}
  if(t.id==='animdur'){$('animdurv').textContent=t.value+' s'}});
 document.addEventListener('change',e=>{const t=e.target;if(!sw)return;
- if(t.dataset&&t.dataset.msf)sw.send(MSF[t.dataset.msf],'set',[msSel,+t.value]);
+ if(t.dataset&&t.dataset.msf){msLive(msSel,MSF[t.dataset.msf],+t.value);msRelease()}
  if(t.id==='msname'&&t.value.trim())sw.send('multiSourceName','set',[sw.s.msTpl,t.value.trim().slice(0,20)]);
  if(t.id==='bcol'){const w=sw.s.ms[sw.s.msTpl].wins[msSel];['bh','bs','bb','bw'].forEach(k=>sw.send(MSF[k],'set',[msSel,w[k]]))}
  if(t.id==='msfill')sw.send('multiSourceFillSource','set',[+t.value]);
