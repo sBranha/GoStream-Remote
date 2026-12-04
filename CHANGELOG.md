@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.5
+- Windows all-users installs: open the installer like a double-click (shell.openPath) instead of PowerShell RunAs, which showed no prompt on a test PC.
+
 ## 1.5.4
 - Windows updates for all-users installs: elevate through Start-Process -Verb RunAs with /S /allusers; reopen the app if declined. Update bar tells Windows users to click Yes.
 

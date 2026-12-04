@@ -1,4 +1,6 @@
-GoStream Remote 1.5.4
+GoStream Remote 1.5.5
+
+**Fixed in 1.5.5:** on Windows, when the app is installed for all users, **Restart and update** opens the normal installer: click **Yes**, then **Next**, **Install** and **Finish**. Installed just for you, updates install by themselves.
 
 **Fixed in 1.5.4:** updates on Windows now ask for permission when the app is installed for all users (click **Yes** when Windows asks). Before, the update could stop without saying anything.
 
