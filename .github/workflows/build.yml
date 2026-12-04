@@ -3,6 +3,11 @@ name: Build installers
 on:
   push:
     branches: [main]
+    # Website and design changes don't need new installers
+    paths-ignore:
+      - 'website/**'
+      - 'design/**'
+      - '**.md'
   workflow_dispatch:
 
 permissions:
