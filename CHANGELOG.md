@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.6
+- New Android app, GoStream Switch (android/switcher, com.sbranha.gostreamswitch): talks GSP straight to the switcher (Kotlin port of src/gsp.js), finds switchers by mDNS and a /24 scan of port 19010, manual address and port, PGM/PVW/transition style/CUT/AUTO/FTB, reconnects, keeps the screen on, in-app updates from GitHub releases. Released as GoStream-Switch-Android-<version>.apk alongside GoStream Remote.
+- Website: GoStream Switch card, section and download.
+
 ## 1.5.5
 - Windows all-users installs: open the installer like a double-click (shell.openPath) instead of PowerShell RunAs, which showed no prompt on a test PC.
 

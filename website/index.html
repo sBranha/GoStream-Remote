@@ -85,7 +85,7 @@ details.news ul{margin:6px 0 12px;padding-left:20px}details.news p{margin:10px 0
 <body>
 <header class="top"><div class="wrap">
   <a class="brand" href="#"><span class="tally" aria-hidden="true"><i style="background:var(--pgm)"></i><i style="background:var(--pvw)"></i><i style="background:var(--amber)"></i></span>Tech Booth Apps</a>
-  <nav aria-label="Sections"><a href="#gostream">GoStream Remote</a><a href="#v8hd">V-8HD Controller</a><a href="#setup">Setup</a><a href="#faq">Questions</a></nav>
+  <nav aria-label="Sections"><a href="#gostream">GoStream Remote</a><a href="#switch">GoStream Switch</a><a href="#v8hd">V-8HD Controller</a><a href="#setup">Setup</a><a href="#faq">Questions</a></nav>
   <a class="btn primary" href="#apps" style="padding:9px 14px;font-size:14px">Download</a>
 </div></header>
 
@@ -106,6 +106,12 @@ details.news ul{margin:6px 0 12px;padding-left:20px}details.news p{margin:10px 0
       <p>Program and preview, CUT and AUTO, picture-in-picture, still images, memories, fade to black, PTZOptics cameras and the switcher's own menu, from the booth computer plugged in by USB or any computer on the network.</p>
       <p class="ver" style="margin:0" id="ver-v8"></p>
       <div class="row"><a class="btn primary" id="heroDl-v8" href="#v8download">Download</a><a class="btn" href="#v8hd">See what it does</a></div>
+    </div>
+    <div class="app">
+      <div class="head"><img class="ico" src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/icon-gostream.png" alt=""><div><div class="for">For OSEE GoStream · Android</div><h3>GoStream Switch</h3></div></div>
+      <p>Just switching, straight from your phone to the GoStream, with no computer needed: program, preview, CUT, AUTO and fade to black. Works over the church Wi-Fi, or from anywhere through Tailscale or a VPN.</p>
+      <p class="ver" style="margin:0" id="ver-sw"></p>
+      <div class="row"><a class="btn primary" id="heroDl-sw" href="#switch">Download</a><a class="btn" href="#switch">See what it does</a></div>
     </div>
   </div>
   <p style="color:var(--muted);font-size:13px;margin:18px 0 0">No account, no subscription. Not made by OSEE or Roland.</p>
@@ -234,6 +240,25 @@ details.news ul{margin:6px 0 12px;padding-left:20px}details.news p{margin:10px 0
   <div class="media"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/updates.jpg" loading="lazy" alt="Green bar across the top of the app: Update ready, with Restart and update and Later buttons"></div>
 </div></section>
 
+<section id="switch" class="band"><div class="wrap split">
+  <div>
+    <div class="apphead"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/icon-gostream.png" alt=""><div><span class="eyebrow">For OSEE GoStream · Android</span><h2>GoStream Switch</h2></div></div>
+    <p class="sub" style="margin-bottom:0">A small phone app that talks straight to the GoStream. No booth computer, nothing else to set up.</p>
+    <ul class="ticks">
+      <li>Finds GoStreams on the Wi-Fi, or type the switcher's address and port</li>
+      <li>Works from outside the building over Tailscale or a VPN</li>
+      <li>Program and preview with red and green tally, and the input names from the switcher</li>
+      <li>Mix, Dip or Wipe, big CUT and AUTO buttons, and fade to black</li>
+      <li>Reconnects by itself, keeps the screen on, and updates itself</li>
+    </ul>
+    <div class="dl" style="margin-top:26px;grid-template-columns:minmax(240px,340px)">
+      <a class="dlcard" id="sw-apk" href="#"><b>Android</b><span>Phone or tablet · Android 8 or later (.apk)</span><em>Download</em></a>
+    </div>
+    <p class="ver" id="ver-swb" style="margin:10px 0 0"></p>
+  </div>
+  <div class="media" style="border:0;background:transparent"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/switch.jpg" loading="lazy" alt="GoStream Switch: a list of switchers found on the Wi-Fi, and the switching screen with program and preview buttons, Mix Dip Wipe, CUT, AUTO and fade to black"></div>
+</div></section>
+
 <section id="v8hd" class="band"><div class="wrap">
   <div class="apphead"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/icon-v8hd.png" alt=""><div><span class="eyebrow">For the Roland V-8HD</span><h2>V-8HD Controller</h2></div></div>
   <p class="sub">The booth computer plugs into the V-8HD's USB port. Then every other computer and phone on the church network can switch it: put the auditorium camera on the TVs from the back of the room.</p>
@@ -303,7 +328,7 @@ details.news ul{margin:6px 0 12px;padding-left:20px}details.news p{margin:10px 0
   <details><summary>The V-8HD isn't found</summary><p>Check the USB cable and that the switcher is on, then pick it in the Device list. On Windows, if it never appears, install the V-8HD USB driver from Roland's support site. Update the V-8HD to firmware 3.11 or later.</p></details>
   <details><summary>Windows says the installer is from an unknown publisher</summary><p>The app isn't code-signed yet. Choose "More info", then "Run anyway". On a Mac, right-click the app and choose Open the first time.</p></details>
   <details><summary>Which cameras work?</summary><p>PTZOptics cameras over VISCA (UDP 1259 or TCP 5678), and most Sony-style VISCA-over-IP cameras. Auto-tracking is for PTZOptics Move SE and Move cameras.</p></details>
-  <details><summary>Do phones work?</summary><p>Android phones and tablets, with each app's Android version. They connect to the booth computer, so that has to be running. There's no iPhone app; for the V-8HD, an iPhone can open the booth computer's address in its web browser.</p></details>
+  <details><summary>Do phones work?</summary><p>For switching only, <b>GoStream Switch</b> talks straight to the GoStream from an Android phone, with no computer. The full GoStream Remote and V-8HD Controller apps also run on Android phones and tablets; they connect to the booth computer, so that has to be running. There's no iPhone app; for the V-8HD, an iPhone can open the booth computer's address in its web browser.</p></details>
   <details><summary>Are these made by OSEE or Roland?</summary><p>No. Both apps are independent projects and aren't affiliated with OSEE, Roland, PTZOptics or Elgato. GoStream, V-8HD, PTZOptics and Stream Deck are their owners' names.</p></details>
 </div></section>
 <section id="stats"><div class="wrap">
@@ -328,7 +353,9 @@ details.news ul{margin:6px 0 12px;padding-left:20px}details.news p{margin:10px 0
   var names = { win: 'Windows', mac: 'Mac', apk: 'Android' };
   var apps = [
     { repo: 'sBranha/GoStream-Remote', pre: 'dl-', ver: ['ver', 'ver-gs'], hero: 'heroDl-gs', news: 'news-gs', name: 'GoStream Remote',
-      pick: { win: /Setup-.*\.exe$/, mac: /\.dmg$/, apk: /\.apk$/, sd: /\.streamDeckPlugin$/ } },
+      pick: { win: /Setup-.*\.exe$/, mac: /\.dmg$/, apk: /^GoStream-Remote-Android-.*\.apk$/, sd: /\.streamDeckPlugin$/ } },
+    { repo: 'sBranha/GoStream-Remote', pre: 'sw-', ver: ['ver-sw', 'ver-swb'], hero: 'heroDl-sw', name: 'GoStream Switch', stats: false,
+      pick: { apk: /^GoStream-Switch-Android-.*\.apk$/ } },
     { repo: 'sBranha/V8HD-Controller', pre: 'v8-', ver: ['ver-v8b', 'ver-v8'], hero: 'heroDl-v8', news: 'news-v8', name: 'V-8HD Controller',
       pick: { win: /Setup-.*\.exe$/, mac: /\.dmg$/, apk: /\.apk$/ } }
   ];
@@ -351,13 +378,14 @@ details.news ul{margin:6px 0 12px;padding-left:20px}details.news p{margin:10px 0
     var box = document.getElementById('stats');
     if (location.hash !== '#stats') { box.classList.remove('show'); return; }
     box.classList.add('show'); box.scrollIntoView();
-    var kinds = [['Windows', /\.exe$/], ['Mac', /\.dmg$/], ['Android', /\.apk$/], ['Stream Deck', /\.streamDeckPlugin$/]];
-    Promise.all(apps.map(function (a) {
+    var kinds = [['Windows', /\.exe$/], ['Mac', /\.dmg$/], ['Android', /-(Remote|Controller)-Android-.*\.apk$/], ['GoStream Switch (Android)', /^GoStream-Switch-Android-.*\.apk$/], ['Stream Deck', /\.streamDeckPlugin$/]];
+    var sapps = apps.filter(function (a) { return a.stats !== false; });
+    Promise.all(sapps.map(function (a) {
       return fetch('https://api.github.com/repos/' + a.repo + '/releases?per_page=100').then(function (r) { return r.ok ? r.json() : []; });
     })).then(function (lists) {
       var html = '';
       lists.forEach(function (rels, i) {
-        var a = apps[i], latest = rels[0] || { assets: [] }, rows = '';
+        var a = sapps[i], latest = rels[0] || { assets: [] }, rows = '';
         kinds.forEach(function (k) {
           var tot = 0, now = 0, any = false;
           rels.forEach(function (rel, j) { rel.assets.forEach(function (f) { if (k[1].test(f.name)) { any = true; tot += f.download_count; if (j === 0) now += f.download_count; } }); });

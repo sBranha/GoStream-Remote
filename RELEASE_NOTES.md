@@ -1,4 +1,6 @@
-GoStream Remote 1.5.5
+GoStream Remote 1.5.6
+
+**New in 1.5.6: GoStream Switch**, a separate Android app for switching straight from your phone to the GoStream, with no computer: program, preview, Mix/Dip/Wipe, CUT, AUTO and fade to black. It finds GoStreams on the Wi-Fi or takes an address and port (works over Tailscale or a VPN), and updates itself.
 
 **Fixed in 1.5.5:** on Windows, when the app is installed for all users, **Restart and update** opens the normal installer: click **Yes**, then **Next**, **Install** and **Finish**. Installed just for you, updates install by themselves.
 
