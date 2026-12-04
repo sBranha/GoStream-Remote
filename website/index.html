@@ -75,6 +75,10 @@ kbd{font:600 13px ui-monospace,Menlo,Consolas,monospace;background:#1F252D;borde
 .app p{margin:0;color:#C3C9D1}.app .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto}
 .apphead{display:flex;align-items:center;gap:18px;margin-bottom:12px}.apphead img{width:64px;height:64px;border-radius:15px}
 .apphead h2{margin:0}.band{background:linear-gradient(180deg,#131820,#0F1216 60%)}
+details.news{margin-top:18px}details.news div{max-height:360px;overflow:auto;color:#B4BBC4;font-size:15px}
+details.news ul{margin:6px 0 12px;padding-left:20px}details.news p{margin:10px 0 0}
+#stats{display:none}#stats.show{display:block}#stats table{width:100%;border-collapse:collapse;font-size:15px;margin-top:10px}
+#stats th,#stats td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}#stats td.n{text-align:right;font-variant-numeric:tabular-nums}
 @media (max-width:860px){.split,.split.rev{grid-template-columns:1fr}.split.rev .media{order:0}nav{display:none}.hero{padding-top:48px}}
 </style>
 </head>
@@ -119,12 +123,12 @@ kbd{font:600 13px ui-monospace,Menlo,Consolas,monospace;background:#1F252D;borde
   <p class="sub">Free. Install it on the computer in the tech booth first; everything else connects to that one. After that, it keeps itself up to date.</p>
   <p class="ver" id="ver">Latest version</p>
   <div class="dl">
-    <a class="dlcard" id="dl-win" href="https://github.com/sBranha/GoStream-Remote/releases/latest"><b>Windows</b><span>Windows 10 or 11 · installer (.exe)</span><em>Download</em></a>
-    <a class="dlcard" id="dl-mac" href="https://github.com/sBranha/GoStream-Remote/releases/latest"><b>Mac</b><span>macOS 10.15 Catalina or later · Intel and Apple silicon (.dmg)</span><em>Download</em></a>
-    <a class="dlcard" id="dl-apk" href="https://github.com/sBranha/GoStream-Remote/releases/latest"><b>Android</b><span>Phone or tablet · connects to the booth computer (.apk)</span><em>Download</em></a>
-    <a class="dlcard" id="dl-sd" href="https://github.com/sBranha/GoStream-Remote/releases/latest"><b>Stream Deck</b><span>Plugin for the Elgato Stream Deck app (.streamDeckPlugin)</span><em>Download</em></a>
+    <a class="dlcard" id="dl-win" href="#"><b>Windows</b><span>Windows 10 or 11 · installer (.exe)</span><em>Download</em></a>
+    <a class="dlcard" id="dl-mac" href="#"><b>Mac</b><span>macOS 10.15 Catalina or later · Intel and Apple silicon (.dmg)</span><em>Download</em></a>
+    <a class="dlcard" id="dl-apk" href="#"><b>Android</b><span>Phone or tablet · connects to the booth computer (.apk)</span><em>Download</em></a>
+    <a class="dlcard" id="dl-sd" href="#"><b>Stream Deck</b><span>Plugin for the Elgato Stream Deck app (.streamDeckPlugin)</span><em>Download</em></a>
   </div>
-  <p class="sub" style="margin:18px 0 0;font-size:14px">All versions and what changed: <a href="https://github.com/sBranha/GoStream-Remote/releases">release notes on GitHub</a>.</p>
+  <details class="news" id="news-gs" hidden><summary>What's new</summary><div></div></details>
 </div></section>
 
 <section id="features"><div class="wrap">
@@ -270,11 +274,11 @@ kbd{font:600 13px ui-monospace,Menlo,Consolas,monospace;background:#1F252D;borde
   <p class="sub">Free. Install it on the computer plugged into the V-8HD's USB port first, then on any other computers and phones. Needs V-8HD firmware 3.11 or later.</p>
   <p class="ver" id="ver-v8b">Latest version</p>
   <div class="dl">
-    <a class="dlcard" id="v8-win" href="https://github.com/sBranha/V8HD-Controller/releases/latest"><b>Windows</b><span>Windows 10 or 11 · installer (.exe)</span><em>Download</em></a>
-    <a class="dlcard" id="v8-mac" href="https://github.com/sBranha/V8HD-Controller/releases/latest"><b>Mac</b><span>macOS 10.15 Catalina or later · Intel and Apple silicon (.dmg)</span><em>Download</em></a>
-    <a class="dlcard" id="v8-apk" href="https://github.com/sBranha/V8HD-Controller/releases/latest"><b>Android</b><span>Phone or tablet · connects to the booth computer (.apk)</span><em>Download</em></a>
+    <a class="dlcard" id="v8-win" href="#"><b>Windows</b><span>Windows 10 or 11 · installer (.exe)</span><em>Download</em></a>
+    <a class="dlcard" id="v8-mac" href="#"><b>Mac</b><span>macOS 10.15 Catalina or later · Intel and Apple silicon (.dmg)</span><em>Download</em></a>
+    <a class="dlcard" id="v8-apk" href="#"><b>Android</b><span>Phone or tablet · connects to the booth computer (.apk)</span><em>Download</em></a>
   </div>
-  <p class="sub" style="margin:18px 0 0;font-size:14px">All versions and what changed: <a href="https://github.com/sBranha/V8HD-Controller/releases">release notes on GitHub</a>.</p>
+  <details class="news" id="news-v8" hidden><summary>What's new</summary><div></div></details>
 </div></section>
 
 <section id="setup"><div class="wrap">
@@ -300,13 +304,20 @@ kbd{font:600 13px ui-monospace,Menlo,Consolas,monospace;background:#1F252D;borde
   <details><summary>Do phones work?</summary><p>Android phones and tablets, with each app's Android version. They connect to the booth computer, so that has to be running. There's no iPhone app; for the V-8HD, an iPhone can open the booth computer's address in its web browser.</p></details>
   <details><summary>Are these made by OSEE or Roland?</summary><p>No. Both apps are independent projects and aren't affiliated with OSEE, Roland, PTZOptics or Elgato. GoStream, V-8HD, PTZOptics and Stream Deck are their owners' names.</p></details>
 </div></section>
+<section id="stats"><div class="wrap">
+  <h2>Downloads</h2>
+  <p class="sub">Only people with this link see this. Each update counts as a download too, so "latest version" is the best guess for how many installs are up to date.</p>
+  <div id="statsbody">Loading…</div>
+</div></section>
 </main>
 
 <footer><div class="wrap">
   <span>Tech Booth Apps · free control apps for GoStream and V-8HD switchers</span>
-  <span><a href="#download">GoStream Remote</a> · <a href="#v8download">V-8HD Controller</a> · <a href="https://github.com/sBranha">Source on GitHub</a></span>
+  <span><a href="#download">GoStream Remote</a> · <a href="#v8download">V-8HD Controller</a></span>
 </div></footer>
 
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
 <script>
 // Point the download buttons at each app's newest release, and highlight the ones for this computer.
 (function () {
@@ -314,11 +325,51 @@ kbd{font:600 13px ui-monospace,Menlo,Consolas,monospace;background:#1F252D;borde
   var os = /Android/i.test(ua) ? 'apk' : /Mac/i.test(pf) ? 'mac' : /Win/i.test(pf) ? 'win' : '';
   var names = { win: 'Windows', mac: 'Mac', apk: 'Android' };
   var apps = [
-    { repo: 'sBranha/GoStream-Remote', pre: 'dl-', ver: ['ver', 'ver-gs'], hero: 'heroDl-gs',
+    { repo: 'sBranha/GoStream-Remote', pre: 'dl-', ver: ['ver', 'ver-gs'], hero: 'heroDl-gs', news: 'news-gs', name: 'GoStream Remote',
       pick: { win: /Setup-.*\.exe$/, mac: /\.dmg$/, apk: /\.apk$/, sd: /\.streamDeckPlugin$/ } },
-    { repo: 'sBranha/V8HD-Controller', pre: 'v8-', ver: ['ver-v8b', 'ver-v8'], hero: 'heroDl-v8',
+    { repo: 'sBranha/V8HD-Controller', pre: 'v8-', ver: ['ver-v8b', 'ver-v8'], hero: 'heroDl-v8', news: 'news-v8', name: 'V-8HD Controller',
       pick: { win: /Setup-.*\.exe$/, mac: /\.dmg$/, apk: /\.apk$/ } }
   ];
+  // Release notes, shown on this page: **bold**, "- " lists and paragraphs
+  function md(t) {
+    var esc = function (x) { return x.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var out = [], list = false;
+    String(t).split(/\r?\n/).forEach(function (line) {
+      var l = esc(line.trim()).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+      if (/^[-*] /.test(l)) { if (!list) { out.push('<ul>'); list = true; } out.push('<li>' + l.slice(2) + '</li>'); return; }
+      if (list) { out.push('</ul>'); list = false; }
+      if (l) out.push('<p>' + l + '</p>');
+    });
+    if (list) out.push('</ul>');
+    return out.join('');
+  }
+
+  // Private download counts: open the site with #stats at the end of the address
+  function showStats() {
+    var box = document.getElementById('stats');
+    if (location.hash !== '#stats') { box.classList.remove('show'); return; }
+    box.classList.add('show'); box.scrollIntoView();
+    var kinds = [['Windows', /\.exe$/], ['Mac', /\.dmg$/], ['Android', /\.apk$/], ['Stream Deck', /\.streamDeckPlugin$/]];
+    Promise.all(apps.map(function (a) {
+      return fetch('https://api.github.com/repos/' + a.repo + '/releases?per_page=100').then(function (r) { return r.ok ? r.json() : []; });
+    })).then(function (lists) {
+      var html = '';
+      lists.forEach(function (rels, i) {
+        var a = apps[i], latest = rels[0] || { assets: [] }, rows = '';
+        kinds.forEach(function (k) {
+          var tot = 0, now = 0, any = false;
+          rels.forEach(function (rel, j) { rel.assets.forEach(function (f) { if (k[1].test(f.name)) { any = true; tot += f.download_count; if (j === 0) now += f.download_count; } }); });
+          if (any) rows += '<tr><td>' + k[0] + '</td><td class="n">' + now + '</td><td class="n">' + tot + '</td></tr>';
+        });
+        html += '<h3 style="margin:28px 0 0">' + a.name + ' <span style="color:var(--muted);font-weight:500;font-size:15px">latest ' + String(latest.tag_name || '') + '</span></h3>' +
+          '<table><tr><th></th><th style="text-align:right">Latest version</th><th style="text-align:right">All versions</th></tr>' + rows + '</table>';
+      });
+      document.getElementById('statsbody').innerHTML = html || 'Could not load the numbers right now.';
+    }).catch(function () { document.getElementById('statsbody').textContent = 'Could not load the numbers right now.'; });
+  }
+  window.addEventListener('hashchange', showStats);
+  setTimeout(showStats, 50);
+
   apps.forEach(function (a) {
     if (os && document.getElementById(a.pre + os)) {
       document.getElementById(a.pre + os).classList.add('mine');
@@ -336,10 +387,15 @@ kbd{font:600 13px ui-monospace,Menlo,Consolas,monospace;background:#1F252D;borde
         var v = String(rel.tag_name || '').replace(/^v/, '');
         var d = rel.published_at ? new Date(rel.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : '';
         if (v) a.ver.forEach(function (id) { var e = document.getElementById(id); if (e) e.textContent = 'Version ' + v + (d ? ' · released ' + d : ''); });
+        var news = document.getElementById(a.news);
+        if (news && rel.body) { news.querySelector('div').innerHTML = md(rel.body); news.hidden = false; }
         var mine = os && document.getElementById(a.pre + os);
         if (mine) document.getElementById(a.hero).href = mine.href;
       })
-      .catch(function () {});
+      .catch(function () {
+        // GitHub didn't answer: fall back to the release page so downloads still work
+        Object.keys(a.pick).forEach(function (k) { var el = document.getElementById(a.pre + k); if (el && el.getAttribute('href') === '#') el.href = 'https://github.com/' + a.repo + '/releases/latest'; });
+      });
   });
 })();
 </script>
