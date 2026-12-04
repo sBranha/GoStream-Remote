@@ -1,4 +1,6 @@
-GoStream Remote 1.5.3
+GoStream Remote 1.5.4
+
+**Fixed in 1.5.4:** updates on Windows now ask for permission when the app is installed for all users (click **Yes** when Windows asks). Before, the update could stop without saying anything.
 
 **Fixed in 1.5.3:** the update bar matches dark mode.
 

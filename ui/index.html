@@ -1115,7 +1115,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'dockself':if(GSAPP&&GSAPP.dockPanel)GSAPP.dockPanel(PANEL_ONLY);else window.close();break;
   case'setup':if(window.gsapp&&window.gsapp.openSetup)window.gsapp.openSetup();break;
   case'updcheck':if(GSAPP&&GSAPP.checkUpdate){setUpd(Object.assign({},updNow,{state:'checking'}));GSAPP.checkUpdate().then(setUpd)}break;
-  case'updinstall':if(GSAPP&&GSAPP.installUpdate){$('updbar').innerHTML='<span class="grow">Closing and installing the update… the app will open again by itself.</span>';GSAPP.installUpdate()}break;
+  case'updinstall':if(GSAPP&&GSAPP.installUpdate){$('updbar').innerHTML='<span class="grow">Closing and installing the update… the app will open again by itself.'+(updNow.platform==='win32'?' If Windows asks <b>“Do you want to allow this app to make changes?”</b>, click <b>Yes</b>.':'')+'</span>';GSAPP.installUpdate()}break;
   case'updlater':updLater=updNow.version;renderUpd();break;
   case'disconnect':menuOpen=false;menuVals={};$('menu').innerHTML='';sw.close();sw=null;dev=null;drawerOpen=false;editNames=false;scanning=!HOSTED;userOnPicker=true;renderConnect();renderDrawer();setTimeout(()=>{scanning=false;if(!sw)renderConnect()},1400);break;
   case'pgm':sw.send('pgmIndex','set',[i]);break;

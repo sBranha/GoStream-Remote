@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.4
+- Windows updates for all-users installs: elevate through Start-Process -Verb RunAs with /S /allusers; reopen the app if declined. Update bar tells Windows users to click Yes.
+
 ## 1.5.3
 - Update bar uses light-dark() colours so it matches the dark theme. Website pictures retaken in dark mode with realistic names.
 
