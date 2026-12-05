@@ -154,6 +154,43 @@ function createHost(opts) {
     broadcast('scan', { scanning: false });
   }
 
+  // ---------- multiview video ----------
+  // The booth computer's own window reads the USB capture device (the switcher's multiview HDMI output)
+  // and posts JPEG frames here; phones and other computers watch them as a motion-JPEG stream.
+  const videoClients = new Set();
+  let lastFrame = null;
+  let lastFrameAt = 0;
+  let videoLive = false;
+  const isLoopback = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '');
+  const videoStatus = () => ({ live: videoLive, viewers: videoClients.size });
+  function videoChanged() {
+    broadcast('video', videoStatus());
+  }
+  function writeFrame(res, buf) {
+    // Skip frames for slow viewers instead of letting memory build up
+    if (res.writableLength > 1024 * 1024) return;
+    res.write('--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ' + buf.length + '\r\n\r\n');
+    res.write(buf);
+    res.write('\r\n');
+  }
+  function pushFrame(buf) {
+    lastFrame = buf;
+    lastFrameAt = Date.now();
+    if (!videoLive) {
+      videoLive = true;
+      videoChanged();
+    }
+    videoClients.forEach((res) => writeFrame(res, buf));
+  }
+  const videoWatch = setInterval(() => {
+    if (videoLive && Date.now() - lastFrameAt > 4000) {
+      videoLive = false;
+      lastFrame = null;
+      videoChanged();
+    }
+  }, 1000);
+  if (videoWatch.unref) videoWatch.unref();
+
   // ---------- http ----------
   function pinOk(req, url) {
     const pin = opts.getPin ? String(opts.getPin() || '') : '';
@@ -280,12 +317,47 @@ function createHost(opts) {
       res.write('event: found\ndata: ' + JSON.stringify(found) + '\n\n');
       res.write('event: scan\ndata: ' + JSON.stringify({ scanning }) + '\n\n');
       res.write('event: status\ndata: ' + JSON.stringify(switcher.status()) + '\n\n');
+      res.write('event: video\ndata: ' + JSON.stringify(videoStatus()) + '\n\n');
       switcher.snapshot().forEach((m) => res.write('event: gsp\ndata: ' + JSON.stringify(m) + '\n\n'));
       clients.add(res);
       const ping = setInterval(() => res.write(': ping\n\n'), 15000);
       req.on('close', () => {
         clearInterval(ping);
         clients.delete(res);
+      });
+      return;
+    }
+    if (req.method === 'GET' && p === '/api/video') {
+      if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
+      res.writeHead(200, {
+        'Content-Type': 'multipart/x-mixed-replace; boundary=frame',
+        'Cache-Control': 'no-store',
+        Connection: 'keep-alive',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      videoClients.add(res);
+      if (lastFrame && Date.now() - lastFrameAt < 4000) writeFrame(res, lastFrame);
+      videoChanged();
+      req.on('close', () => {
+        videoClients.delete(res);
+        videoChanged();
+      });
+      return;
+    }
+    if (req.method === 'POST' && p === '/api/frame') {
+      // Only the booth computer's own window may send video
+      if (!isLoopback(req) || req.headers['x-gsr'] !== '1') return send(res, 403, { error: 'forbidden' });
+      const parts = [];
+      let size = 0;
+      req.on('data', (c) => {
+        size += c.length;
+        if (size > 3 * 1024 * 1024) return req.destroy();
+        parts.push(c);
+      });
+      req.on('end', () => {
+        const buf = Buffer.concat(parts);
+        if (buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8) pushFrame(buf);
+        send(res, 200, { ok: true, viewers: videoClients.size });
       });
       return;
     }
@@ -340,7 +412,11 @@ function createHost(opts) {
       });
     },
     clientCount: () => clients.size,
+    videoStatus,
     close() {
+      clearInterval(videoWatch);
+      videoClients.forEach((res) => res.end());
+      videoClients.clear();
       clients.forEach((res) => res.end());
       clients.clear();
       switcher.disconnect(true);

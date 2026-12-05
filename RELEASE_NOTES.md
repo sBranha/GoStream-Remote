@@ -1,4 +1,6 @@
-GoStream Remote 1.5.6
+GoStream Remote 1.5.7
+
+**New in 1.5.7: Multiview video.** Plug the switcher's multiview HDMI output into a USB capture device on the booth computer, pick it in the new **Multiview** panel, and every phone and computer connected to the booth sees the multiview too. It only sends while someone is watching, and you can pick Low, Medium or High quality.
 
 **New in 1.5.6: GoStream Switch**, a separate Android app for switching straight from your phone to the GoStream, with no computer: program, preview, Mix/Dip/Wipe, CUT, AUTO and fade to black. It finds GoStreams on the Wi-Fi or takes an address and port (works over Tailscale or a VPN), and updates itself.
 

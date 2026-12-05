@@ -149,6 +149,12 @@ details{background:var(--btn);border-radius:10px;padding:6px 10px}summary{cursor
 .hint{font-size:13px;color:var(--muted);margin:0}
 .renaming{outline:2px dashed var(--blue);outline-offset:2px}
 @media(max-width:600px){.panel{flex-basis:100%}.big{font-size:20px}}
+#mvvbox{position:relative;background:#000;border-radius:8px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center;margin-top:6px}
+#mvvbox video,#mvvbox img{width:100%;height:100%;object-fit:contain;display:block}
+#mvvbox:fullscreen{border-radius:0;aspect-ratio:auto}
+#mvvbox .empty{color:#9AA3AE;font-size:14px;padding:20px;text-align:center}
+.mvvbadge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.mvvbadge.on{color:#6EE7A8;background:light-dark(#E6F7EE,#10271b);border:1px solid #2FB774}.mvvbadge.idle{color:var(--muted);border:1px solid var(--line)}
 #updbar{display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 20px;background:light-dark(#EAF1FF,#142036);color:var(--ink);border-bottom:1px solid light-dark(#B9CCF5,#2C4A85);font-size:15px}
 #updbar.show{display:flex}#updbar.ready{background:light-dark(#E6F7EE,#10271B);border-color:light-dark(#8CDDB1,#2FB774)}#updbar .grow{flex:1;min-width:180px}
 #updbar .bar{height:8px;border-radius:4px;background:light-dark(#C9D7F3,#24304A);width:160px;overflow:hidden}#updbar .bar i{display:block;height:100%;background:var(--blue,#4c7dff)}
@@ -209,7 +215,7 @@ const MS_STYLES=['Zoom out (fit)','Crop, then zoom out','Zoom out, then crop','C
 const msFresh=(ti,nsrc)=>({name:MS_TEMPLATES[ti].name,fill:7,placeIn:'Background',style:0,
  wins:MS_TEMPLATES[ti].wins.map((w,i)=>({...w,crop:{...w.crop},src:i%nsrc,radius:0,bw:2,bh:210,bs:10,bb:90}))});
 const FOUND=[{model:'omni',name:'Sanctuary',ip:'192.168.1.40'},{model:'duet8',name:'Youth room',ip:'192.168.1.41'},{model:'deck',name:'Portable kit',ip:'192.168.1.42'}];
-const PANELS={scenes:'Scenes (one-button looks)',mv:'Multi Source & multiview',switch:'Program / Preview',trans:'Transition',keys:'Overlays (keys)',web:'Lower thirds (web page)',ptz:'PTZ cameras',audio:'Audio'};
+const PANELS={scenes:'Scenes (one-button looks)',mvv:'Multiview video',mv:'Multi Source & multiview',switch:'Program / Preview',trans:'Transition',keys:'Overlays (keys)',web:'Lower thirds (web page)',ptz:'PTZ cameras',audio:'Audio'};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}pushStore(k,v)};
@@ -421,6 +427,7 @@ function openEvents(){if(es)es.close();
   reloadShared();if(sw)scheduleRender()});
  es.addEventListener('found',e=>{boothFound=JSON.parse(e.data);if(!sw)renderConnect()});
  es.addEventListener('scan',e=>{boothScan=JSON.parse(e.data);if(!sw)renderConnect()});
+ es.addEventListener('video',e=>{const was=mvvStat.live;mvvStat=JSON.parse(e.data);mvvSync();if(was!==mvvStat.live||isBooth())render()});
  es.addEventListener('status',e=>{const st=JSON.parse(e.data),was=boothStatus.connected;boothStatus=st;
   if(st.connected&&(!sw||!sw.real||sw.dev.ip!==st.ip)&&!userOnPicker){openReal({ip:st.ip,port:st.port,name:st.name})}
   else if(sw&&sw.real){sw.setLink(st.connected);if(st.connected&&!was)sw.sync()}
@@ -586,10 +593,10 @@ function mvTally(v){const s=sw.s;if(!sw.real)return (v==='pgm'||v===s.pgm)?'t-pg
 
 /* ---------- App state ---------- */
 let mvTab='ms',msTab='src',mvSel=0,msSel=0,sw=null,dev=null,editNames=false,drawerOpen=false,scanning=true,manual=[];
-const DEF={order:['scenes','switch','trans','keys','web','ptz','audio','mv'],hide:{},size:'normal',bus:'two',pvwTop:false,cols:'auto',names:{},audioNames:{},presets:{},float:{}};
+const DEF={order:['scenes','mvv','switch','trans','keys','web','ptz','audio','mv'],hide:{},size:'normal',bus:'two',pvwTop:false,cols:'auto',names:{},audioNames:{},presets:{},float:{}};
 let L=DEF;
 const lkey=()=>'gsr-layout-'+(dev?dev.ip:'');
-function prefs(){L={...DEF,...load(lkey(),{})};L.float={...(L.float||{})};L.hide={...L.hide};if(!L.order.includes('scenes'))L.order=['scenes',...L.order];L.order=[...L.order,...DEF.order.filter(p=>!L.order.includes(p))]}
+function prefs(){L={...DEF,...load(lkey(),{})};L.float={...(L.float||{})};L.hide={...L.hide};if(!L.order.includes('scenes'))L.order=['scenes',...L.order];if(!L.order.includes('mvv')){const i=L.order.indexOf('scenes');L.order.splice(i+1,0,'mvv')}L.order=[...L.order,...DEF.order.filter(p=>!L.order.includes(p))]}
 const keep=()=>save(lkey(),L);
 const srcName=i=>L.names[i]||sw.m.src[i];
 
@@ -975,7 +982,7 @@ function pMs(tabs){const s=sw.s,T=s.ms[s.msTpl],wins=T.wins;if(msSel>=wins.lengt
    <label class="slid"><span>Animate over</span><input type="range" id="animdur" min="0.5" max="5" step="0.5" value="${load('gsr-animdur',1.5)}"><b id="animdurv">${load('gsr-animdur',1.5)} s</b></label>`}
   </div>
  </div></div></section>`}
-const PANEL_FN={scenes:pScenes,mv:pMv,switch:pSwitch,trans:pTrans,keys:pKeys,web:pWeb,ptz:pPtz,audio:pAudio};
+const PANEL_FN={scenes:pScenes,mvv:pMvv,mv:pMv,switch:pSwitch,trans:pTrans,keys:pKeys,web:pWeb,ptz:pPtz,audio:pAudio};
 /* Live updates redraw the screen; keep whatever is being typed (and the cursor) across redraws */
 function keepTyping(fn){const vals={},a=document.activeElement,fid=a&&a.id&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.type!=='range'?a.id:null;
  let s0=null,s1=null;if(fid){try{s0=a.selectionStart;s1=a.selectionEnd}catch(e){}}
@@ -999,7 +1006,54 @@ async function liveStart(id){liveStop();if(!id||!liveCan()){render();return}
 function liveAttach(){const st=document.getElementById('stage');if(!st)return;st.classList.toggle('haslive',!!liveVid);if(!liveVid)return;
  if(liveVid.parentNode!==st){st.insertBefore(liveVid,st.firstChild);const p=liveVid.play();if(p&&p.catch)p.catch(()=>{})}}
 if(liveCan()&&liveSaved())setTimeout(()=>liveList(false).then(()=>{const id=liveChoice();if(id)liveStart(id)}),300);
-function render(){if(typeof msHeld!=='undefined'&&msHeld>=0){render.later=true;return}render.later=false;keepTyping(renderNow);liveAttach()}
+/* ---------- Multiview video: the switcher's multiview HDMI output, through a USB capture device on the booth computer,
+   shown on this panel and sent to every phone and computer connected to the booth. ---------- */
+let mvvStat={live:false,viewers:0},mvvStream=null,mvvVid=null,mvvImg=null,mvvErr='',mvvTimer=null,mvvBusy=false;
+// The booth computer's main window owns the capture device; a popped-out Multiview window there just watches, like a phone
+const isBooth=()=>HOSTED&&!PANEL_ONLY&&/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
+const MVV_Q={low:{w:640,fps:6,jq:.6,l:'Low (phones, from home)'},med:{w:960,fps:10,jq:.7,l:'Medium'},high:{w:1280,fps:15,jq:.75,l:'High (church Wi-Fi)'}};
+const mvvPrefs=()=>{try{return Object.assign({dev:null,q:'med',send:true},JSON.parse(localStorage.getItem('gsr-mvv')||'{}'))}catch(e){return {dev:null,q:'med',send:true}}};
+const mvvSave=o=>{try{localStorage.setItem('gsr-mvv',JSON.stringify(Object.assign(mvvPrefs(),o)))}catch(e){}};
+function mvvDevId(){const v=mvvPrefs().dev;if(!v)return '';const d=liveDevs.find(x=>x.id===v.id)||liveDevs.find(x=>v.label&&x.label===v.label);return d?d.id:''}
+function mvvStop(){if(mvvStream)mvvStream.getTracks().forEach(t=>t.stop());mvvStream=null;if(mvvVid){mvvVid.srcObject=null;mvvVid.remove()}mvvVid=null;mvvPump()}
+async function mvvStart(id){mvvStop();if(!id||!liveCan()){render();return}
+ try{mvvStream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:id},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:false});
+  mvvVid=document.createElement('video');mvvVid.muted=true;mvvVid.autoplay=true;mvvVid.playsInline=true;mvvVid.srcObject=mvvStream;mvvErr=''}
+ catch(e){mvvErr='Could not open that capture device: '+(e&&e.message||e);mvvStop()}mvvPump();render()}
+// Booth computer: send JPEG frames to the booth's own server while someone is watching
+function mvvPump(){clearInterval(mvvTimer);mvvTimer=null;if(!isBooth()||!mvvVid||!mvvPrefs().send)return;
+ const q=MVV_Q[mvvPrefs().q]||MVV_Q.med,cv=document.createElement('canvas'),cx=cv.getContext('2d');
+ mvvTimer=setInterval(()=>{if(mvvBusy||!mvvVid||mvvVid.readyState<2)return;if(!mvvStat.viewers&&Date.now()-(mvvPump.last||0)<2000)return;mvvPump.last=Date.now();
+  const vw=mvvVid.videoWidth||1920,vh=mvvVid.videoHeight||1080,w=Math.min(q.w,vw);cv.width=w;cv.height=Math.round(w*vh/vw);
+  cx.drawImage(mvvVid,0,0,cv.width,cv.height);mvvBusy=true;
+  cv.toBlob(b=>{if(!b){mvvBusy=false;return}fetch('/api/frame',{method:'POST',headers:{'X-GSR':'1','Content-Type':'image/jpeg'},body:b})
+   .then(r=>r.json()).then(j=>{if(j&&typeof j.viewers==='number')mvvStat.viewers=j.viewers}).catch(()=>{}).finally(()=>{mvvBusy=false})},'image/jpeg',q.jq)},Math.round(1000/q.fps))}
+// Phones and other computers: watch the booth's stream while it's live
+function mvvSync(){if(isBooth())return;
+ if(mvvStat.live&&!mvvImg){mvvImg=document.createElement('img');mvvImg.alt='Multiview from the booth computer';mvvImg.src='/api/video?'+(boothPin?'pin='+encodeURIComponent(boothPin)+'&':'')+'t='+Date.now();
+  mvvImg.onerror=()=>{if(mvvImg){mvvImg.remove();mvvImg=null}setTimeout(mvvSync,3000)}}
+ else if(!mvvStat.live&&mvvImg){mvvImg.src='';mvvImg.remove();mvvImg=null}}
+function mvvAttach(){const box=document.getElementById('mvvbox');if(!box)return;const el=isBooth()?mvvVid:mvvImg;if(!el)return;
+ if(el.parentNode!==box){box.innerHTML='';box.appendChild(el);if(el.play){const p=el.play();if(p&&p.catch)p.catch(()=>{})}}}
+function pMvv(){if(!HOSTED)return '';
+ const booth=isBooth(),pr=mvvPrefs(),name=esc((hostInfo&&hostInfo.name)||'the booth');
+ if(!booth&&!mvvStat.live)return '';
+ const badge=booth?(mvvVid&&pr.send?(mvvStat.viewers?`<span class="mvvbadge on">● LIVE · ${mvvStat.viewers} watching</span>`:`<span class="mvvbadge idle">Ready · nobody watching yet</span>`):(mvvVid?`<span class="mvvbadge idle">Only on this computer</span>`:''))
+  :`<span class="mvvbadge on">● LIVE · from ${name}</span>`;
+ const head=`<div class="ph"><h2>MULTIVIEW</h2>${badge}<span style="flex:1"></span>${(booth?mvvVid:mvvImg)?'<button data-act="mvvfull">Full screen</button>':''}</div>`;
+ if(!booth)return `<section class="panel wide">${head}<div id="mvvbox"></div></section>`;
+ const devOpts=liveDevs.map(d=>`<option value="${esc(d.id)}" ${d.id===mvvDevId()&&mvvVid?'selected':''}>${esc(d.label)}</option>`).join('');
+ return `<section class="panel wide">${head}
+  <div class="row" style="flex-wrap:wrap;gap:8px">
+   ${liveCan()?`<select id="mvvdev" style="flex:1 1 200px" aria-label="Capture device"><option value="">Capture device: off</option>${devOpts}<option value="?find">Find capture devices…</option></select>`:'<span class="hint">This computer can\'t open video devices.</span>'}
+   <select id="mvvq" aria-label="Quality">${Object.entries(MVV_Q).map(([k,v])=>`<option value="${k}" ${pr.q===k?'selected':''}>Quality: ${esc(v.l)}</option>`).join('')}</select>
+   <button data-act="mvvsend" class="${pr.send?'on-green':''}" aria-pressed="${pr.send}">Send to phones & computers: ${pr.send?'On':'Off'}</button></div>
+  ${mvvErr?`<p class="hint" style="color:#ff8a8e">${esc(mvvErr)}</p>`:''}
+  <div id="mvvbox">${mvvVid?'':`<div class="empty">Plug the switcher's <b>multiview HDMI output</b> into a USB capture device on this computer, then pick it above.</div>`}</div>
+  <p class="hint" style="margin:8px 0 0">Phones and other computers connected to this booth computer see this picture automatically while it's on.</p></section>`}
+if(liveCan()&&mvvPrefs().dev&&!PANEL_ONLY){let tries=0;const wait=()=>{if(!HOSTED){if(++tries<20)setTimeout(wait,500);return}if(!isBooth())return;const go=()=>{const id=mvvDevId();if(id)mvvStart(id)};if(liveDevs.length)go();else liveList(false).then(go)};setTimeout(wait,600)}
+
+function render(){if(typeof msHeld!=='undefined'&&msHeld>=0){render.later=true;return}render.later=false;keepTyping(renderNow);liveAttach();mvvAttach()}
 function renderNow(){if(!sw){renderConnectNow();return}
  $('demobadge').style.display=sw.real?'none':'';$('log').style.display=showLog()?'':'none';
  if(PANEL_ONLY){const s=sw.s;const cols0=L.cols==='auto'?(sw.m.src.length>8?6:sw.m.src.length>6?4:sw.m.src.length):+L.cols;
@@ -1009,7 +1063,7 @@ function renderNow(){if(!sw){renderConnectNow();return}
  document.documentElement.style.setProperty('--u',{normal:'64px',large:'84px',huge:'110px'}[L.size]);
  document.documentElement.style.setProperty('--cols',window.innerWidth<600?Math.min(3,cols):cols);
  const narrow=innerWidth<700,vis=L.order.filter(p=>!L.hide[p]&&!(HOSTED&&isPoppedOut(p))),fl=p=>!HOSTED&&!narrow&&L.float[p];
- $('app').innerHTML=`<div class="grid">${vis.filter(p=>!fl(p)).map(p=>PANEL_FN[p]().replace('<section class="panel','<section data-p="'+p+'" class="panel')).join('')}</div>`;
+ $('app').innerHTML=`<div class="grid">${(innerWidth<700?[...vis.filter(p=>p==='mvv'),...vis.filter(p=>p!=='mvv')]:vis).filter(p=>!fl(p)).map(p=>PANEL_FN[p]().replace('<section class="panel','<section data-p="'+p+'" class="panel')).join('')}</div>`;
  $('floats').innerHTML=vis.filter(fl).map(p=>{const f=L.float[p],w=Math.min(f.w,innerWidth-16),x=Math.max(8,Math.min(f.x,innerWidth-w-8)),y=Math.max(64,Math.min(f.y,innerHeight-120));
   return `<div class="float" data-float="${p}" role="dialog" aria-label="${PANELS[p]}" style="left:${x}px;top:${y}px;width:${w}px;${f.h?'height:'+f.h+'px;':''}z-index:${10+(f.z||0)}">
   <div class="fbar" data-drag="${p}"><span>${PANELS[p]} · drag here to move</span><button class="pop" data-dock="${p}">Dock</button></div>${PANEL_FN[p]()}</div>`}).join('');
@@ -1114,6 +1168,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'rdisconnect':apiCmd({type:'disconnect'});break;
   case'dockself':if(GSAPP&&GSAPP.dockPanel)GSAPP.dockPanel(PANEL_ONLY);else window.close();break;
   case'setup':if(window.gsapp&&window.gsapp.openSetup)window.gsapp.openSetup();break;
+  case'mvvfull':{const b=$('mvvbox');if(b&&b.requestFullscreen)b.requestFullscreen().catch(()=>{});break}
+  case'mvvsend':mvvSave({send:!mvvPrefs().send});mvvPump();render();break;
   case'updcheck':if(GSAPP&&GSAPP.checkUpdate){setUpd(Object.assign({},updNow,{state:'checking'}));GSAPP.checkUpdate().then(setUpd)}break;
   case'updinstall':if(GSAPP&&GSAPP.installUpdate){$('updbar').innerHTML='<span class="grow">Closing and installing the update… the app will open again by itself.'+(updNow.platform==='win32'?' If Windows asks <b>“Do you want to allow this app to make changes?”</b>, click <b>Yes</b>, then click through the installer (<b>Next</b>, <b>Install</b>, <b>Finish</b>).':'')+'</span>';GSAPP.installUpdate()}break;
   case'updlater':updLater=updNow.version;renderUpd();break;
@@ -1248,6 +1304,8 @@ document.addEventListener('change',e=>{const t=e.target;if(!sw)return;
  if(t.dataset&&t.dataset.msf){msLive(msSel,MSF[t.dataset.msf],+t.value);msRelease()}
  if(t.id==='msname'&&t.value.trim())sw.send('multiSourceName','set',[sw.s.msTpl,t.value.trim().slice(0,20)]);
  if(t.id==='bcol'){const w=sw.s.ms[sw.s.msTpl].wins[msSel];['bh','bs','bb','bw'].forEach(k=>sw.send(MSF[k],'set',[msSel,w[k]]))}
+ if(t.id==='mvvdev'){if(t.value==='?find'){t.value=mvvVid?mvvDevId():'';liveList(true)}else{const d=liveDevs.find(x=>x.id===t.value);mvvSave({dev:t.value?{id:t.value,label:d?d.label:''}:null});mvvStart(t.value)}return}
+ if(t.id==='mvvq'){mvvSave({q:t.value});mvvPump();return}
  if(t.id==='livecam'){if(t.value==='?find'){t.value=liveVid?liveChoice():'';liveList(true)}else{const d=liveDevs.find(x=>x.id===t.value);try{t.value?localStorage.setItem('gsr-livecam2',JSON.stringify({id:t.value,label:d?d.label:''})):localStorage.removeItem('gsr-livecam2')}catch(e){}liveStart(t.value)}}
  if(t.id==='msfill')sw.send('multiSourceFillSource','set',[+t.value]);
  if(t.id==='msstyle')sw.send('multiSourceControlStyle','set',[+t.value]);

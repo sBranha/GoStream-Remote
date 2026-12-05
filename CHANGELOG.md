@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.7
+- Multiview video panel (mvv): the booth window captures a USB capture device (getUserMedia), draws JPEG frames on a canvas and POSTs them to /api/frame (loopback + X-GSR only) at 6–15 fps, only while someone watches. Phones and other computers watch /api/video (MJPEG, PIN checked). SSE `video` event carries {live, viewers}; the panel shows up on remote screens only while live, first on phones. Full screen button, quality choice, remembered device.
+
 ## 1.5.6
 - New Android app, GoStream Switch (android/switcher, com.sbranha.gostreamswitch): talks GSP straight to the switcher (Kotlin port of src/gsp.js), finds switchers by mDNS and a /24 scan of port 19010, manual address and port, PGM/PVW/transition style/CUT/AUTO/FTB, reconnects, keeps the screen on, in-app updates from GitHub releases. Released as GoStream-Switch-Android-<version>.apk alongside GoStream Remote.
 - Website: GoStream Switch card, section and download.

@@ -139,3 +139,43 @@ test('switcher finder identifies a GoStream by name and model', async () => {
     await fake.close();
   }
 });
+
+test('multiview video: the booth window sends frames, other screens watch them', async () => {
+  const host = createHost({ uiDir: path.join(__dirname, '..', 'ui'), autoScan: false, autoConnect: false });
+  const port = await host.listen(0, '127.0.0.1');
+  const seen = [];
+  const ev = events(port, (name, data) => name === 'video' && seen.push(data));
+  try {
+    // A pretend JPEG (starts with FF D8)
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 7), Buffer.from([0xff, 0xd9])]);
+    const post = (headers) =>
+      new Promise((resolve, reject) => {
+        const r = http.request({ host: '127.0.0.1', port, method: 'POST', path: '/api/frame', headers }, (res) => {
+          res.resume();
+          res.on('end', () => resolve(res.statusCode));
+        });
+        r.on('error', reject);
+        r.end(jpeg);
+      });
+    assert.strictEqual(await post({}), 403, 'frames need the app header');
+
+    // A phone starts watching
+    const got = [];
+    const watch = http.get({ host: '127.0.0.1', port, path: '/api/video' }, (res) => {
+      assert.match(res.headers['content-type'], /multipart\/x-mixed-replace/);
+      res.on('data', (c) => got.push(c));
+    });
+    await new Promise((r) => setTimeout(r, 150));
+    assert.strictEqual(await post({ 'X-GSR': '1' }), 200);
+    await new Promise((r) => setTimeout(r, 200));
+    const all = Buffer.concat(got);
+    assert.ok(all.includes(Buffer.from('Content-Type: image/jpeg')), 'phone got a frame');
+    assert.ok(all.includes(jpeg), 'frame arrived whole');
+    assert.ok(seen.some((v) => v.live === true), 'screens are told the video is live');
+    assert.ok(seen.some((v) => v.viewers === 1), 'booth is told someone is watching');
+    watch.destroy();
+  } finally {
+    ev.destroy();
+    await host.close();
+  }
+});
