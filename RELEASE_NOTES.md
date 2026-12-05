@@ -1,4 +1,6 @@
-GoStream Remote 1.5.7
+GoStream Remote 1.5.8
+
+**Fixed in 1.5.8:** the multiview keeps playing on phones and other computers when the booth window is minimized or behind other windows.
 
 **New in 1.5.7: Multiview video.** Plug the switcher's multiview HDMI output into a USB capture device on the booth computer, pick it in the new **Multiview** panel, and every phone and computer connected to the booth sees the multiview too. It only sends while someone is watching, and you can pick Low, Medium or High quality.
 

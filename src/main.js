@@ -82,6 +82,8 @@ const webPrefs = () => ({
   contextIsolation: true,
   nodeIntegration: false,
   sandbox: true,
+  // Keep the multiview capture and other timers running when the window is minimized or behind other windows
+  backgroundThrottling: false,
 });
 
 function panelOrigin() {

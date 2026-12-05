@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.8
+- backgroundThrottling off for app windows, so the multiview frame pump keeps its rate when the booth window is minimized or hidden.
+- Website: realistic multiview picture (Duet 8 ISO Layout 1 with the switcher's audio/status box), setup guide pop-up for each app (#guide-gostream, #guide-switch, #guide-v8, with section links like #guide-gostream-mvv).
+
 ## 1.5.7
 - Multiview video panel (mvv): the booth window captures a USB capture device (getUserMedia), draws JPEG frames on a canvas and POSTs them to /api/frame (loopback + X-GSR only) at 6–15 fps, only while someone watches. Phones and other computers watch /api/video (MJPEG, PIN checked). SSE `video` event carries {live, viewers}; the panel shows up on remote screens only while live, first on phones. Full screen button, quality choice, remembered device.
 

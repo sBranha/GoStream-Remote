@@ -57,7 +57,7 @@ ul.ticks li:before{content:"";position:absolute;left:4px;top:8px;width:10px;heig
 ol.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:14px}
 ol.steps li{counter-increment:s;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px 20px 20px 70px;position:relative}
 ol.steps li:before{content:counter(s);position:absolute;left:20px;top:18px;width:34px;height:34px;border-radius:9px;background:#1F252D;color:var(--amber);font-weight:800;display:grid;place-items:center}
-ol.steps b{display:block;font-size:17px;margin-bottom:2px}ol.steps p{margin:0;color:#B4BBC4;font-size:15px}
+ol.steps li>b{display:block;font-size:17px;margin-bottom:2px}ol.steps p{margin:0;color:#B4BBC4;font-size:15px}
 details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 20px}
 details+details{margin-top:10px}
 summary{cursor:pointer;font-weight:700;font-size:16px;list-style:none;display:flex;justify-content:space-between;gap:12px}
@@ -72,7 +72,7 @@ kbd{font:600 13px ui-monospace,Menlo,Consolas,monospace;background:#1F252D;borde
 .app{display:flex;flex-direction:column;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px}
 .app .head{display:flex;align-items:center;gap:16px}.app img.ico{width:76px;height:76px;border-radius:18px;flex:none}
 .app h3{margin:0;font-size:24px;letter-spacing:-.02em}.app .for{color:var(--amber);font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
-.app p{margin:0;color:#C3C9D1}.app .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto}
+.app p{margin:0;color:#C3C9D1}.app .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto}.app .guide-link{font-size:15px;margin-top:-2px}
 .apphead{display:flex;align-items:center;gap:18px;margin-bottom:12px}.apphead img{width:64px;height:64px;border-radius:15px}
 .apphead h2{margin:0}.band{background:linear-gradient(180deg,#131820,#0F1216 60%)}
 details.news{margin-top:18px}details.news div{max-height:360px;overflow:auto;color:#B4BBC4;font-size:15px}
@@ -80,12 +80,37 @@ details.news ul{margin:6px 0 12px;padding-left:20px}details.news p{margin:10px 0
 #stats{display:none}#stats.show{display:block}#stats table{width:100%;border-collapse:collapse;font-size:15px;margin-top:10px}
 #stats th,#stats td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}#stats td.n{text-align:right;font-variant-numeric:tabular-nums}
 @media (max-width:860px){.split,.split.rev{grid-template-columns:1fr}.split.rev .media{order:0}nav{display:none}.hero{padding-top:48px}}
+.btn.ghost{background:transparent}
+.textlink{color:var(--amber);font-weight:700;text-decoration:none}.textlink:hover{text-decoration:underline}
+.guides{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:22px}
+.guides a{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;text-decoration:none;transition:border-color .15s}
+.guides a:hover{border-color:var(--amber)}.guides img{width:44px;height:44px;border-radius:11px}
+.guides span{display:flex;flex-direction:column;font-size:14px;color:var(--muted)}.guides b{color:var(--ink);font-size:16px}
+dialog#guide{width:min(880px,calc(100vw - 24px));max-height:min(88vh,900px);padding:0;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--ink);box-shadow:0 40px 120px rgba(0,0,0,.7);overflow:hidden}
+dialog#guide[open]{display:flex;flex-direction:column}
+dialog#guide::backdrop{background:rgba(5,7,10,.72);backdrop-filter:blur(4px)}
+.g-head{display:flex;align-items:center;gap:14px;padding:18px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+.g-head img{width:48px;height:48px;border-radius:12px}.g-head h2{font-size:22px;margin:0}.g-head .for{color:var(--amber);font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.g-close{margin-left:auto;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:22px;cursor:pointer}
+.g-close:hover{border-color:var(--amber)}
+.g-tabs{display:flex;gap:6px;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--line)}
+.g-tabs button{font:600 14px Inter,sans-serif;color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer}
+.g-tabs button:hover{color:var(--ink)}.g-tabs button[aria-selected="true"]{color:#1B1204;background:var(--amber);border-color:var(--amber)}
+.g-head,.g-tabs,.g-foot{flex:none}.g-body{flex:1 1 auto;min-height:0;overflow:auto;padding:22px 20px 26px}
+.g-body h3{font-size:20px;margin:0 0 4px;letter-spacing:-.01em}.g-body .intro{color:var(--muted);margin:0 0 18px}
+.g-body ol.steps{gap:10px}.g-body ol.steps li{padding:16px 16px 16px 62px}.g-body ol.steps li:before{left:16px;top:14px;width:30px;height:30px}
+.g-body ol.steps p+p{margin-top:6px}
+.g-need{display:block;background:#13202A;border:1px solid #1F3B4E;border-radius:12px;padding:12px 14px;margin:0 0 16px;color:#C3D6E4;font-size:15px}
+.g-tip{background:#1C1A12;border:1px solid #3B3418;border-radius:12px;padding:12px 14px;margin:14px 0 0;color:#E4D9B0;font-size:15px}
+.g-foot{display:flex;gap:10px;justify-content:space-between;padding:14px 20px;border-top:1px solid var(--line);background:var(--panel)}
+.g-close:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+@media (max-width:600px){dialog#guide{max-height:94vh;border-radius:14px}.g-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.g-tabs button{flex:none}.g-head .for{font-size:11px}.g-body ol.steps li{padding-left:54px}}
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap">
   <a class="brand" href="#"><span class="tally" aria-hidden="true"><i style="background:var(--pgm)"></i><i style="background:var(--pvw)"></i><i style="background:var(--amber)"></i></span>Tech Booth Apps</a>
-  <nav aria-label="Sections"><a href="#gostream">GoStream Remote</a><a href="#switch">GoStream Switch</a><a href="#v8hd">V-8HD Controller</a><a href="#setup">Setup</a><a href="#faq">Questions</a></nav>
+  <nav aria-label="Sections"><a href="#gostream">GoStream Remote</a><a href="#switch">GoStream Switch</a><a href="#v8hd">V-8HD Controller</a><a href="#setup">Setup</a><a href="#guide-gostream">Guides</a><a href="#faq">Questions</a></nav>
   <a class="btn primary" href="#apps" style="padding:9px 14px;font-size:14px">Download</a>
 </div></header>
 
@@ -93,25 +118,28 @@ details.news ul{margin:6px 0 12px;padding-left:20px}details.news p{margin:10px 0
 <div class="hero"><div class="wrap">
   <span class="eyebrow"><b></b> Free apps for church tech booths</span>
   <h1>Run your switcher from anywhere in the building.</h1>
-  <p class="lead">Two free control apps, one for each switcher: <b>GoStream Remote</b> for OSEE GoStream switchers and <b>V-8HD Controller</b> for the Roland V-8HD. Run them in the tech booth, on another computer in the back, or on an Android phone, on Windows, Mac and Android.</p>
+  <p class="lead">Free control apps for church tech booths: <b>GoStream Remote</b> for OSEE GoStream switchers, <b>V-8HD Controller</b> for the Roland V-8HD, and <b>GoStream Switch</b> for switching the GoStream from an Android phone. Run them in the tech booth, on another computer in the back, or on your phone.</p>
   <div class="apps" id="apps">
     <div class="app">
       <div class="head"><img class="ico" src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/icon-gostream.png" alt=""><div><div class="for">For OSEE GoStream</div><h3>GoStream Remote</h3></div></div>
       <p>Switching, Multi Source layouts that move live as you drag, PTZOptics cameras with auto-tracking, lower thirds, scenes and a Stream Deck plugin. Deck, Duet, Duet 8 ISO and Omni 12 ISO.</p>
       <p class="ver" style="margin:0" id="ver-gs"></p>
       <div class="row"><a class="btn primary" id="heroDl-gs" href="#download">Download</a><a class="btn" href="#gostream">See what it does</a></div>
+      <a class="textlink guide-link" href="#guide-gostream">Setup guide →</a>
     </div>
     <div class="app">
       <div class="head"><img class="ico" src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/icon-v8hd.png" alt=""><div><div class="for">For Roland V-8HD</div><h3>V-8HD Controller</h3></div></div>
       <p>Program and preview, CUT and AUTO, picture-in-picture, still images, memories, fade to black, PTZOptics cameras and the switcher's own menu, from the booth computer plugged in by USB or any computer on the network.</p>
       <p class="ver" style="margin:0" id="ver-v8"></p>
       <div class="row"><a class="btn primary" id="heroDl-v8" href="#v8download">Download</a><a class="btn" href="#v8hd">See what it does</a></div>
+      <a class="textlink guide-link" href="#guide-v8">Setup guide →</a>
     </div>
     <div class="app">
       <div class="head"><img class="ico" src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/icon-gostream.png" alt=""><div><div class="for">For OSEE GoStream · Android</div><h3>GoStream Switch</h3></div></div>
       <p>Just switching, straight from your phone to the GoStream, with no computer needed: program, preview, CUT, AUTO and fade to black. Works over the church Wi-Fi, or from anywhere through Tailscale or a VPN.</p>
       <p class="ver" style="margin:0" id="ver-sw"></p>
       <div class="row"><a class="btn primary" id="heroDl-sw" href="#switch">Download</a><a class="btn" href="#switch">See what it does</a></div>
+      <a class="textlink guide-link" href="#guide-switch">Setup guide →</a>
     </div>
   </div>
   <p style="color:var(--muted);font-size:13px;margin:18px 0 0">No account, no subscription. Not made by OSEE or Roland.</p>
@@ -236,8 +264,9 @@ details.news ul{margin:6px 0 12px;padding-left:20px}details.news p{margin:10px 0
       <li>Low, Medium or High quality, so it works from home too</li>
       <li>Only sends while someone is watching</li>
     </ul>
+    <div class="row" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:24px"><a class="btn" href="#guide-gostream-mvv">How to set it up</a></div>
   </div>
-  <div class="media"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/mvvideo.jpg" loading="lazy" alt="GoStream Remote with the switcher's multiview picture in its own panel, marked live"></div>
+  <div class="media"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/mvvideo2.jpg" loading="lazy" alt="GoStream Remote on the booth computer showing the switcher's multiview: preview and program on top, six church cameras and the slides below, and the switcher's audio meters in the corner"></div>
 </div></section>
 
 <section id="updates"><div class="wrap split rev">
@@ -269,6 +298,7 @@ details.news ul{margin:6px 0 12px;padding-left:20px}details.news p{margin:10px 0
       <a class="dlcard" id="sw-apk" href="#"><b>Android</b><span>Phone or tablet · Android 8 or later (.apk)</span><em>Download</em></a>
     </div>
     <p class="ver" id="ver-swb" style="margin:10px 0 0"></p>
+    <p style="margin:14px 0 0"><a class="textlink" href="#guide-switch">Setup guide →</a></p>
   </div>
   <div class="media" style="border:0;background:transparent"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/switch.png" loading="lazy" alt="GoStream Switch: a list of switchers found on the Wi-Fi, and the switching screen with program and preview buttons, Mix Dip Wipe, CUT, AUTO and fade to black"></div>
 </div></section>
@@ -331,6 +361,11 @@ details.news ul{margin:6px 0 12px;padding-left:20px}details.news p{margin:10px 0
     <li><b>Add other screens</b><p>Install the app on another computer or an Android phone and pick the booth computer from the list. Set a PIN to keep visitors out.</p></li>
     <li><b>GoStream extras</b><p>Add your PTZOptics cameras under PTZ cameras › Edit cameras, and double-click the Stream Deck plugin file to add the keys.</p></li>
   </ol>
+  <div class="guides">
+    <a href="#guide-gostream"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/icon-gostream.png" alt=""><span><b>GoStream Remote</b>Full setup guide</span></a>
+    <a href="#guide-switch"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/icon-gostream.png" alt=""><span><b>GoStream Switch</b>Full setup guide</span></a>
+    <a href="#guide-v8"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/icon-v8hd.png" alt=""><span><b>V-8HD Controller</b>Full setup guide</span></a>
+  </div>
 </div></section>
 
 <section id="faq"><div class="wrap">
@@ -356,6 +391,132 @@ details.news ul{margin:6px 0 12px;padding-left:20px}details.news p{margin:10px 0
   <span>Tech Booth Apps · free control apps for GoStream and V-8HD switchers</span>
   <span><a href="#download">GoStream Remote</a> · <a href="#v8download">V-8HD Controller</a></span>
 </div></footer>
+
+<dialog id="guide" aria-labelledby="g-title">
+  <div class="g-head"><img id="g-ico" src="" alt=""><div><div class="for" id="g-for"></div><h2 id="g-title"></h2></div><button class="g-close" id="g-close" aria-label="Close the setup guide">×</button></div>
+  <div class="g-tabs" id="g-tabs" role="tablist" aria-label="Guide sections"></div>
+  <div class="g-body" id="g-body" role="tabpanel"></div>
+  <div class="g-foot"><button class="btn" id="g-prev" style="padding:9px 14px;font-size:14px">← Back</button><button class="btn primary" id="g-next" style="padding:9px 14px;font-size:14px">Next →</button></div>
+</dialog>
+<script>
+(function () {
+  var CDN = 'https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@main/website/img/';
+  function steps(a) { return '<ol class="steps">' + a.map(function (x) { return '<li><b>' + x[0] + '</b>' + x.slice(1).map(function (p) { return '<p>' + p + '</p>'; }).join('') + '</li>'; }).join('') + '</ol>'; }
+  var GUIDES = {
+    gostream: { title: 'GoStream Remote', for: 'Setup guide · OSEE GoStream', ico: 'icon-gostream.png', dl: '#download', parts: [
+      { id: 'booth', tab: 'Booth computer', h: 'Set up the booth computer', intro: 'One computer in the tech booth talks to the GoStream. Every other screen connects to it.', body: steps([
+        ['Download and install', 'Get the Windows or Mac version from the <a class="textlink" href="#download">download section</a>.', 'Windows may say the publisher is unknown: choose <b>More info</b>, then <b>Run anyway</b>. On a Mac, right-click the app and choose <b>Open</b> the first time.'],
+        ['Choose "This is the booth computer"', 'Give it a name the other screens will see, like "Tech Booth". Add a PIN if you want to keep visitors on the guest Wi-Fi out.'],
+        ['Pick your GoStream', 'The booth computer must be on the same network as the switcher. The app lists the GoStreams it finds; pick yours.'],
+        ['Keep it awake', 'Set the computer not to sleep. Leave "Start this app automatically" on so it\'s ready every Sunday.']]) },
+      { id: 'screens', tab: 'Phones & computers', h: 'Add phones and other computers', intro: 'Use the same app on a computer in the back or on an Android phone or tablet.', body: steps([
+        ['Install the app', 'Windows, Mac or Android. On Android, allow installs from your browser when it asks.'],
+        ['Choose "Control the switcher from another room"', 'The app finds the booth computer on the Wi-Fi by itself. Tap it.'],
+        ['Not in the list?', 'Type the booth computer\'s address and port <kbd>8733</kbd>. The booth computer shows its address at the bottom of its window, or under Switchers.'],
+        ['Enter the PIN', 'Only if you set one on the booth computer.']]) + '<p class="g-tip">Every screen stays in step: press CUT on one and all of them change.</p>' },
+      { id: 'mvv', tab: 'Multiview video', h: 'See the multiview on phones and computers', intro: 'The booth computer captures the switcher\'s multiview and shares it with every screen that\'s connected.',
+        body: '<div class="g-need"><b>You need:</b>&nbsp;a USB HDMI capture device (the kind that shows up like a webcam) and an HDMI cable.</div>' + steps([
+        ['Connect the multiview output', 'Run an HDMI cable from the GoStream\'s multiview HDMI output to the capture device. If that output is set to something else, set it to Multiview in the switcher\'s output settings.'],
+        ['Plug the capture device into the booth computer', 'Use a USB 3 port if you have one.'],
+        ['Pick it in the Multiview panel', 'On the booth computer, open GoStream Remote. In the <b>Multiview</b> panel, pick the capture device from the first list. Not there? Choose <b>Find capture devices…</b>.', 'A Mac asks to allow camera access the first time: click <b>OK</b>. The app remembers the device and turns it back on by itself.'],
+        ['Choose the quality', '<b>Medium</b> for the church Wi-Fi. <b>Low</b> for phones watching from outside the church.'],
+        ['Leave "Send to phones & computers" on', 'Phones and other computers see the Multiview panel at the top by themselves. Tap <b>Full screen</b> for the whole picture.']]) +
+        '<p class="g-tip">The booth panel shows <b>Ready · nobody watching yet</b> until someone opens it, then <b>LIVE</b> and how many are watching. It only sends while someone is watching. The booth window can be minimized, but keep the app running.</p>' },
+      { id: 'cams', tab: 'PTZ cameras', h: 'Add your PTZ cameras', intro: 'PTZOptics cameras and most Sony-style VISCA-over-IP cameras.', body: steps([
+        ['Open PTZ cameras › Edit cameras', 'On the booth computer.'],
+        ['Add each camera', 'Type a name and the camera\'s IP address. PTZOptics cameras use VISCA over UDP port 1259 or TCP port 5678.'],
+        ['Save presets', 'Move the camera where you want it and save it to a preset button. Every screen gets the same cameras and presets.']]) +
+        '<p class="g-tip">Auto-tracking buttons show up for PTZOptics Move SE and Move cameras.</p>' },
+      { id: 'deck', tab: 'Stream Deck', h: 'Add the Stream Deck keys', intro: 'For an Elgato Stream Deck plugged into the booth computer.', body: steps([
+        ['Download the Stream Deck plugin', 'It\'s in the <a class="textlink" href="#download">download section</a>.'],
+        ['Double-click the plugin file', 'The Stream Deck app adds the GoStream Remote keys.'],
+        ['Drag keys onto your Stream Deck', 'Cameras, CUT, AUTO, scenes and more. The plugin updates along with the app.']]) },
+      { id: 'home', tab: 'From home', h: 'Control it from outside the church', intro: 'Never open the switcher, the cameras or the booth computer to the internet. Use a private network like Tailscale instead.', body: steps([
+        ['Install Tailscale on the booth computer', 'Sign in with the church\'s account.'],
+        ['Install Tailscale on your phone or computer', 'Sign in with the same account.'],
+        ['Connect GoStream Remote over Tailscale', 'Choose "Control the switcher from another room" and type the booth computer\'s Tailscale address with port <kbd>8733</kbd>.'],
+        ['Set a PIN', 'Recommended whenever you control it from outside.']]) + '<p class="g-tip">Watching the multiview from home? Set its quality to <b>Low</b>.</p>' }
+    ]},
+    switch: { title: 'GoStream Switch', for: 'Setup guide · Android', ico: 'icon-gostream.png', dl: '#switch', parts: [
+      { id: 'install', tab: 'Install', h: 'Install on your phone', intro: 'Android 8 or later. No booth computer needed.', body: steps([
+        ['Download the app', 'Get it from the <a class="textlink" href="#switch">GoStream Switch section</a> on your phone.'],
+        ['Allow the install', 'Android asks to allow installs from your browser the first time. Allow it, then tap <b>Install</b>.'],
+        ['Updates', 'The app tells you when there\'s a new version. Tap <b>Update</b>.']]) },
+      { id: 'connect', tab: 'Connect', h: 'Connect to the GoStream', intro: 'Your phone needs to be on the same Wi-Fi as the switcher.', body: steps([
+        ['Open GoStream Switch', 'It lists the GoStreams it finds on the Wi-Fi.'],
+        ['Tap your switcher', 'Program and preview show with the input names from the switcher.'],
+        ['Not in the list?', 'Type the switcher\'s IP address and port <kbd>19010</kbd>. The address is in the switcher\'s network settings.']]) + '<p class="g-tip">If it won\'t connect, update the GoStream to the newest firmware from OSEE.</p>' },
+      { id: 'home', tab: 'From home', h: 'Switch from outside the church', intro: 'Never open the switcher to the internet. Use Tailscale or a VPN.', body: steps([
+        ['Set up Tailscale at church', 'Tailscale needs something at the church to reach the switcher, like a computer or an old Android phone set up as a subnet router.'],
+        ['Install Tailscale on your phone', 'Sign in with the same account.'],
+        ['Type the switcher\'s address', 'In GoStream Switch, type the switcher\'s IP address and port <kbd>19010</kbd>.']]) }
+    ]},
+    v8: { title: 'V-8HD Controller', for: 'Setup guide · Roland V-8HD', ico: 'icon-v8hd.png', dl: '#v8download', parts: [
+      { id: 'booth', tab: 'Booth computer', h: 'Set up the booth computer', intro: 'The booth computer plugs into the V-8HD by USB. Every other screen connects to it.', body: steps([
+        ['Download and install', 'Get the Windows or Mac version from the <a class="textlink" href="#v8download">download section</a>. Windows may say the publisher is unknown: choose <b>More info</b>, then <b>Run anyway</b>.'],
+        ['Plug in the USB cable', 'Connect the computer to the V-8HD\'s USB port.'],
+        ['Choose "This computer is plugged into the V-8HD"', 'Then pick the switcher in the Device list. Add a PIN if you want.'],
+        ['Not found?', 'Check the cable and that the switcher is on. On Windows, install the V-8HD USB driver from Roland\'s support site. Update the V-8HD to firmware 3.11 or later.'],
+        ['Keep it awake', 'Set the computer not to sleep.']]) },
+      { id: 'screens', tab: 'Phones & computers', h: 'Add phones and other computers', intro: 'Remote computers and Android phones find the booth computer on the Wi-Fi by themselves.', body: steps([
+        ['Install the app', 'Windows, Mac or Android.'],
+        ['Pick the booth computer', 'It shows up in the list. Enter the PIN if you set one.'],
+        ['iPhone?', 'Open the booth computer\'s address in Safari.']]) },
+      { id: 'cams', tab: 'PTZ cameras', h: 'Add your PTZ cameras', intro: 'PTZOptics cameras and most Sony-style VISCA-over-IP cameras.', body: steps([
+        ['Open the PTZ panel and choose Edit cameras', 'On the booth computer.'],
+        ['Add each camera', 'Type a name and the camera\'s IP address.'],
+        ['Pop it out', 'The PTZ panel can be popped out into its own window.']]) }
+    ]}
+  };
+  var dlg = document.getElementById('guide'), cur = null, idx = 0;
+  if (!dlg || !dlg.showModal) return;
+  function show(i) {
+    idx = Math.max(0, Math.min(i, cur.parts.length - 1));
+    var p = cur.parts[idx];
+    [].forEach.call(document.querySelectorAll('#g-tabs button'), function (b, k) { b.setAttribute('aria-selected', k === idx ? 'true' : 'false'); if (k === idx && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'center' }); });
+    document.getElementById('g-body').innerHTML = '<h3>' + p.h + '</h3><p class="intro">' + p.intro + '</p>' + p.body;
+    document.getElementById('g-body').scrollTop = 0;
+    document.getElementById('g-prev').style.visibility = idx ? 'visible' : 'hidden';
+    var nx = document.getElementById('g-next');
+    nx.textContent = idx < cur.parts.length - 1 ? 'Next: ' + cur.parts[idx + 1].tab + ' →' : 'Download';
+    try { history.replaceState(null, '', '#guide-' + cur.key + '-' + p.id); } catch (e) {}
+  }
+  function open(key, part) {
+    cur = GUIDES[key]; if (!cur) return; cur.key = key;
+    document.getElementById('g-ico').src = CDN + cur.ico;
+    document.getElementById('g-for').textContent = cur.for;
+    document.getElementById('g-title').textContent = cur.title;
+    document.getElementById('g-tabs').innerHTML = cur.parts.map(function (p, k) { return '<button role="tab" data-k="' + k + '">' + p.tab + '</button>'; }).join('');
+    var i = 0; cur.parts.forEach(function (p, k) { if (p.id === part) i = k; });
+    if (!dlg.open) dlg.showModal();
+    show(i);
+  }
+  function close() { if (dlg.open) dlg.close(); }
+  dlg.addEventListener('close', function () { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} });
+  dlg.addEventListener('click', function (e) {
+    if (e.target === dlg) return close();
+    var t = e.target.closest('button,a');
+    if (!t) return;
+    if (t.id === 'g-close') return close();
+    if (t.id === 'g-prev') return show(idx - 1);
+    if (t.id === 'g-next') { if (idx < cur.parts.length - 1) return show(idx + 1); close(); location.hash = cur.dl; return; }
+    if (t.dataset.k) return show(+t.dataset.k);
+    if (t.tagName === 'A' && (t.getAttribute('href') || '').charAt(0) === '#') { close(); }
+  });
+  function fromHash() {
+    var m = /^#guide-(gostream|switch|v8)(?:-([a-z]+))?$/.exec(location.hash);
+    if (m) open(m[1], m[2]);
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#guide-"]');
+    if (!a || dlg.contains(a)) return;
+    e.preventDefault(); location.hash = a.getAttribute('href'); fromHash();
+  });
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+})();
+</script>
+
 
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>
