@@ -120,6 +120,18 @@ function createFake(opts) {
           pushAll('transitionStatus', [0]);
         }, 200);
         return;
+      case 'tBar': {
+        // the T-bar: all the way (256) finishes the transition, like the real switcher
+        if ((+v[0] || 0) >= 256) {
+          const p = st.pgmIndex[0];
+          st.pgmIndex = st.pvwIndex;
+          st.pvwIndex = [p];
+          pushAll('pgmIndex', st.pgmIndex);
+          pushAll('pvwIndex', st.pvwIndex);
+          return pushAll('tBar', [0]);
+        }
+        return pushAll('tBar', v);
+      }
       case 'ftb':
         st.ftbStatus = [st.ftbStatus[0] ? 0 : 2];
         return pushAll('ftbStatus', st.ftbStatus);

@@ -106,6 +106,16 @@ body.panelonly .msfit .stage{max-width:calc((100vh - 400px)*16/9)}body.panelonly
 .msbody{max-height:max(220px,calc(100vh - 430px));overflow:auto;padding-right:4px}body.panelonly .msbody{max-height:max(220px,calc(100vh - 400px))}
 .tplgrid .mini{width:58px}.tplgrid .tpl{width:74px;padding:4px}.tplgrid .tpl small{font-size:10px}
 @media(max-width:820px){.msfit{grid-template-columns:1fr}.msfit .stage{max-width:none}}
+.torow{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}.tgrp{display:flex;flex-direction:column;gap:8px;min-width:200px}.tgrp.grow{flex:1 1 260px}
+.cutauto{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tobar .big,.torow .big{min-height:56px;font-size:20px}.tsmall button{min-height:34px;font-size:13px}
+.glab{font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--muted)}.glab small{font-weight:400;letter-spacing:0}
+.tobar .keyrow{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}.tobar .keyrow button{min-height:40px;font-size:13px}.tobar .ftb{align-self:center;min-height:56px;min-width:110px;max-width:150px;white-space:normal}
+.tbarv{display:flex;flex-direction:column;align-items:center;gap:4px;width:64px;touch-action:none;cursor:ns-resize;user-select:none;outline-offset:3px}
+.tbarv small{font-size:10px;font-weight:700;letter-spacing:.08em;color:var(--muted)}
+.tbtrack{position:relative;width:14px;height:150px;border-radius:7px;background:var(--btn);border:1px solid var(--line)}
+.tbfill{position:absolute;left:0;right:0;top:0;border-radius:7px;background:linear-gradient(var(--pgm),var(--pvw));opacity:.8}
+.tbhandle{position:absolute;left:50%;width:58px;height:26px;margin-left:-29px;margin-top:-13px;border-radius:7px;background:linear-gradient(#5b5f66,#2a2d31);box-shadow:0 2px 6px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+.tbhandle span{display:block;width:40px;height:4px;border-radius:2px;background:#d9dde2}.tbarv.drag .tbhandle{background:linear-gradient(#f2a93b,#b9791d)}
 .barrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.barrow .big{min-height:60px;min-width:120px;flex:0 0 auto;font-size:22px}.barrow .tbar{min-width:160px}.barrow .tbar.grow{flex:1 1 220px;display:flex;flex-direction:column;gap:4px}
 .barrow .ftb{min-height:52px;flex:0 0 auto}.barrow .prog{display:block}.keyrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}.keyrow button{min-height:52px}
 .meterbar{width:8px;height:130px;border-radius:4px;background:var(--bg);display:flex;align-items:flex-end;overflow:hidden}
@@ -727,22 +737,23 @@ function pSwitch(){const s=sw.s,two=L.bus==='two';if(L.vert&&!editNames)return p
  ${(()=>{const ms=msIdx();return (s.pvw===ms||s.pgm===ms)?`<div class="row" style="background:var(--btn);border-radius:10px;padding:8px 10px"><span style="flex:1;font-size:14px">Multi Source is on ${s.pgm===ms?'Program':'Preview'}: ${esc(s.ms[s.msTpl].name)}</span><button data-act="editms" class="on-white">Edit layout</button></div>`:''})()}
  ${editNames?'<div class="row"><p class="hint" style="flex:1">Tap a button to type a new name, then press Enter.</p><button class="on-green" data-act="names">Done renaming</button></div>':''}</section>`}
 
-const barBtn=()=>`<button data-act="barsize" title="${L.bars===false?'Stretch Transition and Overlays across the screen':'Show Transition and Overlays as boxes'}">${L.bars===false?'Bar':'Box'}</button>`;
-// Bar: everything in one strip across the whole screen
+const barBtn=()=>`<button data-act="barsize" title="${L.bars===false?'Put Transition and Overlays together in one bar across the screen':'Show Transition and Overlays as separate boxes'}">${L.bars===false?'Bar':'Boxes'}</button>`;
+// A T-bar like the switcher's: drag the handle down and the picture mixes as you go; all the way down finishes the transition
+const tbarHtml=s=>`<div class="tbarv" id="tbarv" role="slider" tabindex="0" aria-label="T-bar: drag down to transition" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(s.pos*100)}">
+ <div class="tbtrack"><div class="tbfill" id="posbar" style="height:${s.pos*100}%"></div><div class="tbhandle" id="tbhandle" style="top:${s.pos*100}%"><span></span></div></div><small>T-BAR</small></div>`;
+const transCtl=s=>`<div class="seg tsmall">${['Mix','Dip','Wipe'].map((t,i)=>`<button data-act="ttype" data-i="${i}" class="${s.trans===i?'on-white':''}" aria-pressed="${s.trans===i}">${t}</button>`).join('')}</div>
+ <label class="tbar">Rate: <b id="rateval" style="color:var(--ink)">${s.rate.toFixed(1)} s</b><input type="range" id="rate" min="0.5" max="4" step="0.5" value="${s.rate}"></label>`;
+const keyBtns=s=>{const b=(arr,kind,lab)=>arr.map((on,i)=>`<button data-act="${kind}" data-i="${i}" class="${on?'on-red':''}" aria-pressed="${on}">${lab} ${i+1}${on?' · ON':''}</button>`).join('');return b(s.usk,'usk','Key')+b(s.dsk,'dsk','DSK')};
+// One bar across the screen: CUT / AUTO, style and rate, the T-bar, every key in order, fade to black
 function pTransBar(){const s=sw.s;
- return `<section class="panel full tbarp"><div class="ph"><h2>TRANSITION</h2>${barBtn()}</div><div class="barrow">
- <button class="big cut" data-act="cut">CUT</button><button class="big auto" data-act="auto">AUTO</button>
- <div class="seg">${['Mix','Dip','Wipe'].map((t,i)=>`<button data-act="ttype" data-i="${i}" class="${s.trans===i?'on-white':''}" aria-pressed="${s.trans===i}">${t}</button>`).join('')}</div>
- <label class="tbar">Rate: <b id="rateval" style="color:var(--ink)">${s.rate.toFixed(1)} s</b><input type="range" id="rate" min="0.5" max="4" step="0.5" value="${s.rate}"></label>
- <label class="tbar grow">T-bar (drag all the way to finish)<input type="range" id="tbar" min="0" max="100" value="${Math.round(s.pos*100)}"><span class="prog" aria-hidden="true"><i id="posbar" style="width:${s.pos*100}%"></i></span></label>
+ return `<section class="panel full tobar"><div class="ph"><h2>TRANSITION &amp; OVERLAYS</h2>${barBtn()}</div><div class="torow">
+ <div class="tgrp"><div class="cutauto"><button class="big cut" data-act="cut">CUT</button><button class="big auto" data-act="auto">AUTO</button></div>${transCtl(s)}</div>
+ ${tbarHtml(s)}
+ <div class="tgrp grow"><span class="glab">OVERLAYS ON AIR <small>· Keys sit on the next picture · DSKs sit on top of everything</small></span><div class="keyrow">${keyBtns(s)}</div></div>
  <button class="ftb ${s.ftb?'on-red':''}" data-act="ftb">${s.ftb?'Black is ON – tap to come back':'Fade to black'}</button></div></section>`}
 function pTrans(){const s=sw.s;if(L.bars!==false)return pTransBar();
  return `<section class="panel"><div class="ph"><h2>TRANSITION</h2>${barBtn()}</div>
- <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"><button class="big cut" data-act="cut">CUT</button><button class="big auto" data-act="auto">AUTO</button></div>
- <div class="prog" aria-hidden="true"><i id="posbar" style="width:${s.pos*100}%"></i></div>
- <div class="seg">${['Mix','Dip','Wipe'].map((t,i)=>`<button data-act="ttype" data-i="${i}" class="${s.trans===i?'on-white':''}" aria-pressed="${s.trans===i}">${t}</button>`).join('')}</div>
- <label class="tbar">Rate: <b id="rateval" style="color:var(--ink)">${s.rate.toFixed(1)} s</b><input type="range" id="rate" min="0.5" max="4" step="0.5" value="${s.rate}"></label>
- <label class="tbar">T-bar (drag all the way to finish)<input type="range" id="tbar" min="0" max="100" value="${Math.round(s.pos*100)}"></label>
+ <div class="torow"><div class="tgrp grow"><div class="cutauto"><button class="big cut" data-act="cut">CUT</button><button class="big auto" data-act="auto">AUTO</button></div>${transCtl(s)}</div>${tbarHtml(s)}</div>
  <button class="ftb ${s.ftb?'on-red':''}" data-act="ftb" style="min-height:52px">${s.ftb?'Black is ON – tap to come back':'Fade to black'}</button></section>`}
 
 function mpSourceId(n){if(!sw.real)return n;const want=n===0?/^(mp|mp1|mediaplayer|mediaplayer1|player1)$/:/^(mp2|mediaplayer2|player2)$/;
@@ -810,9 +821,8 @@ function sceneSummary(sc){const c=camById(sc.cam),pg=load('gsr-webpages',[])[+sc
 document.addEventListener('contextmenu',e=>{const b=e.target.closest&&e.target.closest('[data-act=scrun]');if(!b)return;e.preventDefault();const i=+b.dataset.i;sceneEdit={...scenes()[i],i};render()});
 function pKeys(){const s=sw.s;
  const b=(arr,kind,lab)=>arr.map((on,i)=>`<button data-act="${kind}" data-i="${i}" class="${on?'on-red':''}" aria-pressed="${on}">${lab} ${i+1}${on?' · ON':''}</button>`).join('');
- // Bar: Key 1, Key 2 … then DSK 1, DSK 2, all in one row across the screen
- if(L.bars!==false)return `<section class="panel full"><div class="ph"><h2>OVERLAYS ON AIR</h2><span class="now">Keys sit on the next picture · DSKs sit on top of everything</span>${barBtn()}</div>
- <div class="keyrow">${b(s.usk,'usk','Key')}${b(s.dsk,'dsk','DSK')}</div></section>`;
+ // In bar mode the keys live in the Transition & Overlays bar (unless the Transition panel is hidden or popped out)
+ if(L.bars!==false&&!PANEL_ONLY&&!L.hide.trans&&!(HOSTED&&isPoppedOut('trans')))return '';
  return `<section class="panel"><div class="ph"><h2>OVERLAYS ON AIR</h2>${barBtn()}</div>
  <div class="seg">${b(s.usk,'usk','Key')}</div><div class="seg">${b(s.dsk,'dsk','DSK')}</div>
  <p class="hint">Keys sit on the next transition’s picture; DSKs sit on top of everything (lower thirds, logo).</p></section>`}
@@ -1305,7 +1315,7 @@ const pdragEnd=()=>{if(!pdrag)return;const d=pdrag;pdrag=null;document.body.clas
  if(d.over){const o=L.order.filter(x=>x!==d.p);o.splice(o.indexOf(d.over)+(d.after?1:0),0,d.p);L.order=o;keep()}render()};
 document.addEventListener('pointerup',pdragEnd);document.addEventListener('pointercancel',pdragEnd);
 
-function render(){if(typeof msHeld!=='undefined'&&msHeld>=0){render.later=true;return}render.later=false;keepTyping(renderNow);liveAttach();mvvAttach()}
+function render(){if((typeof msHeld!=='undefined'&&msHeld>=0)||(typeof tbDrag!=='undefined'&&tbDrag)){render.later=true;return}render.later=false;keepTyping(renderNow);liveAttach();mvvAttach()}
 function renderNow(){if(!sw){renderConnectNow();return}
  $('demobadge').style.display=sw.real?'none':'';$('log').style.display=showLog()?'':'none';
  if(PANEL_ONLY){const s=sw.s;const cols0=L.cols==='auto'?(sw.m.src.length>8?6:sw.m.src.length>6?4:sw.m.src.length):+L.cols;
@@ -1326,14 +1336,26 @@ function renderNow(){if(!sw){renderConnectNow();return}
 
 function updMeters(){if(!sw)return;sw.s.meters.forEach((v,i)=>{const m=$('m'+i);if(m)m.style.height=v+'%'});
  const lt=$('lt'),rt=$('rt');if(lt)lt.textContent=clock(sw.s.t0);if(rt)rt.textContent=clock(sw.s.r0)}
-function updPos(){const b=$('posbar'),t=$('tbar');if(b)b.style.width=sw.s.pos*100+'%';if(t&&document.activeElement!==t)t.value=Math.round(sw.s.pos*100)}
+function updPos(){if(tbDrag)return;tbShow(sw.s.pos)}
+function tbShow(pos){const f=$('posbar'),h=$('tbhandle'),v=$('tbarv'),pc=Math.max(0,Math.min(100,pos*100));if(f)f.style.height=pc+'%';if(h)h.style.top=pc+'%';if(v)v.setAttribute('aria-valuenow',Math.round(pc))}
+// Send the position while dragging (about 30 times a second) so the switcher mixes live, like its own T-bar
+let tbDrag=false,tbLastSent=0,tbTimer=null,tbWant=null;
+function tbSend(pc,force){tbWant=Math.round(pc);const go=()=>{tbTimer=null;tbLastSent=Date.now();sw.send('transitionPosition','set',[tbWant]);if(tbWant>=100){sw.s.pos=0;setTimeout(()=>tbShow(sw.s.pos),250)}};
+ if(force||Date.now()-tbLastSent>=33){clearTimeout(tbTimer);go()}else if(!tbTimer)tbTimer=setTimeout(go,33-(Date.now()-tbLastSent))}
+function bindTbar(){const v=$('tbarv');if(!v)return;const tr=v.querySelector('.tbtrack');
+ const at=e=>{const r=tr.getBoundingClientRect();return Math.max(0,Math.min(100,(e.clientY-r.top)/r.height*100))};
+ v.onpointerdown=e=>{e.preventDefault();tbDrag=true;v.setPointerCapture(e.pointerId);v.classList.add('drag');const pc=at(e);sw.s.pos=pc/100;tbShow(sw.s.pos);tbSend(pc)};
+ v.onpointermove=e=>{if(!tbDrag)return;const pc=at(e);sw.s.pos=pc/100;tbShow(sw.s.pos);tbSend(pc)};
+ v.onpointerup=v.onpointercancel=e=>{if(!tbDrag)return;tbDrag=false;v.classList.remove('drag');const pc=at(e);tbSend(pc>=98?100:pc,true);if(render.later)setTimeout(render,0)};
+ v.onkeydown=e=>{const step=e.shiftKey?25:5,k=e.key;if(!['ArrowDown','ArrowUp','PageDown','PageUp','End','Home'].includes(k))return;e.preventDefault();
+  let pc=sw.s.pos*100;pc=k==='End'?100:k==='Home'?0:pc+((k==='ArrowDown'||k==='PageDown')?1:-1)*(k.startsWith('Page')?25:step);pc=Math.max(0,Math.min(100,pc));sw.s.pos=pc/100;tbShow(sw.s.pos);tbSend(pc,true)}}
 
 function webSend(u){u=String(u||'').trim();if(!/^https?:\/\/\S+$/i.test(u)||u.length>500)return false;const s=sw.s;
  if(!s.web.mp.some(x=>x&&x.type==='Browser'))sw.send('mediaPlayer','set',[1,'Browser',0]);sw.send('browser','set',[0,u]);return true}
 function bindInputs(){
  const wf=$('webform');if(wf)wf.onsubmit=e=>{e.preventDefault();if(!webSend($('weburl').value)){$('weberr').style.display=''}else{$('weberr').style.display='none'}};
  const r=$('rate');if(r)r.oninput=()=>{$('rateval').textContent=(+r.value).toFixed(1)+' s'};if(r)r.onchange=()=>sw.send('transitionRate','set',[+r.value]);
- const t=$('tbar');if(t){t.oninput=()=>{sw.s.pos=t.value/100;const b=$('posbar');if(b)b.style.width=t.value+'%'};t.onchange=()=>sw.send('transitionPosition','set',[+t.value])}
+ bindTbar();
  const ps=$('pspeed'),zs=$('zspeed');if(ps)ps.onchange=()=>{camSpeed.pan=+ps.value;keepCams()};if(zs)zs.onchange=()=>{camSpeed.zoom=+zs.value;keepCams()};const fs=$('fspeed');if(fs)fs.onchange=()=>{camSpeed.focus=+fs.value;keepCams()};
  document.querySelectorAll('[data-fader]').forEach(f=>f.onchange=()=>sw.send('audioFader','set',[+f.dataset.fader,+f.value]));
 }

@@ -1,5 +1,8 @@
-GoStream Remote 1.5.11 (test build)
+GoStream Remote 1.5.12 (test build)
 
+**New in 1.5.12:** **Transition & Overlays** is one bar across the screen: CUT, AUTO, Mix/Dip/Wipe, rate, a real **T-bar**, every key in order and Fade to black. Drag the T-bar down and the switcher mixes as you go; all the way down finishes it.
+
+**1.5.11:**
 **New in 1.5.11:** **Transition** and **Overlays** stretch across the whole screen like Audio. Overlays shows Key 1, Key 2 … then DSK 1, DSK 2 in one row. The **Box** button (or Layout) puts them back as boxes.
 
 **1.5.10**

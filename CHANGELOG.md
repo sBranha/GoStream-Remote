@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.12 (test build)
+- Transition and Overlays combined into one full-width bar, "Transition & Overlays" (smaller buttons; keys then DSKs in order). The separate Overlays panel only shows in Boxes mode or when Transition is hidden/popped out.
+- Real-looking vertical T-bar (drag, or arrow keys / Page keys / Home / End). Sends the position about 30 times a second while dragging, so the switcher mixes live; all the way down finishes the transition. Screens don't redraw mid-drag.
+- Test switcher: tBar 256 completes the transition.
+
 ## 1.5.11 (test build)
 - Transition and Overlays as full-width bars (L.bars, default on; Box/Bar button in each header and in Layout). Overlays bar lists Key 1…N then DSK 1, DSK 2 in one row.
 
