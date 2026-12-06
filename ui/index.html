@@ -206,10 +206,11 @@ details{background:var(--btn);border-radius:10px;padding:6px 10px}summary{cursor
 <script>
 {
 const MODELS={
- omni:{label:'GoStream Omni 12 ISO',src:['In 1','In 2','In 3','In 4','In 5','In 6','In 7','In 8','Aux 1','Aux 2','Aux 3','Aux 4','Multi Source'],usk:4,dsk:2,ptz:7,iso:true,audio:['Mic 1','Mic 2','3.5mm','In 1','In 2','In 3','In 4','Aux 1']},
- duet8:{label:'GoStream Duet 8 ISO',src:['In 1','In 2','In 3','In 4','Aux 1','Aux 2','Aux 3','Aux 4','Multi Source'],usk:1,dsk:2,ptz:0,iso:true,audio:['Mic 1','Mic 2','In 1','In 2','In 3','In 4']},
- duet:{label:'GoStream Duet',src:['In 1','In 2','In 3','In 4','Aux','Still 1','Still 2','Multi Source'],usk:1,dsk:1,ptz:0,audio:['Mic 1','Mic 2','In 1','In 2','In 3','In 4']},
- deck:{label:'GoStream Deck',src:['In 1','In 2','In 3','In 4','Aux','Still 1','Still 2','Multi Source'],usk:1,dsk:1,ptz:0,audio:['Mic 1','Mic 2','In 1','In 2','In 3','In 4']}
+ /* Demo switchers laid out like the real front panels: the PGM/PVW rows' numbered inputs first, then the extra sources */
+ omni:{label:'GoStream Omni 12 ISO',src:['In 1','In 2','In 3','In 4','In 5','In 6','In 7','In 8','Aux 1','Aux 2','Aux 3','Aux 4','MP 1','MP 2','Multi Source'],usk:4,dsk:2,ptz:7,iso:true,audio:['Mic 1','Mic 2','3.5mm','In 1','In 2','In 3','In 4','In 5','In 6','In 7','In 8','Aux 1','Aux 2','Aux 3','Aux 4']},
+ duet8:{label:'GoStream Duet 8 ISO',src:['In 1','In 2','In 3','In 4','In 5','In 6','In 7','In 8','MP 1','MP 2','Multi Source'],usk:1,dsk:2,ptz:0,iso:true,audio:['Mic 1','Mic 2','In 1','In 2','In 3','In 4','In 5','In 6','In 7','In 8']},
+ duet:{label:'GoStream Duet',src:['In 1','In 2','In 3','In 4','MP 1','MP 2','Multi Source'],usk:1,dsk:1,ptz:0,audio:['Mic 1','Mic 2','In 1','In 2','In 3','In 4']},
+ deck:{label:'GoStream Deck',src:['In 1','In 2','In 3','In 4','MP 1','MP 2','Multi Source'],usk:1,dsk:1,ptz:0,audio:['Mic 1','Mic 2','In 1','In 2','In 3','In 4']}
 };
 /* Multiview layouts as drawn by OSEE's own software: 10, 13 and 18 boxes. w = [col,row,colSpan,rowSpan] on a cols x rows grid. */
 const MV_LAYOUTS=[
@@ -246,7 +247,7 @@ const MS_FILLS=['Media player 1','Media player 1 key','Media player 2','Media pl
 const MS_STYLES=['Zoom out (fit)','Crop, then zoom out','Zoom out, then crop','Crop (fill)','Crop + zoom out 2:3','Zoom out + crop 2:3'];
 const msFresh=(ti,nsrc)=>({name:MS_TEMPLATES[ti].name,fill:7,placeIn:'Background',style:0,
  wins:MS_TEMPLATES[ti].wins.map((w,i)=>({...w,crop:{...w.crop},src:i%nsrc,radius:0,bw:2,bh:210,bs:10,bb:90}))});
-const FOUND=[{model:'omni',name:'Sanctuary',ip:'192.168.1.40'},{model:'duet8',name:'Youth room',ip:'192.168.1.41'},{model:'deck',name:'Portable kit',ip:'192.168.1.42'}];
+const FOUND=[{model:'omni',name:'Sanctuary',ip:'192.168.1.40'},{model:'duet8',name:'Youth room',ip:'192.168.1.41'},{model:'duet',name:'Lounge',ip:'192.168.1.43'},{model:'deck',name:'Portable kit',ip:'192.168.1.42'}];
 const PANELS={scenes:'Scenes (one-button looks)',mvv:'Multiview video',mv:'Multi Source & multiview',switch:'Program / Preview',trans:'Transition',keys:'Overlays (keys)',web:'Lower thirds (web page)',ptz:'PTZ cameras',audio:'Audio'};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -762,7 +763,7 @@ function pTrans(){const s=sw.s;if(L.bars!==false)return pTransBar();
  <div class="torow"><div class="tgrp grow"><div class="cutauto"><button class="big cut" data-act="cut">CUT</button><button class="big auto" data-act="auto">AUTO</button></div>${transCtl(s)}</div>${tbarHtml(s)}</div>
  <button class="ftb ${s.ftb?'on-red':''}" data-act="ftb" style="min-height:52px">${s.ftb?'Black is ON – tap to come back':'Fade to black'}</button></section>`}
 
-function mpSourceId(n){if(!sw.real)return n;const want=n===0?/^(mp|mp1|mediaplayer|mediaplayer1|player1)$/:/^(mp2|mediaplayer2|player2)$/;
+function mpSourceId(n){if(!sw.real){const k=sw.m.src.indexOf(n===0?'MP 1':'MP 2');return k>=0?k:undefined}const want=n===0?/^(mp|mp1|mediaplayer|mediaplayer1|player1)$/:/^(mp2|mediaplayer2|player2)$/;
  return sw.ids.find(id=>want.test(sw.nameOf(id).toLowerCase().replace(/[\s_-]/g,'')))}
 function pWeb(){const s=sw.s,w=s.web||{url:'',mp:[]},pages=load('gsr-webpages',[]),bp=w.mp.findIndex(x=>x&&x.type==='Browser');
  return `<section class="panel"><div class="ph"><h2>LOWER THIRDS · WEB PAGE</h2></div>
@@ -1336,10 +1337,10 @@ document.addEventListener('pointerup',pdragEnd);document.addEventListener('point
 function render(){if((typeof msHeld!=='undefined'&&msHeld>=0)||(typeof tbDrag!=='undefined'&&tbDrag)){render.later=true;return}render.later=false;keepTyping(renderNow);liveAttach();mvvAttach()}
 function renderNow(){if(!sw){renderConnectNow();return}
  $('demobadge').style.display=sw.real?'none':'';$('log').style.display=showLog()?'':'none';
- if(PANEL_ONLY){const s=sw.s;const cols0=L.cols==='auto'?(sw.m.src.length>8?6:sw.m.src.length>6?4:sw.m.src.length):+L.cols;
+ if(PANEL_ONLY){const s=sw.s;const cols0=L.cols==='auto'?(sw.m.src.length>10?8:sw.m.src.length>8?6:sw.m.src.length>6?4:sw.m.src.length):+L.cols;
   document.documentElement.style.setProperty('--u',{normal:'64px',large:'84px',huge:'110px'}[L.size]);document.documentElement.style.setProperty('--cols',innerWidth<600?Math.min(3,cols0):cols0);renderPanelOnly();return}
  topbar();const s=sw.s;
- const cols=L.cols==='auto'?(sw.m.src.length>8?6:sw.m.src.length>6?4:sw.m.src.length):+L.cols;
+ const cols=L.cols==='auto'?(sw.m.src.length>10?8:sw.m.src.length>8?6:sw.m.src.length>6?4:sw.m.src.length):+L.cols;
  document.documentElement.style.setProperty('--u',{normal:'64px',large:'84px',huge:'110px'}[L.size]);
  document.documentElement.style.setProperty('--cols',window.innerWidth<600?Math.min(3,cols):cols);
  const narrow=innerWidth<700,vis=L.order.filter(p=>!L.hide[p]&&!(HOSTED&&isPoppedOut(p))),fl=p=>!HOSTED&&!narrow&&L.float[p];

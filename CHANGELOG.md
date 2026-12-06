@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.16 (test build)
+- Demo switchers match the real front panels: Omni 12 ISO In 1–8, Aux 1–4, MP 1–2, Multi Source, 4 keys, 15 audio channels; Duet 8 ISO In 1–8, MP 1–2, Multi Source, 10 audio channels; Duet and Deck In 1–4, MP 1–2, Multi Source. New "Lounge" GoStream Duet demo. Buttons per row auto = 8 when there are more than 10 sources. Demo lower-third player DSK buttons point at MP 1/MP 2.
+
 ## 1.5.15 (test build)
 - Fix: Pop out on the Multiview panel did nothing in the desktop app and the panel vanished (mvv was missing from the app's pop-out list). Unknown panels now re-sync instead of disappearing.
 - The popped-out Multiview window on the booth computer takes over the capture device (with its own device picker, Rescan, quality); the main window lets go of it, and takes it back when docked. The stopping window tells the booth server it stopped sending, so the other takes over at once.

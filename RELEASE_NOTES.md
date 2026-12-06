@@ -1,5 +1,8 @@
-GoStream Remote 1.5.15 (test build)
+GoStream Remote 1.5.16 (test build)
 
+**New in 1.5.16:** each demo looks like its real switcher: the **Duet 8 ISO** demo has inputs 1–8, the **Omni 12 ISO** inputs 1–8 plus Aux 1–4, and the **Duet** and **Deck** inputs 1–4, each with the media players and Multi Source. There's a new Duet demo too.
+
+**1.5.15:**
 **Fixed in 1.5.15:** **Pop out** on the Multiview now opens it in its own window you can drag to a second monitor (before, it just disappeared). The popped-out window runs the capture device itself; Dock puts it back.
 
 **1.5.14:**
