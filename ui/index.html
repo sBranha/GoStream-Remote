@@ -117,7 +117,7 @@ body.panelonly .msfit .stage{max-width:calc((100vh - 400px)*16/9)}body.panelonly
 .tbhandle{position:absolute;left:50%;width:58px;height:26px;margin-left:-29px;margin-top:-13px;border-radius:7px;background:linear-gradient(#5b5f66,#2a2d31);box-shadow:0 2px 6px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
 .tbhandle span{display:block;width:40px;height:4px;border-radius:2px;background:#d9dde2}.tbarv.drag .tbhandle{background:linear-gradient(#f2a93b,#b9791d)}
 .toprow{display:grid;gap:16px;align-items:start;margin-bottom:16px}.tcell{min-width:0;display:flex}.tcell>section{flex:1 1 auto;min-width:0}
-.tcell.side .vswitch{flex:1 1 auto}.tcell.side .torow{flex-direction:column;align-items:stretch}.tcell.side .tbarv{align-self:center}.tcell.side .tgrp,.tcell.side .tgrp.grow{flex:0 0 auto;min-width:0}.tcell.side .tobar .ftb{align-self:stretch;max-width:none;min-height:48px}
+.tcell.side .vswitch{flex:1 1 auto}.tcell.side .srcs{grid-template-columns:repeat(3,minmax(0,1fr))}.tcell.side .torow{flex-direction:column;align-items:stretch}.tcell.side .tbarv{align-self:center}.tcell.side .tgrp,.tcell.side .tgrp.grow{flex:0 0 auto;min-width:0}.tcell.side .tobar .ftb{align-self:stretch;max-width:none;min-height:48px}
 .barrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.barrow .big{min-height:60px;min-width:120px;flex:0 0 auto;font-size:22px}.barrow .tbar{min-width:160px}.barrow .tbar.grow{flex:1 1 220px;display:flex;flex-direction:column;gap:4px}
 .barrow .ftb{min-height:52px;flex:0 0 auto}.barrow .prog{display:block}.keyrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}.keyrow button{min-height:52px}
 .meterbar{width:8px;height:130px;border-radius:4px;background:var(--bg);display:flex;align-items:flex-end;overflow:hidden}
@@ -127,7 +127,7 @@ body.panelonly .msfit .stage{max-width:calc((100vh - 400px)*16/9)}body.panelonly
 .vswitch{flex:0 1 420px}.vcols{display:grid;grid-template-columns:1fr 1fr;gap:6px}.vcols.one{grid-template-columns:1fr}.vcols .vhead{font-size:12px;letter-spacing:.06em;text-align:center}
 .vcols .src{min-height:calc(var(--u) * .8)}.src.livemark{box-shadow:inset 0 0 0 2px var(--pgm)}
 .ph>.pdrag+h2{margin-right:auto!important;margin-left:0!important}.ph>.pdrag{margin-left:-6px}.pdrag{cursor:grab;min-height:32px;padding:0 8px;font-size:18px;line-height:1;touch-action:none;background:transparent;border-color:transparent}.pdrag:hover{background:var(--btn)}
-body.pdragging,body.pdragging *{cursor:grabbing!important;user-select:none}section.dragsrc{opacity:.45}section.dropb{box-shadow:-5px 0 0 var(--amber)}section.dropa{box-shadow:5px 0 0 var(--amber)}
+body.pdragging,body.pdragging *{cursor:grabbing!important;user-select:none}section.dragsrc{opacity:.45}section.dropswap{box-shadow:0 0 0 4px var(--amber);position:relative}section.dropswap::after{content:'Drop to swap';position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--amber);color:#1B1204;font:700 13px Inter,sans-serif;padding:4px 10px;border-radius:999px;pointer-events:none;z-index:5}
 .pnum{width:58px;min-height:36px;text-align:center}.pinpop{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}
 .pinpop form{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;width:min(340px,92vw)}.pinpop input{min-height:44px;font-size:22px;text-align:center;letter-spacing:.3em}
 .people .prow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid var(--line)}.people .prow span{flex:1 1 120px}
@@ -627,7 +627,7 @@ function mvTally(v){const s=sw.s;if(!sw.real)return (v==='pgm'||v===s.pgm)?'t-pg
 
 /* ---------- App state ---------- */
 let mvTab='ms',msTab='src',mvSel=0,msSel=0,sw=null,dev=null,editNames=false,drawerOpen=false,scanning=true,manual=[];
-const DEF={order:['scenes','mvv','switch','trans','keys','web','ptz','audio','mv'],hide:{},size:'normal',bus:'two',pvwTop:false,cols:'auto',names:{},audioNames:{},presets:{},float:{},vert:false,audio:'compact',bars:true,top:{on:true,l:'trans',c:'mvv',r:'switch'}};
+const DEF={order:['scenes','mvv','switch','trans','keys','web','ptz','audio','mv'],hide:{},size:'normal',bus:'two',pvwTop:false,cols:'auto',names:{},audioNames:{},presets:{},float:{},audio:'compact',bars:true,top:{on:true,l:'trans',c:'mvv',r:'switch'}};
 let L=DEF;
 const lkey=()=>'gsr-layout-'+(dev?dev.ip:'');
 /* How this screen looks (panel order, sizes, styles) stays on THIS screen only: the booth and the tech room each keep their own.
@@ -731,7 +731,8 @@ function pSwitchVert(){const s=sw.s,two=L.bus==='two';
  return `<section class="panel vswitch"><div class="ph"><h2>SWITCHING</h2><span class="now">Live: <b>${esc(srcName(s.pgm))}</b></span><button data-act="swvert" title="Show Program and Preview as rows across">Horizontal</button></div>
  <div class="vcols ${two?'':'one'}">${two?'<b class="red-t vhead">PROGRAM · LIVE</b>':''}<b class="green-t vhead">${two?'PREVIEW · NEXT':'TAP TO CUE UP NEXT'}</b>${rows}</div>${msOnBus()}</section>`}
 let sideSlot=false;
-function pSwitch(){const s=sw.s,two=L.bus==='two';if((L.vert||sideSlot)&&!editNames)return pSwitchVert();
+const swVert=()=>L.vert===undefined?sideSlot:!!L.vert;
+function pSwitch(){const s=sw.s,two=L.bus==='two';if(swVert()&&!editNames)return pSwitchVert();
  const vb='<button data-act="swvert" title="Program and Preview side by side, inputs top to bottom">Vertical</button>';
  const pgm=`<div class="ph"><h2 class="red-t">${two?'PROGRAM · LIVE ON THE TVS':'LIVE NOW'}</h2><span class="now">Live: <b>${esc(srcName(s.pgm))}</b></span>${L.pvwTop?'':vb}</div>
   ${two?`<div class="srcs">${srcRow('pgm')}</div>`:''}`;
@@ -1312,11 +1313,19 @@ document.addEventListener('change',e=>{const t=e.target;
 /* ---------- Drag a panel by its ⠿ handle to put it somewhere else on the page ---------- */
 let pdrag=null;
 document.addEventListener('pointerdown',e=>{const h=e.target.closest&&e.target.closest('.pdrag');if(!h)return;e.preventDefault();pdrag={p:h.dataset.pdrag,over:null,after:false};document.body.classList.add('pdragging');const sec=h.closest('section');if(sec)sec.classList.add('dragsrc')});
-document.addEventListener('pointermove',e=>{if(!pdrag)return;const el=document.elementFromPoint(e.clientX,e.clientY),sec=el&&el.closest('#app section[data-p]');
- document.querySelectorAll('section.dropb,section.dropa').forEach(x=>x.classList.remove('dropb','dropa'));if(!sec||sec.dataset.p===pdrag.p){pdrag.over=null;return}
- const r=sec.getBoundingClientRect();pdrag.over=sec.dataset.p;pdrag.after=e.clientX>r.left+r.width/2;sec.classList.add(pdrag.after?'dropa':'dropb')});
-const pdragEnd=()=>{if(!pdrag)return;const d=pdrag;pdrag=null;document.body.classList.remove('pdragging');
- if(d.over){const o=L.order.filter(x=>x!==d.p);o.splice(o.indexOf(d.over)+(d.after?1:0),0,d.p);L.order=o;keep()}render()};
+// While dragging near the top or bottom edge, scroll the page so any panel can be reached
+let pdScroll=null,pdXY=[0,0];
+function pdHit(){const [x,y]=pdXY,el=document.elementFromPoint(x,y),sec=el&&el.closest('#app section[data-p]');
+ document.querySelectorAll('section.dropswap').forEach(z=>z.classList.remove('dropswap'));if(!sec||sec.dataset.p===pdrag.p){pdrag.over=null;return}
+ pdrag.over=sec.dataset.p;sec.classList.add('dropswap')}
+const pdAuto=y=>{clearInterval(pdScroll);const v=y<150?-18:y>innerHeight-70?18:0;if(v){const sc=pdScroller();pdScroll=setInterval(()=>{if(!pdrag)return clearInterval(pdScroll);sc.scrollTop+=v;pdHit()},16)}};
+function pdScroller(){for(let el=$('app');el&&el!==document.body;el=el.parentElement){const o=getComputedStyle(el).overflowY;if((o==='auto'||o==='scroll')&&el.scrollHeight>el.clientHeight)return el}return document.scrollingElement||document.documentElement}
+document.addEventListener('pointermove',e=>{if(!pdrag)return;pdXY=[e.clientX,e.clientY];pdAuto(e.clientY);pdHit()});
+// Drop a panel on another one and they change places (top-row columns included)
+const pdragEnd=()=>{if(!pdrag)return;clearInterval(pdScroll);const d=pdrag;pdrag=null;document.body.classList.remove('pdragging');document.querySelectorAll('section.dropswap').forEach(x=>x.classList.remove('dropswap'));
+ if(d.over){const a=d.p,b=d.over,T={...(L.top||{})},ka=['l','c','r'].find(k=>T[k]===a),kb=['l','c','r'].find(k=>T[k]===b);
+  if(T.on&&(ka||kb)){if(ka)T[ka]=b;if(kb)T[kb]=a;L.top=T}
+  const o=L.order.slice(),i=o.indexOf(a),j=o.indexOf(b);if(i>=0&&j>=0){o[i]=b;o[j]=a;L.order=o}keep()}render()};
 document.addEventListener('pointerup',pdragEnd);document.addEventListener('pointercancel',pdragEnd);
 
 function render(){if((typeof msHeld!=='undefined'&&msHeld>=0)||(typeof tbDrag!=='undefined'&&tbDrag)){render.later=true;return}render.later=false;keepTyping(renderNow);liveAttach();mvvAttach()}
@@ -1339,7 +1348,7 @@ function renderNow(){if(!sw){renderConnectNow();return}
   <div class="fbar" data-drag="${p}"><span>${PANELS[p]} · drag here to move</span><button class="pop" data-dock="${p}">Dock</button></div>${PANEL_FN[p]()}</div>`}).join('');
  if(!narrow)document.querySelectorAll('#app section[data-p]').forEach(sec=>{const ph=sec.querySelector('.ph'),p=sec.dataset.p;if(!ph)return;
   const bt=document.createElement('button');bt.className='pop';bt.dataset.pop=p;bt.textContent='Pop out';bt.setAttribute('aria-label','Pop out '+PANELS[p]);ph.appendChild(bt);
-  const h=document.createElement('button');h.className='pdrag';h.dataset.pdrag=p;h.textContent='⠿';h.title='Drag to move this panel';h.setAttribute('aria-label','Move '+PANELS[p]+' (drag), or use Layout to number the panels');ph.insertBefore(h,ph.firstChild)});
+  const h=document.createElement('button');h.className='pdrag';h.dataset.pdrag=p;h.textContent='⠿';h.title='Drag onto another panel to swap places';h.setAttribute('aria-label','Move '+PANELS[p]+' (drag), or use Layout to number the panels');ph.insertBefore(h,ph.firstChild)});
  bindInputs();renderDrawer();updMeters()}
 
 function updMeters(){if(!sw)return;sw.s.meters.forEach((v,i)=>{const m=$('m'+i);if(m)m.style.height=v+'%'});
@@ -1395,7 +1404,7 @@ function renderDrawer(){const d=$('drawer');if(!drawerOpen||!sw){d.innerHTML='';
  ${(L.top&&L.top.on)?[['l','Left'],['c','Middle'],['r','Right']].map(([k,lab])=>`<div class="opt"><span>${lab}</span><select data-topslot="${k}" aria-label="${lab} column">${['',...L.order].map(p=>`<option value="${p}" ${(L.top[k]||'')===p?'selected':''}>${p?esc(PANELS[p]):'(empty)'}</option>`).join('')}</select></div>`).join(''):''}
  <p class="hint">Put any three panels side by side across the top, e.g. Transition, Multiview, Switching. Pop the Multiview out to a second monitor and put Multi Source in the middle instead.</p>
  <h3>PANELS · ORDER, SHOW, HIDE</h3>
- <p class="hint">Type a number to move a panel there (the others move down), or drag a panel by its ⠿ handle on the page.</p>
+ <p class="hint">Type a number to move a panel there (the others move down), or drag a panel by its ⠿ handle onto another panel to swap them.</p>
  ${L.order.map((p,i)=>`<div class="opt"><span>${PANELS[p]}</span><div class="seg">
   <input type="number" class="pnum" data-pnum="${p}" min="1" max="${L.order.length}" value="${i+1}" aria-label="Position of ${PANELS[p]}">
   <button data-move="${p}" data-d="-1" aria-label="Move ${PANELS[p]} up" ${i===0?'disabled':''}>↑</button><button data-move="${p}" data-d="1" aria-label="Move ${PANELS[p]} down" ${i===L.order.length-1?'disabled':''}>↓</button>
@@ -1558,7 +1567,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'recopen':recOpen=true;recIp='';recRender();if(recInfo&&!recInfo.catalog.at&&!recInfo.catalog.scanning&&boothStatus&&boothStatus.ip)apiCmd({type:'recScan',ip:boothStatus.ip});break;
   case'layout':drawerMode='layout';drawerOpen=!drawerOpen;if(!drawerOpen)editNames=false;render();break;
   case'names':editNames=!editNames;drawerOpen=false;render();break;
-  case'swvert':L.vert=!L.vert;keep();render();break;
+  case'swvert':{const sec=b.closest('.tcell');sideSlot=!!(sec&&sec.classList.contains('side'));L.vert=!swVert();sideSlot=false;keep();render();break}
   case'barsize':L.bars=L.bars===false;keep();render();break;
   case'audiosize':L.audio=L.audio==='large'?'compact':'large';keep();render();break;
   case'personadd':personAdd();break;

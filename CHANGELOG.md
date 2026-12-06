@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.14 (test build)
+- Drag a panel by ⠿ onto another panel and they swap places, including top-row columns ("Drop to swap" highlight). The page scrolls while dragging near the top or bottom.
+- Switching can be vertical or horizontal anywhere: the Vertical/Horizontal button works in the side column too (side columns start vertical until you choose).
+
 ## 1.5.13 (test build)
 - Main window uses 95% of the width (no 1500px cap).
 - Top row with 3 columns (L.top, per screen): default Transition & Overlays | Multiview | Switching. Any panel can go in any column from Layout; a panel in a side column is laid out narrow (Switching goes vertical). Pop the Multiview out and put Multi Source in the middle.

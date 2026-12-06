@@ -1,5 +1,8 @@
-GoStream Remote 1.5.13 (test build)
+GoStream Remote 1.5.14 (test build)
 
+**New in 1.5.14:** drag a panel by its ⠿ handle onto another panel and they **swap places** (for example Multi Source onto Multiview). Switching has a **Vertical / Horizontal** button wherever it sits.
+
+**1.5.13:**
 **New in 1.5.13:** the screen uses almost the full width, with a **top row of 3 columns**: Transition & Overlays on the left, Multiview in the middle, Switching on the right. Change any column in **Layout** (for example pop the Multiview out to a second monitor and put Multi Source in the middle).
 
 **1.5.12:**
