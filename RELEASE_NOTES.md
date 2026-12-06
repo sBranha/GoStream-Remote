@@ -1,5 +1,8 @@
-GoStream Remote 1.5.10 (test build)
+GoStream Remote 1.5.11 (test build)
 
+**New in 1.5.11:** **Transition** and **Overlays** stretch across the whole screen like Audio. Overlays shows Key 1, Key 2 … then DSK 1, DSK 2 in one row. The **Box** button (or Layout) puts them back as boxes.
+
+**1.5.10**
 **New in 1.5.10**
 - **Windows 1, 2, 3, 4** in order in Multi Source. A **locked** window's eye button is grayed out and can't hide or show it.
 - **Save over:** on the Saved tab, the button now saves over the layout you're on, including built-in templates. **Restore template** puts a template back to normal. Type a name to save a new one instead.

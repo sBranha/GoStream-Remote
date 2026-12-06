@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.11 (test build)
+- Transition and Overlays as full-width bars (L.bars, default on; Box/Bar button in each header and in Layout). Overlays bar lists Key 1…N then DSK 1, DSK 2 in one row.
+
 ## 1.5.10 (test build)
 - Multi Source window list in order 1, 2, 3, 4 (was 4 → 1). A locked window's eye button is grayed out and does nothing; pressing it shows "Window N is locked".
 - Save over: the Saved tab's button saves over the layout you're on (your ★ layout, or the built-in template via a shared override `gsr-tplover`); typing a name saves a new one; Restore template removes the override. Scenes use the override too.
