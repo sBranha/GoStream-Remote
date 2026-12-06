@@ -1,5 +1,8 @@
-GoStream Remote 1.5.12 (test build)
+GoStream Remote 1.5.13 (test build)
 
+**New in 1.5.13:** the screen uses almost the full width, with a **top row of 3 columns**: Transition & Overlays on the left, Multiview in the middle, Switching on the right. Change any column in **Layout** (for example pop the Multiview out to a second monitor and put Multi Source in the middle).
+
+**1.5.12:**
 **New in 1.5.12:** **Transition & Overlays** is one bar across the screen: CUT, AUTO, Mix/Dip/Wipe, rate, a real **T-bar**, every key in order and Fade to black. Drag the T-bar down and the switcher mixes as you go; all the way down finishes it.
 
 **1.5.11:**

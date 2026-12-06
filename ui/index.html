@@ -47,7 +47,7 @@ h1,h2{margin:0}
 .on-red{background:var(--pgm);border-color:var(--pgmline);color:#fff}
 .on-green{background:var(--pvw);border-color:#8CF0BF;color:var(--pvwink)}
 .on-white{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-main{padding:16px max(3vw,14px) 90px;max-width:1500px;margin:0 auto}
+main{padding:16px 2.5vw 90px;max-width:none;margin:0 auto}
 .grid{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;flex:1 1 320px}
 .panel.wide{flex:999 1 620px}
@@ -116,6 +116,8 @@ body.panelonly .msfit .stage{max-width:calc((100vh - 400px)*16/9)}body.panelonly
 .tbfill{position:absolute;left:0;right:0;top:0;border-radius:7px;background:linear-gradient(var(--pgm),var(--pvw));opacity:.8}
 .tbhandle{position:absolute;left:50%;width:58px;height:26px;margin-left:-29px;margin-top:-13px;border-radius:7px;background:linear-gradient(#5b5f66,#2a2d31);box-shadow:0 2px 6px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
 .tbhandle span{display:block;width:40px;height:4px;border-radius:2px;background:#d9dde2}.tbarv.drag .tbhandle{background:linear-gradient(#f2a93b,#b9791d)}
+.toprow{display:grid;gap:16px;align-items:start;margin-bottom:16px}.tcell{min-width:0;display:flex}.tcell>section{flex:1 1 auto;min-width:0}
+.tcell.side .vswitch{flex:1 1 auto}.tcell.side .torow{flex-direction:column;align-items:stretch}.tcell.side .tbarv{align-self:center}.tcell.side .tgrp,.tcell.side .tgrp.grow{flex:0 0 auto;min-width:0}.tcell.side .tobar .ftb{align-self:stretch;max-width:none;min-height:48px}
 .barrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.barrow .big{min-height:60px;min-width:120px;flex:0 0 auto;font-size:22px}.barrow .tbar{min-width:160px}.barrow .tbar.grow{flex:1 1 220px;display:flex;flex-direction:column;gap:4px}
 .barrow .ftb{min-height:52px;flex:0 0 auto}.barrow .prog{display:block}.keyrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}.keyrow button{min-height:52px}
 .meterbar{width:8px;height:130px;border-radius:4px;background:var(--bg);display:flex;align-items:flex-end;overflow:hidden}
@@ -625,12 +627,12 @@ function mvTally(v){const s=sw.s;if(!sw.real)return (v==='pgm'||v===s.pgm)?'t-pg
 
 /* ---------- App state ---------- */
 let mvTab='ms',msTab='src',mvSel=0,msSel=0,sw=null,dev=null,editNames=false,drawerOpen=false,scanning=true,manual=[];
-const DEF={order:['scenes','mvv','switch','trans','keys','web','ptz','audio','mv'],hide:{},size:'normal',bus:'two',pvwTop:false,cols:'auto',names:{},audioNames:{},presets:{},float:{},vert:false,audio:'compact',bars:true};
+const DEF={order:['scenes','mvv','switch','trans','keys','web','ptz','audio','mv'],hide:{},size:'normal',bus:'two',pvwTop:false,cols:'auto',names:{},audioNames:{},presets:{},float:{},vert:false,audio:'compact',bars:true,top:{on:true,l:'trans',c:'mvv',r:'switch'}};
 let L=DEF;
 const lkey=()=>'gsr-layout-'+(dev?dev.ip:'');
 /* How this screen looks (panel order, sizes, styles) stays on THIS screen only: the booth and the tech room each keep their own.
    Source names stay shared, so every screen calls the cameras the same thing. */
-const SCREEN_KEYS=['order','hide','size','bus','pvwTop','cols','float','showLog','vert','audio','bars'];
+const SCREEN_KEYS=['order','hide','size','bus','pvwTop','cols','float','showLog','vert','audio','bars','top'];
 const skey=()=>'gsr-screen-'+(dev?dev.ip:'');
 const loadLocal=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 const pick=(o,keys)=>{const r={};keys.forEach(k=>{if(o[k]!==undefined)r[k]=o[k]});return r};
@@ -728,7 +730,8 @@ function pSwitchVert(){const s=sw.s,two=L.bus==='two';
    `<button class="src ${v?'on-green':''} ${!two&&p?'livemark':''}" data-act="pvw" data-i="${i}" aria-pressed="${v}" aria-label="Preview: ${esc(srcName(i))}"><small>${esc(n)}${!two&&p?' · LIVE':''}</small><span>${esc(srcName(i))}</span></button>`}).join('');
  return `<section class="panel vswitch"><div class="ph"><h2>SWITCHING</h2><span class="now">Live: <b>${esc(srcName(s.pgm))}</b></span><button data-act="swvert" title="Show Program and Preview as rows across">Horizontal</button></div>
  <div class="vcols ${two?'':'one'}">${two?'<b class="red-t vhead">PROGRAM · LIVE</b>':''}<b class="green-t vhead">${two?'PREVIEW · NEXT':'TAP TO CUE UP NEXT'}</b>${rows}</div>${msOnBus()}</section>`}
-function pSwitch(){const s=sw.s,two=L.bus==='two';if(L.vert&&!editNames)return pSwitchVert();
+let sideSlot=false;
+function pSwitch(){const s=sw.s,two=L.bus==='two';if((L.vert||sideSlot)&&!editNames)return pSwitchVert();
  const vb='<button data-act="swvert" title="Program and Preview side by side, inputs top to bottom">Vertical</button>';
  const pgm=`<div class="ph"><h2 class="red-t">${two?'PROGRAM · LIVE ON THE TVS':'LIVE NOW'}</h2><span class="now">Live: <b>${esc(srcName(s.pgm))}</b></span>${L.pvwTop?'':vb}</div>
   ${two?`<div class="srcs">${srcRow('pgm')}</div>`:''}`;
@@ -1304,6 +1307,7 @@ async function adminChange(){const a=await askText('New admin PIN',{hint:'4 to 8
  const r=await apiCmd({type:'people',op:'setAdmin',adminPin,newPin:a});if(!r||!r.ok){alert((r&&r.error)||'Could not change it.');return}adminPin=a;alert('Admin PIN changed.')}
 document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='personsel'){personPick(t.value);return}
+ if(t.dataset&&t.dataset.topslot){const k=t.dataset.topslot,v=t.value,T={...(L.top||{})};['l','c','r'].forEach(x=>{if(x!==k&&T[x]===v&&v)T[x]=''});T[k]=v;if(v&&L.hide[v])L.hide[v]=false;L.top=T;keep();render();return}
  if(t.dataset&&t.dataset.pnum){const p=t.dataset.pnum,n=Math.max(1,Math.min(L.order.length,parseInt(t.value,10)||1)),o=L.order.filter(x=>x!==p);o.splice(n-1,0,p);L.order=o;keep();render()}});
 /* ---------- Drag a panel by its ⠿ handle to put it somewhere else on the page ---------- */
 let pdrag=null;
@@ -1325,7 +1329,11 @@ function renderNow(){if(!sw){renderConnectNow();return}
  document.documentElement.style.setProperty('--u',{normal:'64px',large:'84px',huge:'110px'}[L.size]);
  document.documentElement.style.setProperty('--cols',window.innerWidth<600?Math.min(3,cols):cols);
  const narrow=innerWidth<700,vis=L.order.filter(p=>!L.hide[p]&&!(HOSTED&&isPoppedOut(p))),fl=p=>!HOSTED&&!narrow&&L.float[p];
- $('app').innerHTML=`<div class="grid">${(innerWidth<700?[...vis.filter(p=>p==='mvv'),...vis.filter(p=>p!=='mvv')]:vis).filter(p=>!fl(p)).map(p=>PANEL_FN[p]().replace('<section class="panel','<section data-p="'+p+'" class="panel')).join('')}</div>`;
+ // Top row: three columns across the screen (e.g. Transition | Multiview | Switching); everything else below
+ const T=L.top||{},slots=(!narrow&&T.on)?[['l',T.l],['c',T.c],['r',T.r]].filter(([k,p])=>p&&vis.includes(p)&&!fl(p)&&PANEL_FN[p]):[];
+ const inTop=slots.map(([,p])=>p),secOf=p=>PANEL_FN[p]().replace('<section class="panel','<section data-p="'+p+'" class="panel');
+ const topHtml=slots.length?`<div class="toprow" style="grid-template-columns:${slots.map(([k])=>k==='c'?'minmax(0,2.4fr)':'minmax(280px,1fr)').join(' ')}">${slots.map(([k,p])=>{sideSlot=k!=='c';const h=`<div class="tcell ${k==='c'?'mid':'side'}">${secOf(p)}</div>`;sideSlot=false;return h}).join('')}</div>`:'';
+ $('app').innerHTML=topHtml+`<div class="grid">${(innerWidth<700?[...vis.filter(p=>p==='mvv'),...vis.filter(p=>p!=='mvv')]:vis).filter(p=>!fl(p)&&!inTop.includes(p)).map(secOf).join('')}</div>`;
  $('floats').innerHTML=vis.filter(fl).map(p=>{const f=L.float[p],w=Math.min(f.w,innerWidth-16),x=Math.max(8,Math.min(f.x,innerWidth-w-8)),y=Math.max(64,Math.min(f.y,innerHeight-120));
   return `<div class="float" data-float="${p}" role="dialog" aria-label="${PANELS[p]}" style="left:${x}px;top:${y}px;width:${w}px;${f.h?'height:'+f.h+'px;':''}z-index:${10+(f.z||0)}">
   <div class="fbar" data-drag="${p}"><span>${PANELS[p]} · drag here to move</span><button class="pop" data-dock="${p}">Dock</button></div>${PANEL_FN[p]()}</div>`}).join('');
@@ -1379,10 +1387,13 @@ function renderCams(d){
   f.style.borderColor='';if(f.dataset.camf==='name')v=v.slice(0,20)||c.name;if(f.type==='checkbox'){v=f.checked;if(!v)c.tracking=false;setTimeout(()=>{if(drawerOpen)renderDrawer()},0)}c[f.dataset.camf]=v;keepCams();setTimeout(()=>{if(sw)render()},0)})}
 function renderDrawer(){const d=$('drawer');if(!drawerOpen||!sw){d.innerHTML='';return}
  if(drawerMode==='cams'){renderCams(d);return}
- const seg=(key,opts)=>`<div class="seg">${opts.map(([v,lab])=>`<button data-set="${key}" data-v="${v}" class="${String(L[key])===String(v)?'on-white':''}">${lab}</button>`).join('')}</div>`;
+ const seg=(key,opts)=>`<div class="seg">${opts.map(([v,lab])=>`<button data-set="${key}" data-v="${v}" class="${String(key==='topon'?!!(L.top&&L.top.on):L[key])===String(v)?'on-white':''}">${lab}</button>`).join('')}</div>`;
  d.innerHTML=`<aside class="drawer" aria-label="Layout settings"><div class="ph"><h2>Layout</h2><button data-act="layout">Close</button></div>
  <p class="hint">Saved on this screen only, for ${esc(dev.name)} (${esc(dev.ip)}). Other screens keep their own layout.</p>
  ${peopleHtml()}
+ <h3>TOP ROW · 3 COLUMNS</h3>${seg('topon',[[true,'On'],[false,'Off']])}
+ ${(L.top&&L.top.on)?[['l','Left'],['c','Middle'],['r','Right']].map(([k,lab])=>`<div class="opt"><span>${lab}</span><select data-topslot="${k}" aria-label="${lab} column">${['',...L.order].map(p=>`<option value="${p}" ${(L.top[k]||'')===p?'selected':''}>${p?esc(PANELS[p]):'(empty)'}</option>`).join('')}</select></div>`).join(''):''}
+ <p class="hint">Put any three panels side by side across the top, e.g. Transition, Multiview, Switching. Pop the Multiview out to a second monitor and put Multi Source in the middle instead.</p>
  <h3>PANELS · ORDER, SHOW, HIDE</h3>
  <p class="hint">Type a number to move a panel there (the others move down), or drag a panel by its ⠿ handle on the page.</p>
  ${L.order.map((p,i)=>`<div class="opt"><span>${PANELS[p]}</span><div class="seg">
@@ -1436,7 +1447,7 @@ document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)ret
 let holdT=null;
 const MS_UNDO_ACTS=new Set(['msshape','msfill','msall','mseye','mssrc','msswatch','msplace']);
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.act,i=+b.dataset.i,s=sw&&sw.s;if(MS_UNDO_ACTS.has(a)&&s&&s.ms)msSnap();
- if(b.dataset.set){let v=b.dataset.v;if(v==='true')v=true;if(v==='false')v=false;L[b.dataset.set]=v;keep();render();return}
+ if(b.dataset.set){let v=b.dataset.v;if(v==='true')v=true;if(v==='false')v=false;if(b.dataset.set==='topon'){L.top={...(L.top||{}),on:v}}else L[b.dataset.set]=v;keep();render();return}
  if(b.dataset.pop&&canRealWindows()){if(openPanelWindow(b.dataset.pop))return}
  if(b.dataset.pop){const p=b.dataset.pop,r=b.closest('section').getBoundingClientRect();L.float[p]={x:Math.round(Math.min(r.left+24,innerWidth-r.width/2)),y:Math.round(Math.max(72,r.top+24)),w:Math.round(Math.min(r.width,innerWidth*.6)),z:topZ()+1};keep();render();return}
  if(b.dataset.dock){if(HOSTED&&isPoppedOut(b.dataset.dock)){dockPanelWindow(b.dataset.dock);return}delete L.float[b.dataset.dock];keep();render();return}

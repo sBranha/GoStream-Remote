@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.13 (test build)
+- Main window uses 95% of the width (no 1500px cap).
+- Top row with 3 columns (L.top, per screen): default Transition & Overlays | Multiview | Switching. Any panel can go in any column from Layout; a panel in a side column is laid out narrow (Switching goes vertical). Pop the Multiview out and put Multi Source in the middle.
+
 ## 1.5.12 (test build)
 - Transition and Overlays combined into one full-width bar, "Transition & Overlays" (smaller buttons; keys then DSKs in order). The separate Overlays panel only shows in Boxes mode or when Transition is hidden/popped out.
 - Real-looking vertical T-bar (drag, or arrow keys / Page keys / Home / End). Sends the position about 30 times a second while dragging, so the switcher mixes live; all the way down finishes the transition. Screens don't redraw mid-drag.
