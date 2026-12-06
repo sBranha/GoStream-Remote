@@ -99,13 +99,24 @@ input[type=range]{accent-color:var(--amber);width:100%;min-height:32px}
 .msbody{display:flex;flex-direction:column;gap:8px}
 .layers.compact{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px}.layers.compact .layer{padding:2px;flex-direction:column;gap:2px;align-items:stretch}.layers.compact .layer{display:grid!important;grid-template-columns:1fr 1fr;grid-template-rows:auto auto}.layers.compact .lname{grid-column:1 / -1}.layers.compact .eye,.layers.compact .lock{width:100%;min-height:30px;padding:0}
 #mslocknote.flash{animation:lockflash .6s 2}@keyframes lockflash{50%{background:var(--amber);color:#1B1204}}
-.lock.on-amber{background:var(--amber);color:#1B1204;border-color:var(--amber)}.win.locked{cursor:not-allowed;outline:2px dashed light-dark(#9A6B00,#F2A93B);outline-offset:-2px}.layers.compact .lname{padding:2px 4px;align-items:center;text-align:center;min-height:0}.layers.compact .lname b{font-size:12px}.layers.compact .lname small{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.eye.lockedeye{opacity:.35;cursor:not-allowed}.lock.on-amber{background:var(--amber);color:#1B1204;border-color:var(--amber)}.win.locked{cursor:not-allowed;outline:2px dashed light-dark(#9A6B00,#F2A93B);outline-offset:-2px}.layers.compact .lname{padding:2px 4px;align-items:center;text-align:center;min-height:0}.layers.compact .lname b{font-size:12px}.layers.compact .lname small{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .msfit .picker{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}.msfit .picker button{min-height:40px;font-size:13px}
 .msfit .shapes{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}.msfit .shape{min-height:52px}
 body.panelonly .msfit .stage{max-width:calc((100vh - 400px)*16/9)}body.panelonly #app{padding-bottom:16px}
 .msbody{max-height:max(220px,calc(100vh - 430px));overflow:auto;padding-right:4px}body.panelonly .msbody{max-height:max(220px,calc(100vh - 400px))}
 .tplgrid .mini{width:58px}.tplgrid .tpl{width:74px;padding:4px}.tplgrid .tpl small{font-size:10px}
 @media(max-width:820px){.msfit{grid-template-columns:1fr}.msfit .stage{max-width:none}}
+.meterbar{width:8px;height:130px;border-radius:4px;background:var(--bg);display:flex;align-items:flex-end;overflow:hidden}
+.panel.full{flex:1 1 100%}.audioc .strips{grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:6px}.audioc .strip{padding:6px 3px;gap:5px;border-radius:10px}
+.audioc .strip b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.audioc .fader{height:92px;width:26px}.audioc .meterbar{height:92px;width:6px}
+.audioc .strip button{min-height:28px;font-size:11px}
+.vswitch{flex:0 1 420px}.vcols{display:grid;grid-template-columns:1fr 1fr;gap:6px}.vcols.one{grid-template-columns:1fr}.vcols .vhead{font-size:12px;letter-spacing:.06em;text-align:center}
+.vcols .src{min-height:calc(var(--u) * .8)}.src.livemark{box-shadow:inset 0 0 0 2px var(--pgm)}
+.ph>.pdrag+h2{margin-right:auto!important;margin-left:0!important}.ph>.pdrag{margin-left:-6px}.pdrag{cursor:grab;min-height:32px;padding:0 8px;font-size:18px;line-height:1;touch-action:none;background:transparent;border-color:transparent}.pdrag:hover{background:var(--btn)}
+body.pdragging,body.pdragging *{cursor:grabbing!important;user-select:none}section.dragsrc{opacity:.45}section.dropb{box-shadow:-5px 0 0 var(--amber)}section.dropa{box-shadow:5px 0 0 var(--amber)}
+.pnum{width:58px;min-height:36px;text-align:center}.pinpop{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}
+.pinpop form{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;width:min(340px,92vw)}.pinpop input{min-height:44px;font-size:22px;text-align:center;letter-spacing:.3em}
+.people .prow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid var(--line)}.people .prow span{flex:1 1 120px}
 .recdlg{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto}
 .recdlg .rbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(1100px,100%);padding:16px;display:flex;flex-direction:column;gap:12px}
 .recdlg h2{margin:0;font-size:18px}.recdlg .rrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.recdlg input[type=text],.recdlg input[type=search]{min-height:38px;flex:1 1 180px}
@@ -434,6 +445,7 @@ function openEvents(){if(es)es.close();
   reloadShared();if(sw)scheduleRender()});
  es.addEventListener('found',e=>{boothFound=JSON.parse(e.data);if(!sw)renderConnect()});
  es.addEventListener('scan',e=>{boothScan=JSON.parse(e.data);if(!sw)renderConnect()});
+ es.addEventListener('people',e=>{peopleInfo=JSON.parse(e.data);if(me&&!pinInfo(me.id))personSet(null);if(sw)render()});
  es.addEventListener('rec',e=>{const had=!!recInfo;recInfo=JSON.parse(e.data);if(!had&&sw)render();recRender()});
  es.addEventListener('video',e=>{const was=mvvStat.live;mvvStat=JSON.parse(e.data);mvvSync();if(was!==mvvStat.live||isBooth())render()});
  es.addEventListener('status',e=>{const st=JSON.parse(e.data),was=boothStatus.connected;boothStatus=st;
@@ -601,11 +613,20 @@ function mvTally(v){const s=sw.s;if(!sw.real)return (v==='pgm'||v===s.pgm)?'t-pg
 
 /* ---------- App state ---------- */
 let mvTab='ms',msTab='src',mvSel=0,msSel=0,sw=null,dev=null,editNames=false,drawerOpen=false,scanning=true,manual=[];
-const DEF={order:['scenes','mvv','switch','trans','keys','web','ptz','audio','mv'],hide:{},size:'normal',bus:'two',pvwTop:false,cols:'auto',names:{},audioNames:{},presets:{},float:{}};
+const DEF={order:['scenes','mvv','switch','trans','keys','web','ptz','audio','mv'],hide:{},size:'normal',bus:'two',pvwTop:false,cols:'auto',names:{},audioNames:{},presets:{},float:{},vert:false,audio:'compact'};
 let L=DEF;
 const lkey=()=>'gsr-layout-'+(dev?dev.ip:'');
-function prefs(){L={...DEF,...load(lkey(),{})};L.float={...(L.float||{})};L.hide={...L.hide};if(!L.order.includes('scenes'))L.order=['scenes',...L.order];if(!L.order.includes('mvv')){const i=L.order.indexOf('scenes');L.order.splice(i+1,0,'mvv')}L.order=[...L.order,...DEF.order.filter(p=>!L.order.includes(p))]}
-const keep=()=>save(lkey(),L);
+/* How this screen looks (panel order, sizes, styles) stays on THIS screen only: the booth and the tech room each keep their own.
+   Source names stay shared, so every screen calls the cameras the same thing. */
+const SCREEN_KEYS=['order','hide','size','bus','pvwTop','cols','float','showLog','vert','audio'];
+const skey=()=>'gsr-screen-'+(dev?dev.ip:'');
+const loadLocal=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+const pick=(o,keys)=>{const r={};keys.forEach(k=>{if(o[k]!==undefined)r[k]=o[k]});return r};
+function screenPart(){return JSON.parse(JSON.stringify(pick(L,SCREEN_KEYS)))}
+function prefs(){const shared=load(lkey(),{});let scr=loadLocal(skey(),null);if(!scr){scr=pick(shared,SCREEN_KEYS);try{localStorage.setItem(skey(),JSON.stringify(scr))}catch(e){}}
+ L={...DEF,...shared,...scr};L.float={...(L.float||{})};L.hide={...L.hide};if(!L.order.includes('scenes'))L.order=['scenes',...L.order];if(!L.order.includes('mvv')){const i=L.order.indexOf('scenes');L.order.splice(i+1,0,'mvv')}L.order=[...L.order,...DEF.order.filter(p=>!L.order.includes(p))]}
+const keep=()=>{const shared={...load(lkey(),{})};SCREEN_KEYS.forEach(k=>delete shared[k]);Object.keys(L).filter(k=>!SCREEN_KEYS.includes(k)).forEach(k=>shared[k]=L[k]);save(lkey(),shared);
+ try{localStorage.setItem(skey(),JSON.stringify(screenPart()))}catch(e){}personAutoSave()};
 const srcName=i=>L.names[i]||sw.m.src[i];
 
 function logRaw(html){if(!showLog())return;const el=$('log');const span=document.createElement('span');span.innerHTML=html;el.prepend(span);while(el.children.length>8)el.lastChild.remove()}
@@ -680,17 +701,26 @@ function topbar(){const s=sw.s;
   <button data-act="recpgm" class="${s.rec===1?'on-red':''}" aria-pressed="${s.rec===1}" ${s.rec===2?'disabled':''}>● Program recording</button>
   <button data-act="recstop" class="stop" ${s.rec?'':'disabled'} aria-label="Stop recording">■ Stop${s.rec?' <span id="rt">'+clock(s.r0)+'</span>':''}</button>
   ${sw.m.iso?`<button data-act="reciso" class="${s.rec===2?'on-red':''}" aria-pressed="${s.rec===2}" ${s.rec===1?'disabled':''} title="Records every input as its own file, plus program">● ISO recording</button>`:''}</div>
- ${window.gsapp&&window.gsapp.openSetup?'<button data-act="setup">Setup</button>':''}<button data-act="menu">Switcher menu</button>${HOSTED&&recInfo?'<button data-act="recopen">Recordings</button>':''}<button data-act="layout">Layout</button><button data-act="disconnect">Switchers</button>`}
+ ${window.gsapp&&window.gsapp.openSetup?'<button data-act="setup">Setup</button>':''}<button data-act="menu">Switcher menu</button>${HOSTED&&recInfo?'<button data-act="recopen">Recordings</button>':''}<button data-act="layout">${me?'Layout · '+esc(me.name):'Layout'}</button><button data-act="disconnect">Switchers</button>`}
 const clock=t=>{const x=Math.floor((Date.now()-t)/1000);return[x/3600|0,(x/60|0)%60,x%60].map(n=>String(n).padStart(2,'0')).join(':')};
 
 function srcRow(kind){const s=sw.s,isP=kind==='pgm';
  return sw.m.src.map((n,i)=>{const on=isP?s.pgm===i:s.pvw===i;
   return `<button class="src ${on?(isP?'on-red':'on-green'):''} ${editNames?'renaming':''}" data-act="${editNames?'rename':kind}" data-i="${i}" aria-pressed="${on}"><small>${esc(n)}</small><span>${esc(srcName(i))}</span></button>`}).join('')}
 
-function pSwitch(){const s=sw.s,two=L.bus==='two';
- const pgm=`<div class="ph"><h2 class="red-t">${two?'PROGRAM · LIVE ON THE TVS':'LIVE NOW'}</h2><span class="now">Live: <b>${esc(srcName(s.pgm))}</b></span></div>
+const msOnBus=()=>{const s=sw.s,ms=msIdx();return (s.pvw===ms||s.pgm===ms)?`<div class="row" style="background:var(--btn);border-radius:10px;padding:8px 10px"><span style="flex:1;font-size:14px">Multi Source is on ${s.pgm===ms?'Program':'Preview'}: ${esc(s.ms[s.msTpl].name)}</span><button data-act="editms" class="on-white">Edit layout</button></div>`:''};
+// Vertical: one panel, Program down the left and Preview down the right, one row per input
+function pSwitchVert(){const s=sw.s,two=L.bus==='two';
+ const rows=sw.m.src.map((n,i)=>{const p=s.pgm===i,v=s.pvw===i;
+  return (two?`<button class="src ${p?'on-red':''}" data-act="pgm" data-i="${i}" aria-pressed="${p}" aria-label="Program: ${esc(srcName(i))}"><small>${esc(n)}</small><span>${esc(srcName(i))}</span></button>`:'')+
+   `<button class="src ${v?'on-green':''} ${!two&&p?'livemark':''}" data-act="pvw" data-i="${i}" aria-pressed="${v}" aria-label="Preview: ${esc(srcName(i))}"><small>${esc(n)}${!two&&p?' · LIVE':''}</small><span>${esc(srcName(i))}</span></button>`}).join('');
+ return `<section class="panel vswitch"><div class="ph"><h2>SWITCHING</h2><span class="now">Live: <b>${esc(srcName(s.pgm))}</b></span><button data-act="swvert" title="Show Program and Preview as rows across">Horizontal</button></div>
+ <div class="vcols ${two?'':'one'}">${two?'<b class="red-t vhead">PROGRAM · LIVE</b>':''}<b class="green-t vhead">${two?'PREVIEW · NEXT':'TAP TO CUE UP NEXT'}</b>${rows}</div>${msOnBus()}</section>`}
+function pSwitch(){const s=sw.s,two=L.bus==='two';if(L.vert&&!editNames)return pSwitchVert();
+ const vb='<button data-act="swvert" title="Program and Preview side by side, inputs top to bottom">Vertical</button>';
+ const pgm=`<div class="ph"><h2 class="red-t">${two?'PROGRAM · LIVE ON THE TVS':'LIVE NOW'}</h2><span class="now">Live: <b>${esc(srcName(s.pgm))}</b></span>${L.pvwTop?'':vb}</div>
   ${two?`<div class="srcs">${srcRow('pgm')}</div>`:''}`;
- const pvw=`<div class="ph"><h2 class="green-t">${two?'PREVIEW · UP NEXT':'TAP TO CUE UP NEXT'}</h2><span class="now">Next: <b>${esc(srcName(s.pvw))}</b></span></div><div class="srcs">${srcRow('pvw')}</div>`;
+ const pvw=`<div class="ph"><h2 class="green-t">${two?'PREVIEW · UP NEXT':'TAP TO CUE UP NEXT'}</h2><span class="now">Next: <b>${esc(srcName(s.pvw))}</b></span>${L.pvwTop?vb:''}</div><div class="srcs">${srcRow('pvw')}</div>`;
  return `<section class="panel wide">${L.pvwTop?pvw+pgm:pgm+pvw}
  ${(()=>{const ms=msIdx();return (s.pvw===ms||s.pgm===ms)?`<div class="row" style="background:var(--btn);border-radius:10px;padding:8px 10px"><span style="flex:1;font-size:14px">Multi Source is on ${s.pgm===ms?'Program':'Preview'}: ${esc(s.ms[s.msTpl].name)}</span><button data-act="editms" class="on-white">Edit layout</button></div>`:''})()}
  ${editNames?'<div class="row"><p class="hint" style="flex:1">Tap a button to type a new name, then press Enter.</p><button class="on-green" data-act="names">Done renaming</button></div>':''}</section>`}
@@ -730,6 +760,7 @@ function onCam(c,fn){const k=camSel;camSel=c.id;try{fn()}finally{camSel=k}}
 function msLayoutNames(){return [...msPresets().map(p=>'★ '+p.name),...(sw.real?MS_TEMPLATES:sw.s.ms).map(t=>t.name).filter(n=>!(sw.real&&msHidden().includes(n)))]}
 function msApplyByName(name){if(!name)return false;if(name.startsWith('★ ')){const k=msPresets().findIndex(p=>p.name===name.slice(2));if(k<0)return false;msApply(msPresets()[k],0);return true}
  const list=sw.real?MS_TEMPLATES:sw.s.ms,i=list.findIndex(t=>t.name===name);if(i<0)return false;
+ if(sw.real&&msTplOver()[name]){msApply({name,wins:JSON.parse(JSON.stringify(msTplOver()[name]))},0);return true}
  if(sw.real){const cur=sw.s.ms[0].wins;msApply({name,wins:MS_TEMPLATES[i].wins.map((w,k)=>({...cur[k],x:w.x,y:w.y,size:w.size,on:w.on,crop:{...w.crop}}))},0)}else sw.send('multiSourceTemplate','set',[i]);return true}
 function runScene(sc){if(!sc||!sw)return;const done=[];
  if(sc.layout&&msApplyByName(sc.layout))done.push('layout '+sc.layout.replace('★ ',''));
@@ -803,10 +834,10 @@ function pPtz(){
  <div class="row" style="gap:16px"><label class="tbar" style="flex:1 1 140px">Move speed<input type="range" id="pspeed" min="1" max="24" value="${camSpeed.pan}"></label>
  <label class="tbar" style="flex:1 1 140px">Zoom speed<input type="range" id="zspeed" min="0" max="7" value="${camSpeed.zoom}"></label></div></section>`}
 
-function pAudio(){const s=sw.s;
- return `<section class="panel"><div class="ph"><h2>AUDIO</h2><span class="now">AFV = follows the video</span></div><div class="strips">
+function pAudio(){const s=sw.s,c=L.audio!=='large';
+ return `<section class="panel ${c?'full audioc':''}"><div class="ph"><h2>AUDIO</h2><span class="now">AFV = follows the video</span><button data-act="audiosize" title="${c?'Bigger faders':'Smaller faders across the whole screen'}">${c?'Bigger':'Smaller'}</button></div><div class="strips">
  ${sw.m.audio.map((n,i)=>{const a=s.audio[i];return `<div class="strip"><b>${esc(L.audioNames[i]||n)}</b>
-  <div style="display:flex;gap:6px;align-items:flex-end"><div style="width:8px;height:130px;border-radius:4px;background:var(--bg);display:flex;align-items:flex-end;overflow:hidden" aria-hidden="true"><i id="m${i}" style="display:block;width:100%;height:0;background:linear-gradient(var(--amber),var(--pvw))"></i></div>
+  <div style="display:flex;gap:6px;align-items:flex-end"><div class="meterbar" aria-hidden="true"><i id="m${i}" style="display:block;width:100%;height:0;background:linear-gradient(var(--amber),var(--pvw))"></i></div>
   <input type="range" class="fader" data-fader="${i}" min="0" max="100" value="${a.level}" aria-label="${esc(n)} level"></div>
   <button data-act="mute" data-i="${i}" class="${a.mute?'on-red':''}" aria-pressed="${a.mute}">${a.mute?'Muted':'Mute'}</button>
   <button data-act="afv" data-i="${i}" class="${a.afv?'on-white':''}" aria-pressed="${a.afv}">AFV</button></div>`}).join('')}</div></section>`}
@@ -927,12 +958,14 @@ function msSaveNewPop(btn){msCtxClose();const old=document.getElementById('savep
  m.addEventListener('click',e=>{const b2=e.target.closest('[data-sp]');if(!b2)return;b2.dataset.sp==='save'?doSave():close()});
  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();doSave()}else if(e.key==='Escape')close()});
  setTimeout(()=>document.addEventListener('pointerdown',function away(e){if(!m.isConnected){document.removeEventListener('pointerdown',away,true);return}if(!m.contains(e.target)){m.remove();document.removeEventListener('pointerdown',away,true)}},true),0)}
+let msLockFlash=null,msLockFlashT=null;
 function msLockedNote(){const n=document.getElementById('mslocknote');if(n){n.classList.remove('flash');void n.offsetWidth;n.classList.add('flash')}}
 const MS_LOCK_SVG='<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',MS_UNLOCK_SVG='<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>';
 function msWinHtml(w,i){
  return `<div class="win ${i===msSel?'sel':''} ${w.on?'':'off'} ${msLocked(i)?'locked':''}" data-win="${i}" title="${msLocked(i)?'Locked: unlock it above to move or resize':'Drag: move · corner: size · click it, then mouse wheel: size · double-click: centre'}" style="${msWinStyle(w)}">
   <span>${msLocked(i)?MS_LOCK_SVG+' ':''}${i+1} · ${esc(msSrcLabel(w.src))}</span>${i===msSel&&!msLocked(i)?'<i class="grip" data-grip="'+i+'" aria-hidden="true"></i>':''}</div>`}
 const msFolder=()=>HOSTED&&!!load('gsr-layoutsdir',null);
+let msCur=null;const msTplOver=()=>{const o=load('gsr-tplover',{});return o&&typeof o==='object'?o:{}};
 function msPresets(){ if(msFolder()){const l=load('gsr-mspresets',[]);return (Array.isArray(l)?l:[]).map(p=>({...p,wins:(p.wins||[]).map(w=>({...w,crop:w.crop||{l:0,r:0,t:0,b:0},src:w.src!==undefined?w.src:msIdxOfSrc(w.srcId===undefined?0:w.srcId)}))}))}
  const nIn=Math.max(1,msInputs().length),s8=Math.min(7,nIn-1),bw={radius:0,bw:2,bh:210,bs:10,bb:90},z={l:0,r:0,t:0,b:0};
  return load('gsr-mspresets',null)||[{name:'Side screens background + Camera 1 (sample)',wins:[
@@ -950,6 +983,7 @@ function pMs(tabs){const s=sw.s,T=s.ms[s.msTpl],wins=T.wins;if(msSel>=wins.lengt
   <div class="stage" id="stage" style="background:${msFillColor(msFillNames()[T.fill]||'')}">${wins.map((x,i)=>msWinHtml(x,i)).join('')}
   <span class="stagelab">Background: ${esc(msFillNames()[T.fill]||'')}</span></div>
   <p class="hint" style="margin:0">Drag a window to move it · orange corner, or click it and use the mouse wheel, to resize · double-click to centre · the lock above a window stops accidental moves (clicking a layout still changes it). Take “Multi Source” to Program to put it on air.</p>
+  ${sw.real&&msCur&&msCur.kind==='tpl'&&msTplOver()[msCur.name]?`<div class="row"><span class="hint" style="flex:1">“${esc(msCur.name)}” has your saved changes.</span><button data-act="msrestore" class="ftb">Restore template</button></div>`:''}
   ${sw.real?'':`<div class="row"><label class="hint" for="msname">Template name</label><input type="text" id="msname" value="${esc(T.name)}" maxlength="20" style="flex:1 1 160px"><button data-act="msrestore" class="ftb">Restore template</button></div>`}
   <div class="row"><label class="hint" for="livecam">Live picture</label>${liveCan()?`<select id="livecam" style="flex:1 1 180px"><option value="">Off</option>${liveDevs.map(d=>`<option value="${esc(d.id)}" ${liveVid&&liveChoice()===d.id?'selected':''}>${esc(d.label)}</option>`).join('')}<option value="?find">${liveDevs.length?'Look for video devices again…':'Find video devices…'}</option></select>`:'<span class="hint" style="margin:0">Works on the booth computer, where the GoStream\'s USB cable is plugged in.</span>'}${liveErr?`<span class="hint" style="margin:0;color:var(--pgm)">${esc(liveErr)}</span>`:''}</div>
   <div class="row"><label class="hint" for="msfill">Background</label><select id="msfill">${msFillNames().map((f,i)=>`<option value="${i}" ${T.fill===i?'selected':''}>${esc(f)}</option>`).join('')}</select>
@@ -957,14 +991,14 @@ function pMs(tabs){const s=sw.s,T=s.ms[s.msTpl],wins=T.wins;if(msSel>=wins.lengt
    ${sw.real&&!sw.has('multiSourceControlStyle')?'':`<label class="hint" for="msstyle">Fit sources</label><select id="msstyle">${MS_STYLES.map((f,i)=>`<option value="${i}" ${T.style===i?'selected':''}>${esc(f)}</option>`).join('')}</select>`}</div>
  </div>
  <div class="msside">
-  <div class="layers compact" aria-label="Layers, front to back">
-   ${wins.map((x,i)=>({x,i})).reverse().map(({x,i})=>`<div class="layer ${i===msSel?'sel':''} ${x.on?'':'hid'}">
-    <button data-act="mseye" data-i="${i}" class="eye ${x.on?'on-green':''}" aria-pressed="${x.on}" aria-label="${x.on?'Hide':'Show'} window ${i+1}">${x.on?'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>':'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c7 0 11 7 11 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 1 12s4 7 11 7a10 10 0 0 0 5.4-1.6"/></svg>'}</button>
+  <div class="layers compact" aria-label="Windows 1 to ${wins.length} (1 is at the back)">
+   ${wins.map((x,i)=>({x,i})).map(({x,i})=>`<div class="layer ${i===msSel?'sel':''} ${x.on?'':'hid'}">
+    <button data-act="mseye" data-i="${i}" class="eye ${x.on?'on-green':''} ${msLocked(i)?'lockedeye':''}" aria-pressed="${x.on}" aria-disabled="${msLocked(i)}" aria-label="${x.on?'Hide':'Show'} window ${i+1}${msLocked(i)?' (locked)':''}" title="${msLocked(i)?'Window '+(i+1)+' is locked. Unlock it to hide or show it.':(x.on?'Hide':'Show')+' window '+(i+1)}">${x.on?'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>':'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c7 0 11 7 11 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 1 12s4 7 11 7a10 10 0 0 0 5.4-1.6"/></svg>'}</button>
     <button data-act="mslock" data-i="${i}" class="lock ${msLocked(i)?'on-amber':''}" aria-pressed="${msLocked(i)}" aria-label="${msLocked(i)?'Unlock':'Lock'} window ${i+1}" title="${msLocked(i)?'Locked: click to unlock':'Lock this window so it can\'t be moved or resized by accident'}">${msLocked(i)?MS_LOCK_SVG:MS_UNLOCK_SVG}</button>
     <button data-act="mswin" data-i="${i}" class="lname"><b>Window ${i+1}</b><small>${i===3?'front':i===0?'back':'layer '+(i+1)}</small><small>${x.on?esc(msSrcLabel(x.src)):'hidden'}</small></button></div>`).join('')}
   </div>
   <div class="mstabs" role="tablist" aria-label="Window ${msSel+1} settings">${[['src','Source'],['size','Size'],['crop','Crop'],['shape','Shape'],['saved','Saved']].map(([k,l])=>`<button role="tab" data-act="mstab" data-v="${k}" class="${msTab===k?'on':''}" aria-selected="${msTab===k}">${l}</button>`).join('')}</div>
-  ${msLocked(msSel)&&msTab!=='src'&&msTab!=='saved'?`<p class="hint" id="mslocknote" style="margin:0;color:light-dark(#8A5A00,#F2A93B)">${MS_LOCK_SVG} Window ${msSel+1} is locked. Click its lock above to change it.</p>`:''}
+  ${msLockFlash!==null&&msLocked(msLockFlash)?`<p class="hint" id="mslocknote" style="margin:0;color:light-dark(#8A5A00,#F2A93B)">${MS_LOCK_SVG} Window ${msLockFlash+1} is locked, so it can't be hidden or shown. Click its lock to unlock it first.</p>`:msLocked(msSel)&&msTab!=='src'&&msTab!=='saved'?`<p class="hint" id="mslocknote" style="margin:0;color:light-dark(#8A5A00,#F2A93B)">${MS_LOCK_SVG} Window ${msSel+1} is locked. Click its lock above to change it.</p>`:''}
   <div class="msbody">${msTab==='src'?`<div class="ph"><h2 style="color:var(--amber)">WINDOW ${msSel+1} · SOURCE</h2><button data-act="msfill">Fill screen</button></div>
    <div class="picker">${inputs.map(({v,l})=>`<button data-act="mssrc" data-v="${v}" class="${w.src===v?'on-green':''}" aria-pressed="${w.src===v}"><small style="opacity:.7">${v+1}</small> ${esc(l)}</button>`).join('')}</div>
    <p class="hint" style="margin:0">The same source can go in more than one window.</p>`
@@ -980,7 +1014,7 @@ function pMs(tabs){const s=sw.s,T=s.ms[s.msTpl],wins=T.wins;if(msSel>=wins.lengt
    <button data-act="msall">Use this shape & border on all 4 windows</button>
    <p class="hint" style="margin:0">Circle and Pill shrink a large window to 60 so it can round fully. The switcher can't rotate or flip windows.</p>`
   :`<h2 style="color:var(--amber);margin:0">MY SAVED LAYOUTS</h2>
-   <div class="row"><input type="text" data-keep id="presetname" placeholder="Name, e.g. Sermon + slides" maxlength="28" style="flex:1 1 140px" aria-label="Name for saved layout"><button data-act="mssave">Save current</button></div>
+   <div class="row"><input type="text" data-keep id="presetname" placeholder="${msCur?'New name (optional)':'Name, e.g. Sermon + slides'}" maxlength="28" style="flex:1 1 140px" aria-label="Name for saved layout"><button data-act="mssave" title="${msCur?'Saves over “'+esc(msCur.name)+'”. Type a name to save a new layout instead.':'Saves the windows as a new layout'}">${msCur?'Save over “'+esc(msCur.name)+'”':'Save current'}</button></div>
    <div class="row" style="gap:6px"><button data-act="msimport" style="flex:1 1 auto">Import…</button><button data-act="msexport" data-i="-1" style="flex:1 1 auto" ${presets.length?'':'disabled'}>Export all</button></div>
    <input type="file" id="msimportfile" accept=".vumspreset,.json,application/json" multiple hidden>
    <p class="hint" style="margin:0" id="msimportmsg">${esc(msImportMsg)||'Import VU GoStream Controller presets (.vumspreset) or GoStream Remote layout files (.json). You can also drop files here.'}</p>
@@ -1012,14 +1046,15 @@ function capMsg(e,label){const n=(e&&e.name)||'',dev=label?'“'+label+'”':'th
  if(n==='NotFoundError'||(n==='OverconstrainedError'&&e.constraint==='deviceId'))return dev+' isn\'t plugged in (or the computer can\'t see it). Plug it in; it connects on its own, or press Rescan.';
  if(n==='NotReadableError'||n==='TrackStartError')return dev+' is busy or wouldn\'t start. Another program may be using it, for example Chrome showing this booth page, OBS, Zoom, Teams or the Camera app. Close it there (GoStream Remote never closes other programs), then press Retry.'+(isWinApp()?' If nothing else is using it, try Compatibility mode below.':'');
  if(n==='OverconstrainedError')return dev+' doesn\'t offer any of the picture sizes tried (1080p, 720p or its default).';
+ if(n==='TimeoutError')return dev+' didn\'t answer ('+((e&&e.message)||'timed out')+'). Another program may be holding it: close Chrome or other camera apps, unplug and replug it, then press Retry.';
  if(n==='AbortError')return dev+' took too long to start. Unplug it, plug it back in, then press Retry.';
  return 'Could not open '+dev+': '+((e&&e.message)||e)}
 async function capOpen(id,user){let c=CAP.streams.get(id);
  if(c&&c.stream.getVideoTracks().some(t=>t.readyState==='live')){c.users.add(user);return c.stream}
  let last=null;
- for(const m of CAP_MODES){try{const st=await navigator.mediaDevices.getUserMedia({video:Object.assign({deviceId:{exact:id}},m),audio:false});
+ for(const m of CAP_MODES){try{const st=await capTimeout(navigator.mediaDevices.getUserMedia({video:Object.assign(id.startsWith('#')?{}:{deviceId:{exact:id}},m),audio:false}),12000,'The capture device');
    c={stream:st,users:new Set([user])};CAP.streams.set(id,c);st.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>capLost(id)));return st}
-  catch(e){last=e;if(['NotAllowedError','SecurityError','NotFoundError'].includes(e.name)||(e.name==='OverconstrainedError'&&e.constraint==='deviceId'))break}}
+  catch(e){last=e;if(['NotAllowedError','SecurityError','NotFoundError','TimeoutError'].includes(e.name)||(e.name==='OverconstrainedError'&&e.constraint==='deviceId'))break}}
  throw last}
 function capClose(id,user){const c=CAP.streams.get(id);if(!c)return;c.users.delete(user);if(!c.users.size){c.stream.getTracks().forEach(t=>t.stop());CAP.streams.delete(id)}}
 function capDesc(st){const t=st&&st.getVideoTracks()[0];if(!t)return '';const g=t.getSettings?t.getSettings():{};return (g.width&&g.height?g.width+'×'+g.height:'')+(g.frameRate?' · '+Math.round(g.frameRate)+' fps':'')}
@@ -1040,15 +1075,24 @@ let liveVid=null,liveCur='',liveDevs=[],liveErr='';
 const liveSaved=()=>{try{const v=JSON.parse(localStorage.getItem('gsr-livecam2')||'null');return v&&typeof v==='object'?v:null}catch(e){return null}};
 const pickDev=v=>{if(!v)return '';const d=liveDevs.find(x=>x.id===v.id)||liveDevs.find(x=>v.label&&x.label===v.label);return d?d.id:''};
 const liveChoice=()=>pickDev(liveSaved());
-async function liveList(ask){if(!liveCan())return;CAP.scanning=true;
- try{let devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
-  // Names are hidden until the computer has allowed camera use once: ask now, then look again
-  if(ask||(devs.length&&devs.every(d=>!d.label)&&(liveSaved()||mvvPrefs().dev))){if(!CAP.streams.size||devs.every(d=>!d.label)){try{const t=await navigator.mediaDevices.getUserMedia({video:true,audio:false});t.getTracks().forEach(x=>x.stop())}catch(e){if(['NotAllowedError','SecurityError'].includes(e.name))throw e}}
-   devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput')}
-  liveDevs=devs.filter(d=>d.deviceId).map((d,k)=>({id:d.deviceId,label:d.label||('Video device '+(k+1))}));liveErr='';
-  if(ask&&!liveDevs.length)mvvErr='No video devices found. Check the USB cable and that the capture device shows up in the computer\'s device list, then press Rescan.';
-  else if(ask&&mvvErr&&/No video devices|privacy|refused/.test(mvvErr))mvvErr=''}
- catch(e){const m=capMsg(e,'');liveErr=m;if(isBooth())mvvErr=m}
+// Windows can hang when asked for a camera that another program holds: never wait forever
+const capTimeout=(p,ms,what)=>Promise.race([p,new Promise((_,x)=>setTimeout(()=>x(Object.assign(new Error(what+' did not answer within '+Math.round(ms/1000)+' seconds'),{name:'TimeoutError'})),ms))]);
+let capDiag='';
+async function liveList(ask){if(!liveCan()){if(ask)mvvErr='This screen can\'t use video devices.';render();return}CAP.scanning=true;if(ask)render();
+ let note='',permErr=null;
+ try{const enumv=async()=>(await capTimeout(navigator.mediaDevices.enumerateDevices(),6000,'The device list')).filter(d=>d.kind==='videoinput');
+  let devs=await enumv();const hidden=devs.length&&devs.every(d=>!d.label||!d.deviceId);
+  // Until camera use is allowed once, Windows/Chromium hide device names (and sometimes the IDs): ask, then look again
+  if(ask||hidden||(!devs.length&&(liveSaved()||mvvPrefs().dev))){
+   if(!CAP.streams.size||hidden||!devs.length){try{const t=await capTimeout(navigator.mediaDevices.getUserMedia({video:true,audio:false}),9000,'The camera permission request');t.getTracks().forEach(x=>x.stop())}catch(e){permErr=e;if(['NotAllowedError','SecurityError'].includes(e.name))throw e}}
+   devs=await enumv()}
+  liveDevs=devs.map((d,k)=>({id:d.deviceId||('#'+k),label:d.label||('Video device '+(k+1)),noId:!d.deviceId}));liveErr='';
+  capDiag='Found '+devs.length+' video device'+(devs.length===1?'':'s')+(devs.length&&devs.every(d=>!d.label)?' (names hidden)':'')+(CAP.info?' · camera access: '+CAP.info.access+(CAP.info.compat?' · compatibility mode on':''):'')+(permErr?' · permission check: '+(permErr.name||'')+' '+(permErr.message||''):'');
+  if(!liveDevs.length)note=permErr&&permErr.name==='TimeoutError'?'The computer didn\'t answer when asked for its cameras (it waited 9 seconds). Another program may be holding the capture device: close Chrome or any other app using it, then press Rescan.'
+   :(CAP.info&&CAP.info.access==='denied')?capMsg({name:'NotAllowedError'},''):'No video devices found. Check the USB cable, unplug and replug the capture device, and check it shows up in Windows Device Manager under Cameras, then press Rescan.';
+  else if(liveDevs.some(d=>d.noId))note='The computer is hiding the capture devices until camera use is allowed. Press Rescan; if it stays like this, open the camera privacy settings.';
+  if(ask||!liveDevs.length||note)mvvErr=note}
+ catch(e){const m=capMsg(e,'');liveErr=m;if(isBooth())mvvErr=m;capDiag='Rescan stopped: '+(e.name||'')+' '+(e.message||'')}
  CAP.scanning=false;render()}
 function liveDrop(){if(liveVid){liveVid.srcObject=null;liveVid.remove()}liveVid=null;if(liveCur)capClose(liveCur,'live');liveCur=''}
 function liveStop(){liveDrop()}
@@ -1121,9 +1165,9 @@ function pMvv(){if(!HOSTED)return '';
    <select id="mvvq" aria-label="Quality">${Object.entries(MVV_Q).map(([k,v])=>`<option value="${k}" ${pr.q===k?'selected':''}>Quality: ${esc(v.l)}</option>`).join('')}</select>
    <button data-act="mvvsend" class="${pr.send?'on-green':''}" aria-pressed="${pr.send}">Send to phones & computers: ${pr.send?'On':'Off'}</button></div>
   ${mvvVid?`<p class="hint" style="margin:6px 0 0">${esc((liveDevs.find(d=>d.id===mvvCur)||{}).label||'Capture device')} · ${esc(capDesc(mvvVid.srcObject))}</p>`:''}
-  ${mvvErr?`<p class="hint" style="color:#ff8a8e">${esc(mvvErr)}</p>`:''}${mvvWarn?`<p class="hint" style="color:#ffd27a">${esc(mvvWarn)}</p>`:''}
+  ${mvvErr?`<p class="hint" style="color:#ff8a8e">${esc(mvvErr)}</p>`:''}${capDiag&&!mvvVid?`<p class="hint" style="margin:0">${esc(capDiag)}</p>`:''}${mvvWarn?`<p class="hint" style="color:#ffd27a">${esc(mvvWarn)}</p>`:''}
   ${mvvOther?'<p class="hint">Another window on this computer (for example Chrome) is already sending the multiview to phones and computers, so this one only shows it here.</p>':''}
-  ${privacy&&window.gsapp&&gsapp.openCameraPrivacy?'<p class="hint">The computer blocks cameras for desktop apps. <button data-act="mvvpriv">Open camera privacy settings</button></p>':''}
+  ${(privacy||(!liveDevs.length&&capDiag))&&window.gsapp&&gsapp.openCameraPrivacy?`<p class="hint">${privacy?'The computer blocks cameras for desktop apps.':'Check the computer lets desktop apps use cameras.'} <button data-act="mvvpriv">Open camera privacy settings</button></p>`:''}
   <div id="mvvbox">${mvvVid?'':`<div class="empty">Plug the switcher's <b>multiview HDMI output</b> into a USB capture device on this computer, then pick it above.</div>`}</div>
   <p class="hint" style="margin:8px 0 0">Phones and other computers connected to this booth computer see this picture automatically while it's on.${isWinApp()?` Still not working in the app? Open <b>http://localhost:${location.port||8733}</b> in Chrome on this computer instead (turn the capture off here first).`:''}</p>
   ${isWinApp()?`<p class="hint" style="margin:6px 0 0"><button data-act="mvvcompat" title="Uses the older Windows capture method. The app restarts.">Compatibility mode: ${info.compat?'On':'Off'}</button> For capture devices that show a gray or black picture, or won't open, in the app.</p>`:''}</section>`}
@@ -1190,6 +1234,63 @@ function recClick(e){const b=e.target.closest('button,input[type=checkbox]');if(
 function recChange(e){const t=e.target;if(t.id==='recsort'){recSort=t.value;recRender()}if(t.id==='recorg')apiCmd({type:'recSettings',organize:t.checked}).then(r=>{if(r&&!r.ok&&r.error)alert(r.error)})}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&recOpen){recOpen=false;recRender()}});
 
+/* ---------- People: each person has their own preset of how the screen looks ----------
+   Kept on the booth computer, so anyone can load their preset on any screen. Only the admin sets PINs. */
+let peopleInfo=null,me=null,adminPin='',personT=null;
+try{const v=JSON.parse(localStorage.getItem('gsr-person')||'null');if(v&&v.id)me={id:v.id,name:v.name||'',pin:''}}catch(e){}
+const personSet=v=>{me=v;try{localStorage.setItem('gsr-person',JSON.stringify(v?{id:v.id,name:v.name}:null))}catch(e){}};
+const pinInfo=id=>((peopleInfo&&peopleInfo.people)||[]).find(p=>p.id===id);
+// A small box to type a PIN (the desktop app has no prompt())
+function askText(title,{pin=true,value='',hint=''}={}){return new Promise(res=>{const d=document.createElement('div');d.className='pinpop';
+ d.innerHTML=`<form><b>${esc(title)}</b>${hint?`<span class="hint">${esc(hint)}</span>`:''}<input ${pin?'type="password" inputmode="numeric" autocomplete="off" maxlength="8"':'type="text" maxlength="30" style="letter-spacing:0;font-size:18px"'} value="${esc(value)}" aria-label="${esc(title)}"><div class="row" style="justify-content:flex-end;gap:6px"><button type="button" data-x="1">Cancel</button><button type="submit" class="on-green">OK</button></div></form>`;
+ document.body.appendChild(d);const inp=d.querySelector('input');setTimeout(()=>inp.focus(),30);
+ const end=v=>{d.remove();res(v)};d.querySelector('[data-x]').onclick=()=>end(null);d.addEventListener('keydown',e=>{if(e.key==='Escape')end(null)});
+ d.querySelector('form').onsubmit=e=>{e.preventDefault();end(inp.value.trim())}})}
+function peopleHtml(){if(!HOSTED||!peopleInfo)return '';const list=peopleInfo.people||[];
+ return `<h3>WHO'S USING THIS SCREEN</h3><div class="people">
+  <div class="row" style="gap:6px"><select id="personsel" style="flex:1 1 180px" aria-label="Person"><option value="">${me?'Nobody (keep this screen\'s layout)':'Pick your name…'}</option>${list.map(p=>`<option value="${esc(p.id)}" ${me&&me.id===p.id?'selected':''}>${esc(p.name)}${p.hasPin?' 🔒':''}</option>`).join('')}</select></div>
+  ${me?`<p class="hint" style="margin:4px 0">Changes to this screen are saved to <b>${esc(me.name)}</b>'s preset by themselves.${pinInfo(me.id)&&pinInfo(me.id).hasPin&&!me.pin?' <button data-act="personsave">Enter PIN to keep saving</button>':''}</p>`:''}
+  <div class="row" style="gap:6px;margin-top:6px"><input type="text" id="newperson" maxlength="30" placeholder="New person's name" style="flex:1 1 140px" aria-label="New person's name"><button data-act="personadd">Add person</button></div>
+  <p class="hint" style="margin:4px 0">A new person starts with this screen's layout.</p>
+  ${adminPin?`<h3>ADMIN</h3>${list.map(p=>`<div class="prow"><span>${esc(p.name)}${p.hasPin?' 🔒':''}</span><button data-act="adminsetpin" data-id="${esc(p.id)}">${p.hasPin?'Change PIN':'Set PIN'}</button>${p.hasPin?`<button data-act="adminclear" data-id="${esc(p.id)}">Remove PIN</button>`:''}<button data-act="adminrename" data-id="${esc(p.id)}">Rename</button><button data-act="adminremove" data-id="${esc(p.id)}" class="ftb">Delete</button></div>`).join('')||'<p class="hint">No people yet.</p>'}
+   <div class="row" style="gap:6px;margin-top:6px"><button data-act="adminchange">Change admin PIN</button><button data-act="adminlock">Lock admin</button></div>`
+  :`<div class="row" style="gap:6px"><button data-act="adminopen">${peopleInfo.hasAdmin?'Admin (PINs)…':'Set up admin PIN…'}</button></div>`}</div>`}
+async function personPick(id){if(!id){personSet(null);render();return}
+ const info=pinInfo(id);let r=await apiCmd({type:'people',op:'load',id}),pin='';
+ if(r&&r.needPin){pin=await askText('PIN for '+((info&&info.name)||'this person'));if(pin===null){render();return}r=await apiCmd({type:'people',op:'load',id,pin})}
+ if(!r||!r.ok){alert((r&&r.error)||'Could not load that preset.');render();return}
+ personSet({id,name:r.name,pin});
+ if(r.layout){SCREEN_KEYS.forEach(k=>{if(r.layout[k]!==undefined)L[k]=JSON.parse(JSON.stringify(r.layout[k]))});L.order=[...L.order.filter(p=>PANELS[p]),...DEF.order.filter(p=>!L.order.includes(p))];keep()}
+ else personSaveNow(false);render()}
+async function personAdd(){const el=$('newperson'),name=el?el.value.trim():'';if(!name){alert('Type the person\'s name first.');return}
+ const r=await apiCmd({type:'people',op:'add',name,layout:screenPart()});if(!r||!r.ok){alert((r&&r.error)||'Could not add.');return}personSet({id:r.id,name,pin:''});render()}
+function personAutoSave(){if(!me||!HOSTED)return;clearTimeout(personT);personT=setTimeout(()=>personSaveNow(false),800)}
+async function personSaveNow(ask){if(!me)return;const info=pinInfo(me.id);if(info&&info.hasPin&&!me.pin){if(!ask)return;const pin=await askText('PIN for '+me.name);if(pin===null)return;me.pin=pin}
+ const r=await apiCmd({type:'people',op:'save',id:me.id,pin:me.pin,layout:screenPart()});if(r&&r.wrongPin){me.pin='';alert(r.error);render()}else if(r&&!r.ok&&r.error&&ask)alert(r.error);else if(ask)render()}
+async function adminOpen(){if(!peopleInfo.hasAdmin){const a=await askText('Choose an admin PIN',{hint:'4 to 8 digits. Only you should know it.'});if(!a)return;const b=await askText('Type it again');if(a!==b){alert('Those didn\'t match.');return}
+  const r=await apiCmd({type:'people',op:'setAdmin',newPin:a});if(!r||!r.ok){alert((r&&r.error)||'Could not set it.');return}adminPin=a;render();return}
+ const a=await askText('Admin PIN');if(!a)return;const r=await apiCmd({type:'people',op:'checkAdmin',adminPin:a});if(!r||!r.ok){alert((r&&r.error)||'Wrong admin PIN.');return}adminPin=a;render()}
+async function adminPerson(op,id){const p=pinInfo(id);if(!p)return;const c={type:'people',op,id,adminPin};
+ if(op==='setPin'){const a=await askText('New PIN for '+p.name,{hint:'4 to 8 digits.'});if(!a)return;c.pin=a}
+ if(op==='rename'){const n=await askText('New name for '+p.name,{pin:false,value:p.name});if(!n)return;c.name=n}
+ if(op==='remove'&&!confirm('Delete '+p.name+'\'s preset?'))return;if(op==='clearPin'&&!confirm('Remove '+p.name+'\'s PIN?'))return;
+ const r=await apiCmd(c);if(!r||!r.ok){alert((r&&r.error)||'Could not do that.');if(r&&r.wrongPin)adminPin='';render();return}
+ if(op==='remove'&&me&&me.id===id)personSet(null);if(op==='rename'&&me&&me.id===id)personSet({...me,name:c.name});render()}
+async function adminChange(){const a=await askText('New admin PIN',{hint:'4 to 8 digits.'});if(!a)return;const b=await askText('Type it again');if(a!==b){alert('Those didn\'t match.');return}
+ const r=await apiCmd({type:'people',op:'setAdmin',adminPin,newPin:a});if(!r||!r.ok){alert((r&&r.error)||'Could not change it.');return}adminPin=a;alert('Admin PIN changed.')}
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='personsel'){personPick(t.value);return}
+ if(t.dataset&&t.dataset.pnum){const p=t.dataset.pnum,n=Math.max(1,Math.min(L.order.length,parseInt(t.value,10)||1)),o=L.order.filter(x=>x!==p);o.splice(n-1,0,p);L.order=o;keep();render()}});
+/* ---------- Drag a panel by its ⠿ handle to put it somewhere else on the page ---------- */
+let pdrag=null;
+document.addEventListener('pointerdown',e=>{const h=e.target.closest&&e.target.closest('.pdrag');if(!h)return;e.preventDefault();pdrag={p:h.dataset.pdrag,over:null,after:false};document.body.classList.add('pdragging');const sec=h.closest('section');if(sec)sec.classList.add('dragsrc')});
+document.addEventListener('pointermove',e=>{if(!pdrag)return;const el=document.elementFromPoint(e.clientX,e.clientY),sec=el&&el.closest('#app section[data-p]');
+ document.querySelectorAll('section.dropb,section.dropa').forEach(x=>x.classList.remove('dropb','dropa'));if(!sec||sec.dataset.p===pdrag.p){pdrag.over=null;return}
+ const r=sec.getBoundingClientRect();pdrag.over=sec.dataset.p;pdrag.after=e.clientX>r.left+r.width/2;sec.classList.add(pdrag.after?'dropa':'dropb')});
+const pdragEnd=()=>{if(!pdrag)return;const d=pdrag;pdrag=null;document.body.classList.remove('pdragging');
+ if(d.over){const o=L.order.filter(x=>x!==d.p);o.splice(o.indexOf(d.over)+(d.after?1:0),0,d.p);L.order=o;keep()}render()};
+document.addEventListener('pointerup',pdragEnd);document.addEventListener('pointercancel',pdragEnd);
+
 function render(){if(typeof msHeld!=='undefined'&&msHeld>=0){render.later=true;return}render.later=false;keepTyping(renderNow);liveAttach();mvvAttach()}
 function renderNow(){if(!sw){renderConnectNow();return}
  $('demobadge').style.display=sw.real?'none':'';$('log').style.display=showLog()?'':'none';
@@ -1205,7 +1306,8 @@ function renderNow(){if(!sw){renderConnectNow();return}
   return `<div class="float" data-float="${p}" role="dialog" aria-label="${PANELS[p]}" style="left:${x}px;top:${y}px;width:${w}px;${f.h?'height:'+f.h+'px;':''}z-index:${10+(f.z||0)}">
   <div class="fbar" data-drag="${p}"><span>${PANELS[p]} · drag here to move</span><button class="pop" data-dock="${p}">Dock</button></div>${PANEL_FN[p]()}</div>`}).join('');
  if(!narrow)document.querySelectorAll('#app section[data-p]').forEach(sec=>{const ph=sec.querySelector('.ph'),p=sec.dataset.p;if(!ph)return;
-  const bt=document.createElement('button');bt.className='pop';bt.dataset.pop=p;bt.textContent='Pop out';bt.setAttribute('aria-label','Pop out '+PANELS[p]);ph.appendChild(bt)});
+  const bt=document.createElement('button');bt.className='pop';bt.dataset.pop=p;bt.textContent='Pop out';bt.setAttribute('aria-label','Pop out '+PANELS[p]);ph.appendChild(bt);
+  const h=document.createElement('button');h.className='pdrag';h.dataset.pdrag=p;h.textContent='⠿';h.title='Drag to move this panel';h.setAttribute('aria-label','Move '+PANELS[p]+' (drag), or use Layout to number the panels');ph.insertBefore(h,ph.firstChild)});
  bindInputs();renderDrawer();updMeters()}
 
 function updMeters(){if(!sw)return;sw.s.meters.forEach((v,i)=>{const m=$('m'+i);if(m)m.style.height=v+'%'});
@@ -1243,13 +1345,19 @@ function renderDrawer(){const d=$('drawer');if(!drawerOpen||!sw){d.innerHTML='';
  if(drawerMode==='cams'){renderCams(d);return}
  const seg=(key,opts)=>`<div class="seg">${opts.map(([v,lab])=>`<button data-set="${key}" data-v="${v}" class="${String(L[key])===String(v)?'on-white':''}">${lab}</button>`).join('')}</div>`;
  d.innerHTML=`<aside class="drawer" aria-label="Layout settings"><div class="ph"><h2>Layout</h2><button data-act="layout">Close</button></div>
- <p class="hint">Saved on this device for ${esc(dev.name)} (${esc(dev.ip)}).</p>
- <h3>PANELS · SHOW, HIDE, MOVE</h3>
+ <p class="hint">Saved on this screen only, for ${esc(dev.name)} (${esc(dev.ip)}). Other screens keep their own layout.</p>
+ ${peopleHtml()}
+ <h3>PANELS · ORDER, SHOW, HIDE</h3>
+ <p class="hint">Type a number to move a panel there (the others move down), or drag a panel by its ⠿ handle on the page.</p>
  ${L.order.map((p,i)=>`<div class="opt"><span>${PANELS[p]}</span><div class="seg">
-  <button data-move="${p}" data-d="-1" aria-label="Move ${PANELS[p]} up" ${i===0?'disabled':''}>↑</button><button data-move="${p}" data-d="1" aria-label="Move ${PANELS[p]} down">↓</button>
+  <input type="number" class="pnum" data-pnum="${p}" min="1" max="${L.order.length}" value="${i+1}" aria-label="Position of ${PANELS[p]}">
+  <button data-move="${p}" data-d="-1" aria-label="Move ${PANELS[p]} up" ${i===0?'disabled':''}>↑</button><button data-move="${p}" data-d="1" aria-label="Move ${PANELS[p]} down" ${i===L.order.length-1?'disabled':''}>↓</button>
   <button data-hide="${p}" class="${L.hide[p]?'':'on-green'}">${L.hide[p]?'Hidden':'Shown'}</button>${(HOSTED?isPoppedOut(p):L.float[p])?`<button data-dock="${p}">Dock</button>`:''}</div></div>`).join('')}
  <p class="hint">${HOSTED?'Pop out opens a panel in its own window: drag it to another monitor and size it as you like. The desktop app remembers where each window goes.':'Use Pop out on any panel to float it. Drag it by its top bar and resize it from the bottom-right corner.'} On a phone, panels always stay docked.</p>
  <h3>SWITCHING STYLE</h3>${seg('bus',[['two','Program + Preview rows'],['one','Preview row + CUT only']])}
+ <div class="opt"><span>Direction</span>${seg('vert',[[false,'Horizontal'],[true,'Vertical']])}</div>
+ <p class="hint">Vertical puts Program on the left and Preview on the right, one row per input.</p>
+ <h3>AUDIO</h3>${seg('audio',[['compact','Small, full width'],['large','Large']])}
  <div class="opt"><span>Preview row on top</span>${seg('pvwTop',[[false,'No'],[true,'Yes']])}</div>
  <h3>FIT TO SCREEN</h3><div class="seg">${ZOOMS.map(z=>`<button data-act="zoom" data-v="${z}" class="${zoomNow()===z?'on-white':''}">${Math.round(z*100)}%</button>`).join('')}</div>
  <p class="hint">Makes everything smaller or bigger on this screen only. Keyboard: Ctrl and + or −, Ctrl 0 for 100%.</p>
@@ -1350,7 +1458,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'mvsrc':{const v=b.dataset.v;sw.send('multiViewWindow','set',[mvSel,isNaN(v)?v:+v]);break}
   case'mvmeter':sw.send('meterEnable','set',[mvSel,s.meter[s.mvLayout+':'+mvSel]?0:1]);break;
   case'mvmark':sw.send('marker','set',[mvSel,s.marker[s.mvLayout+':'+mvSel]?0:1]);break;
-  case'mstpl':msLastName=((sw.real?MS_TEMPLATES:s.ms)[i]||{}).name||'';if(sw.real){const cur=s.ms[0].wins;msApply({name:MS_TEMPLATES[i].name,wins:MS_TEMPLATES[i].wins.map((w,k)=>({...cur[k],x:w.x,y:w.y,size:w.size,on:w.on,crop:{...w.crop}}))},0);break}
+  case'mstpl':msLastName=((sw.real?MS_TEMPLATES:s.ms)[i]||{}).name||'';msCur={kind:'tpl',i,name:msLastName};if(sw.real){const ov=msTplOver()[MS_TEMPLATES[i].name];if(ov){msApply({name:MS_TEMPLATES[i].name,wins:JSON.parse(JSON.stringify(ov))},0);break}const cur=s.ms[0].wins;msApply({name:MS_TEMPLATES[i].name,wins:MS_TEMPLATES[i].wins.map((w,k)=>({...cur[k],x:w.x,y:w.y,size:w.size,on:w.on,crop:{...w.crop}}))},0);break}
    msSel=0;sw.send('multiSourceTemplate','set',[i]);break;
   case'mswin':msSel=i;render();break;
   case'mssrc':sw.send('multiSourceWindowSource','set',[msSel,+b.dataset.v]);break;
@@ -1360,15 +1468,21 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
    ['l','r','t','b'].forEach((c,k)=>sw.send(MSF['crop.'+c],'set',[msSel,sh.c[k]]));sw.send(MSF.radius,'set',[msSel,sh.r]);
    if(sh.max&&w.size>sh.max)sw.send(MSF.size,'set',[msSel,60]);break}
   case'mslock':{const l=msLocks().slice();l[i]=!l[i];for(let k=0;k<4;k++)l[k]=!!l[k];save('gsr-mslocks',l);render();break}
-  case'mseye':sw.send('multiSourceWindowEnable','set',[i,s.ms[s.msTpl].wins[i].on?0:1]);break;
+  case'mseye':if(msLocked(i)){clearTimeout(msLockFlashT);msLockFlash=i;render();msLockedNote();msLockFlashT=setTimeout(()=>{msLockFlash=null;render()},3500);break}sw.send('multiSourceWindowEnable','set',[i,s.ms[s.msTpl].wins[i].on?0:1]);break;
   case'msfill':if(msLocked(msSel)){msLockedNote();break}sw.send('multiSourceWindowXPosition','set',[msSel,0]);sw.send('multiSourceWindowYPosition','set',[msSel,0]);sw.send('multiSourceWindowSize','set',[msSel,100]);['l','r','t','b'].forEach(c=>sw.send(MSF['crop.'+c],'set',[msSel,0]));break;
   case'mson':sw.send('multiSourceWindowEnable','set',[msSel,s.ms[s.msTpl].wins[msSel].on?0:1]);break;
-  case'msrestore':sw.send('multiSourceTemplateRestore','set',[]);break;
   case'msplace':sw.send('multiSourcePlaceIn','set',[b.dataset.v]);break;
-  case'mssave':{const n=($('presetname').value.trim()||s.ms[s.msTpl].name).slice(0,28);
-   if(msFolder()){const L={name:n,wins:JSON.parse(JSON.stringify(s.ms[s.msTpl].wins))};apiCmd({type:'layoutSave',name:n,text:JSON.stringify(msExportObj([L]),null,2)}).then(r=>{msImportMsg=r&&r.ok?'Saved “'+n+'” to the layouts folder.':'Could not save: '+((r&&r.error)||'no answer from the booth computer');render()});$('presetname').value='';break}
-   const ps=msPresets();
-   ps.push({name:n,wins:JSON.parse(JSON.stringify(s.ms[s.msTpl].wins))});save('gsr-mspresets',ps);logRaw('<b>saved</b> layout “'+esc(n)+'” on this device');render();break}
+  case'mssave':{const typed=$('presetname').value.trim().slice(0,28),wins=JSON.parse(JSON.stringify(s.ms[s.msTpl].wins)),cur=msCur;
+   // Saves over the layout you're on: one of your ★ layouts, or a built-in template. Type a name to save a new one instead.
+   const done=m=>{msImportMsg=m;$('presetname').value='';render()};
+   if(!typed&&cur&&cur.kind==='tpl'){const o={...msTplOver()};o[cur.name]=wins;save('gsr-tplover',o);if(!sw.real){/* the switcher keeps template changes itself */}done('Saved over “'+cur.name+'”. Restore template puts it back to normal.');break}
+   const n=typed||(cur&&cur.kind==='mine'?cur.name:'')||s.ms[s.msTpl].name;
+   if(msFolder()){apiCmd({type:'layoutSave',name:n,text:JSON.stringify(msExportObj([{name:n,wins}]),null,2)}).then(r=>{msCur={kind:'mine',name:n};done(r&&r.ok?'Saved “'+n+'” to the layouts folder.':'Could not save: '+((r&&r.error)||'no answer from the booth computer'))});break}
+   const ps=msPresets().slice(),k=ps.findIndex(p=>p.name===n);
+   if(k>=0)ps[k]={...ps[k],name:n,wins};else ps.push({name:n,wins});save('gsr-mspresets',ps);msCur={kind:'mine',name:n};done(k>=0?'Saved over “'+n+'”.':'Saved “'+n+'”.');break}
+  case'msrestore':{const name=(msCur&&msCur.kind==='tpl'&&msCur.name)||s.ms[s.msTpl].name,o={...msTplOver()};if(o[name]){delete o[name];save('gsr-tplover',o)}
+   if(!sw.real){sw.send('multiSourceTemplateRestore','set',[]);break}
+   const i=MS_TEMPLATES.findIndex(t=>t.name===name);if(i>=0){const cur=s.ms[0].wins;msApply({name,wins:MS_TEMPLATES[i].wins.map((w,k)=>({...cur[k],x:w.x,y:w.y,size:w.size,on:w.on,crop:{...w.crop}}))},0)}msImportMsg='“'+name+'” is back to normal.';render();break}
   case'msundo':msStep(true);break;
   case'msredo':msStep(false);break;
   case'scrun':runScene(scenes()[i]);break;
@@ -1383,7 +1497,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'msexport':{const ps=msPresets(),list=i>=0?[ps[i]].filter(Boolean):ps;if(!list.length)break;msExport(list,i>=0?list[0].name:'GoStream Remote layouts');break}
   case'msunhide':save('gsr-mshidden',[]);render();break;
   case'msdelp':{const ps=msPresets();ps.splice(i,1);save('gsr-mspresets',ps);render();break}
-  case'msload':case'msanim':{const p=msPresets()[i];if(p)msLastName=p.name;if(p)msApply(p,a==='msanim'?+load('gsr-animdur',1.5):0);break}
+  case'msload':case'msanim':{const p=msPresets()[i];if(p){msLastName=p.name;msCur={kind:'mine',name:p.name}}if(p)msApply(p,a==='msanim'?+load('gsr-animdur',1.5):0);break}
   case'track':{const c=curCam();setTracking(c,!c.tracking);render();break}
   case'subj':visca(V.subject(i),{2:'pick person left',3:'pick person right',4:'lock on person'}[i]);break;
   case'fmode':{const c=curCam(),m=b.dataset.v;c.focus=m;keepCams();visca(m==='manual'?V.mf():V.af(),m==='manual'?'manual focus':'auto focus');render();break}
@@ -1396,7 +1510,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'recopen':recOpen=true;recIp='';recRender();if(recInfo&&!recInfo.catalog.at&&!recInfo.catalog.scanning&&boothStatus&&boothStatus.ip)apiCmd({type:'recScan',ip:boothStatus.ip});break;
   case'layout':drawerMode='layout';drawerOpen=!drawerOpen;if(!drawerOpen)editNames=false;render();break;
   case'names':editNames=!editNames;drawerOpen=false;render();break;
-  case'reset':L={...DEF,names:{},audioNames:{},presets:{},hide:{},float:{}};keep();render();break;
+  case'swvert':L.vert=!L.vert;keep();render();break;
+  case'audiosize':L.audio=L.audio==='large'?'compact':'large';keep();render();break;
+  case'personadd':personAdd();break;
+  case'personsave':personSaveNow(true);break;
+  case'adminopen':adminOpen();break;case'adminlock':adminPin='';render();break;
+  case'adminsetpin':adminPerson('setPin',b.dataset.id);break;case'adminclear':adminPerson('clearPin',b.dataset.id);break;
+  case'adminrename':adminPerson('rename',b.dataset.id);break;case'adminremove':adminPerson('remove',b.dataset.id);break;
+  case'adminchange':adminChange();break;
+  case'reset':if(!confirm('Put this screen\'s layout back to normal? (Only this screen. Source names stay.)'))break;L={...L,...JSON.parse(JSON.stringify(pick(DEF,SCREEN_KEYS))),order:[...DEF.order],hide:{},float:{}};keep();render();break;
   case'rename':{const span=b.querySelector('span');if(!span||!b.isConnected)break;const inp=document.createElement('input');inp.type='text';inp.value=srcName(i);inp.setAttribute('aria-label','Name for '+sw.m.src[i]);
    inp.style.cssText='width:100%;min-height:36px';span.replaceWith(inp);inp.focus();inp.select();
    let fin=false;const done=()=>{if(fin)return;fin=true;const v=inp.value.trim();if(v&&v!==sw.m.src[i])L.names[i]=v.slice(0,24);else delete L.names[i];keep();render()};

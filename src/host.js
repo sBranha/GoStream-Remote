@@ -28,6 +28,7 @@ const cameras = require('./cameras');
 const gsp = require('./gsp');
 const { createLayouts } = require('./layouts');
 const { createRecordings } = require('./recordings');
+const { createPeople } = require('./people');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -127,7 +128,16 @@ function createHost(opts) {
   // ---------- events to every screen ----------
   function broadcast(event, data) {
     const msg = 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n';
-    clients.forEach((res) => res.write(msg));
+    clients.forEach((res) => {
+      // A screen that stopped reading (e.g. a phone that went to sleep) must not fill this computer's memory:
+      // drop it when too much is waiting; it reconnects by itself when it wakes up.
+      if (res.writableLength > 2 * 1024 * 1024) {
+        clients.delete(res);
+        res.destroy();
+        return;
+      }
+      res.write(msg);
+    });
   }
   switcher.on('message', (m) => broadcast('gsp', m));
   switcher.on('status', (s) => {
@@ -156,6 +166,9 @@ function createHost(opts) {
   const recordings = opts.recSettingsFile
     ? createRecordings({ settingsFile: opts.recSettingsFile, defaultDest: opts.downloadsDir || '', broadcast: (e, d) => broadcast(e, d), switcherBusy, makeClient: opts.makeFtpClient })
     : null;
+
+  // People: each person's own preset, with PINs only the admin sets (event 'people')
+  const people = opts.peopleFile ? createPeople({ file: opts.peopleFile, broadcast: (e, d) => broadcast(e, d) }) : null;
 
   /** Simple state for tally lights and other tools (Companion, scripts). */
   function simpleState() {
@@ -267,8 +280,9 @@ function createHost(opts) {
     fs.readFile(file, (err, data) => (err ? send(res, 404, { error: 'not found' }) : send(res, 200, data, type)));
   }
 
-  async function runCommand(cmd, local) {
+  async function runCommand(cmd, local, who) {
     if (/^rec[A-Z]/.test(cmd.type)) return recCommand(cmd, local);
+    if (cmd.type === 'people') return people ? people.command(cmd, who || 'local') : { ok: false, error: 'Presets are kept on the booth computer.' };
     switch (cmd.type) {
       case 'gsp': {
         if (typeof cmd.id !== 'string' || !/^[A-Za-z0-9_]{1,60}$/.test(cmd.id)) return { ok: false, error: 'bad id' };
@@ -408,6 +422,7 @@ function createHost(opts) {
       res.write('event: status\ndata: ' + JSON.stringify(switcher.status()) + '\n\n');
       res.write('event: video\ndata: ' + JSON.stringify(videoStatus()) + '\n\n');
       if (recordings) res.write('event: rec\ndata: ' + JSON.stringify(recordings.state()) + '\n\n');
+      if (people) res.write('event: people\ndata: ' + JSON.stringify(people.view()) + '\n\n');
       switcher.snapshot().forEach((m) => res.write('event: gsp\ndata: ' + JSON.stringify(m) + '\n\n'));
       clients.add(res);
       const ping = setInterval(() => res.write(': ping\n\n'), 15000);
@@ -478,7 +493,7 @@ function createHost(opts) {
           return send(res, 400, { error: 'bad json' });
         }
         if (!cmd || typeof cmd.type !== 'string') return send(res, 400, { error: 'bad command' });
-        send(res, 200, await runCommand(cmd, isLoopback(req)));
+        send(res, 200, await runCommand(cmd, isLoopback(req), req.socket.remoteAddress || ''));
       });
       return;
     }

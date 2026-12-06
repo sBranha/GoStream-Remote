@@ -1,4 +1,15 @@
-GoStream Remote 1.5.9 (test build)
+GoStream Remote 1.5.10 (test build)
+
+**New in 1.5.10**
+- **Windows 1, 2, 3, 4** in order in Multi Source. A **locked** window's eye button is grayed out and can't hide or show it.
+- **Save over:** on the Saved tab, the button now saves over the layout you're on, including built-in templates. **Restore template** puts a template back to normal. Type a name to save a new one instead.
+- **Vertical switching:** press **Vertical** on the Program panel for one panel with Program on the left and Preview on the right, one row per input.
+- **Audio:** smaller faders across the whole screen. **Bigger** switches back.
+- **Move panels:** drag a panel by its ⠿ handle, or number the panels in **Layout** (type 1 and that panel goes first).
+- **Each screen keeps its own layout:** the booth and the tech room no longer change each other.
+- **People:** in **Layout**, add each person and pick your name to load your own setup on any screen. The admin can give people a PIN.
+- **Capture devices:** Rescan always says what it found or why it couldn't, instead of doing nothing.
+
 
 **Fixed in 1.5.9: multiview capture in the Windows app.** The Multiview panel now finds capture devices on its own, notices when one is plugged in or unplugged, and reconnects to the one you picked. It tries 1080p, then 720p, if a size doesn't work. New **Rescan** and **Retry** buttons. Instead of a gray screen you get a plain explanation: device busy in another program (like Chrome or OBS), not plugged in, blocked by the computer's privacy settings, or a blank picture (check the switcher's HDMI output is set to Multiview). On Windows there's a **Compatibility mode** button for capture devices that still show gray or won't open. Chrome on the booth computer still works as before.
 

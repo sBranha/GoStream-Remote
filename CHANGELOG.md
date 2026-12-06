@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.10 (test build)
+- Multi Source window list in order 1, 2, 3, 4 (was 4 → 1). A locked window's eye button is grayed out and does nothing; pressing it shows "Window N is locked".
+- Save over: the Saved tab's button saves over the layout you're on (your ★ layout, or the built-in template via a shared override `gsr-tplover`); typing a name saves a new one; Restore template removes the override. Scenes use the override too.
+- Vertical switching (L.vert): one panel, Program column left, Preview column right, one row per input; toggle in the panel header and in Layout.
+- Audio: small faders across the full width (default), "Bigger" button / Layout setting for the old size.
+- Panels: drag by the ⠿ handle; Layout has a position number per panel (type 1 and it goes first, the rest move down).
+- Each screen keeps its own layout (gsr-screen-<ip> in localStorage, never shared); source names stay shared.
+- People (src/people.js): named presets stored on the booth computer, loaded on any screen; optional PIN per person, set only by the admin (admin PIN); PINs salted+hashed, never sent to screens, 5 wrong tries = 30 s wait. Auto-saves the person's preset when they change the layout.
+- Capture: Rescan never hangs or stays silent: 6–12 s timeouts on device list / permission / open, devices listed even when Windows hides names or IDs, a "Found N video devices · camera access …" line, and privacy-settings button when nothing is found.
+- Booth server drops screens that stop reading events (>2 MB waiting) instead of buffering forever.
+
 ## 1.5.9 (test build)
 - Multiview / live-picture capture (ui/index.html): one shared getUserMedia stream per device (capOpen/capClose), so the Multiview panel and the Multi Source live picture never open the same device twice. Mode ladder 1080p30 → 1080p → 720p30 → 720p → device default. Errors mapped by name (NotAllowed/privacy, NotFound, NotReadable/TrackStart = busy in another program, Overconstrained, Abort). devicechange listener: re-enumerates, reconnects the saved device when it's plugged back in; track `ended` → "disconnected, reconnects on its own". Rescan and Retry buttons. Saved device shown as "(not plugged in)" while missing. Frame watchdog (requestVideoFrameCallback + 32×18 luma sample): "no picture" and "blank picture, check the HDMI output is set to Multiview" hints. Status line: device · resolution · fps.
 - Electron (src/main.js): permission handlers accept media only from this computer's own pages (127.0.0.1 / localhost / [::1]), using requestingUrl, securityOrigin or the page URL; video only, never microphone. New IPC capture:info (platform, OS camera access status), capture:openPrivacy (Windows/macOS camera privacy page), capture:setCompat (Windows Compatibility mode: --force-directshow and MediaFoundationD3D11VideoCapture off, app restarts).

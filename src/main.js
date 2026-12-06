@@ -239,6 +239,7 @@ async function startHost() {
     layoutsDir: path.join(app.getPath('documents'), 'GoStream Remote', 'Layouts'),
     openFolder: (dir) => shell.openPath(dir),
     recSettingsFile: path.join(app.getPath('userData'), 'recordings.json'),
+    peopleFile: path.join(app.getPath('userData'), 'people.json'),
     downloadsDir: path.join(app.getPath('videos'), 'GoStream Recordings'),
     pickFolder: async (current) => {
       const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, {
