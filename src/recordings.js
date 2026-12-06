@@ -1,0 +1,518 @@
+'use strict';
+/*
+ * Recording Manager (booth computer only). Copies finished recordings off the switcher's SD card
+ * or SSD over the local network with FTP, so nobody has to pull the drive out.
+ *
+ *  - Everything happens here on the booth computer. Phones and other computers only send
+ *    requests through the booth; they never talk FTP and never see an FTP password.
+ *  - READ-ONLY on the switcher: browse and download only (see ftp.js). Nothing is ever deleted,
+ *    renamed or written there.
+ *  - Downloads go to "<name>.part" first, are checked (byte count, and the basic MP4/MOV structure),
+ *    and only then get their real name. A cut-off download resumes from where it stopped when the
+ *    file on the switcher hasn't changed.
+ *  - Never overwrites a file: a finished copy of the same size is skipped, anything else gets " (2)".
+ *  - Won't download while that switcher is recording or streaming.
+ */
+const fs = require('fs');
+const path = require('path');
+const { FtpClient } = require('./ftp');
+
+const VIDEO = /\.(mp4|mov|mkv|m4v|ts|avi)$/i;
+const AUDIO = /\.(wav|aac|m4a|mp3)$/i;
+const META = /\.(json|xml|txt|csv|log|ini|cfg)$/i;
+const ISO_BOXES = /\.(mp4|mov|m4v|m4a)$/i;
+const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i;
+const LIMITS = { depth: 6, dirs: 400, files: 6000 };
+const FREE_MARGIN = 256 * 1024 * 1024;
+
+/** A file name that is safe on Windows, Mac and Linux. */
+function safeName(n) {
+  let s = String(n || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '').trim();
+  if (!s) s = 'recording';
+  if (RESERVED.test(s)) s = '_' + s;
+  return s.slice(0, 180);
+}
+
+function kindOf(name) {
+  if (VIDEO.test(name)) return 'video';
+  if (AUDIO.test(name)) return 'audio';
+  if (META.test(name)) return 'info';
+  return null;
+}
+
+/** What sort of recording a file is, from where it sits and what it's called. */
+function describe(remotePath) {
+  const parts = remotePath.split('/').filter(Boolean);
+  const name = parts[parts.length - 1] || '';
+  const isoIdx = parts.findIndex((p) => /iso[_ -]?rec/i.test(p));
+  const storage = parts[0] || '';
+  if (isoIdx >= 0 && parts.length > isoIdx + 2) {
+    const session = parts.slice(0, -1).join('/');
+    const label = /pgm|program/i.test(name) ? 'ISO · Program' : 'ISO · Input';
+    return { storage, type: label, iso: true, session, sessionName: parts[parts.length - 2] };
+  }
+  if (isoIdx >= 0) return { storage, type: 'ISO', iso: true, session: parts.slice(0, -1).join('/'), sessionName: parts[parts.length - 2] || 'ISO' };
+  const type = /pgm|program/i.test(name) ? 'Program' : kindOf(name) === 'audio' ? 'Audio' : 'Recording';
+  return { storage, type, iso: false, session: parts.slice(0, -1).join('/'), sessionName: parts[parts.length - 2] || storage };
+}
+
+/** Basic MP4/MOV check: the top-level boxes must add up to the file length, with ftyp and moov present. */
+function checkIsoBoxes(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const size = fs.fstatSync(fd).size;
+    const head = Buffer.alloc(16);
+    let pos = 0;
+    const seen = new Set();
+    let count = 0;
+    while (pos < size) {
+      if (++count > 10000) return { ok: false, why: 'too many boxes' };
+      const n = fs.readSync(fd, head, 0, 16, pos);
+      if (n < 8) return { ok: false, why: 'cut off at byte ' + pos };
+      let len = head.readUInt32BE(0);
+      const type = head.toString('latin1', 4, 8);
+      if (!/^[\x20-\x7e]{4}$/.test(type)) return { ok: false, why: 'unreadable data at byte ' + pos };
+      if (len === 1) {
+        if (n < 16) return { ok: false, why: 'cut off at byte ' + pos };
+        len = Number(head.readBigUInt64BE(8));
+      } else if (len === 0) len = size - pos;
+      if (len < 8) return { ok: false, why: 'bad box size at byte ' + pos };
+      seen.add(type);
+      pos += len;
+    }
+    if (pos !== size) return { ok: false, why: 'the file is shorter than its contents say (cut off)' };
+    if (!seen.has('ftyp') && !seen.has('moov')) return { ok: false, why: 'no video header' };
+    if (!seen.has('moov')) return { ok: false, why: 'no index (moov) — the recording may not have been stopped properly' };
+    return { ok: true, boxes: Array.from(seen) };
+  } catch (e) {
+    return { ok: false, why: e.message };
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+function freeBytes(dir) {
+  try {
+    if (!fs.statfsSync) return null;
+    const s = fs.statfsSync(dir);
+    return Number(s.bavail) * Number(s.bsize);
+  } catch (e) {
+    return null;
+  }
+}
+
+function isoDate(ms) {
+  const d = ms ? new Date(ms) : new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function createRecordings(opts) {
+  const settingsFile = opts.settingsFile;
+  const broadcast = opts.broadcast || (() => {});
+  const makeClient = opts.makeClient || (() => new FtpClient({ timeout: 20000 }));
+  const now = opts.now || (() => Date.now());
+  let settings = { dest: opts.defaultDest || '', organize: true, port: 21, user: '', pass: '' };
+  try {
+    Object.assign(settings, JSON.parse(fs.readFileSync(settingsFile, 'utf8')));
+  } catch (e) {}
+  const saveSettings = () => {
+    if (!settingsFile) return;
+    try {
+      fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
+      fs.writeFileSync(settingsFile, JSON.stringify(settings, null, 1));
+    } catch (e) {}
+  };
+
+  const jobs = [];
+  let nextId = 1;
+  let running = null;
+  let lastSent = 0;
+  let sendTimer = null;
+  let catalog = { ip: '', at: 0, files: [], storages: [], error: '', scanning: false, truncated: false };
+
+  // ---------- what every screen sees (no password, ever) ----------
+  function publicSettings() {
+    return { dest: settings.dest, organize: !!settings.organize, port: settings.port, user: settings.user || '', hasPassword: !!settings.pass };
+  }
+  function jobView(j) {
+    return { id: j.id, ip: j.ip, switcher: j.switcher, path: j.path, name: j.name, size: j.size, bytes: j.bytes, state: j.state, error: j.error, note: j.note,
+      speed: Math.round(j.speed || 0), eta: j.eta, local: j.local, resumed: !!j.resumed, verified: j.verified || '' };
+  }
+  function state() {
+    return { settings: publicSettings(), catalog, jobs: jobs.map(jobView), busy: !!running };
+  }
+  function changed(force) {
+    const t = now();
+    if (force || t - lastSent > 250) {
+      lastSent = t;
+      clearTimeout(sendTimer);
+      sendTimer = null;
+      broadcast('rec', state());
+    } else if (!sendTimer) {
+      sendTimer = setTimeout(() => changed(true), 260);
+      if (sendTimer.unref) sendTimer.unref();
+    }
+  }
+
+  async function connect(ip) {
+    const c = makeClient();
+    await c.connect(ip, settings.port || 21, settings.user || 'anonymous', settings.user ? settings.pass : 'gostream-remote@');
+    return c;
+  }
+
+  // ---------- browsing ----------
+  /** Look through every storage on the switcher (SD card, SSD...) and list the recordings found. */
+  async function scan(ip) {
+    ip = String(ip || '').trim();
+    if (!/^[a-zA-Z0-9.\-:]{1,100}$/.test(ip)) return { ok: false, error: 'No switcher address.' };
+    if (catalog.scanning) return { ok: false, error: 'Already looking.' };
+    catalog = { ip, at: 0, files: [], storages: [], error: '', scanning: true, truncated: false };
+    changed(true);
+    let c;
+    try {
+      c = await connect(ip);
+      const root = await c.list('/');
+      const storages = root.filter((e) => e.type === 'dir' && !/^\./.test(e.name));
+      catalog.storages = storages.map((s) => s.name);
+      // Some switchers put files straight in the root folder
+      const queue = storages.map((s) => ({ dir: '/' + s.name, depth: 1 }));
+      root.filter((e) => e.type === 'file' && kindOf(e.name)).forEach((e) => addFile('/' + e.name, e));
+      let dirs = 0;
+      while (queue.length) {
+        const { dir, depth } = queue.shift();
+        if (++dirs > LIMITS.dirs || catalog.files.length > LIMITS.files) {
+          catalog.truncated = true;
+          break;
+        }
+        let list;
+        try {
+          list = await c.list(dir);
+        } catch (e) {
+          if (e.code === 'ECLOSED' || e.code === 'ETIMEDOUT') throw e;
+          continue; // a folder we can't read: skip it
+        }
+        for (const e of list) {
+          const p = dir + '/' + e.name;
+          if (e.type === 'dir') {
+            if (depth < LIMITS.depth && !/^\./.test(e.name)) queue.push({ dir: p, depth: depth + 1 });
+          } else if (kindOf(e.name)) addFile(p, e);
+        }
+        if (dirs % 5 === 0) changed();
+      }
+      catalog.at = now();
+      return { ok: true, count: catalog.files.length };
+    } catch (e) {
+      catalog.error = friendly(e);
+      return { ok: false, error: catalog.error };
+    } finally {
+      catalog.scanning = false;
+      if (c) c.close();
+      changed(true);
+    }
+  }
+  function addFile(p, e) {
+    const d = describe(p);
+    catalog.files.push({ path: p, name: e.name, size: e.size, mtime: e.mtime, kind: kindOf(e.name), ...d });
+  }
+
+  // ---------- downloading ----------
+  function localPathFor(j) {
+    const base = settings.dest;
+    let dir = base;
+    if (settings.organize) {
+      const rel = j.path.split('/').filter(Boolean).slice(0, -1).map(safeName);
+      dir = path.join(base, safeName(j.switcher || j.ip), isoDate(j.mtime), ...rel);
+    }
+    return path.join(dir, safeName(j.name));
+  }
+  function uniquePath(p) {
+    if (!fs.existsSync(p) && !fs.existsSync(p + '.part')) return p;
+    const ext = path.extname(p);
+    const stem = p.slice(0, p.length - ext.length);
+    for (let i = 2; i < 1000; i++) {
+      const q = stem + ' (' + i + ')' + ext;
+      if (!fs.existsSync(q) && !fs.existsSync(q + '.part')) return q;
+    }
+    throw new Error('Too many copies of ' + path.basename(p));
+  }
+
+  /** Add files to the download queue. files: [{ path, size, mtime }] from the scan */
+  function queue(req) {
+    const ip = String(req.ip || catalog.ip || '').trim();
+    if (!settings.dest) return { ok: false, error: 'Choose a download folder first.' };
+    const list = Array.isArray(req.files) ? req.files : [];
+    if (!list.length) return { ok: false, error: 'Nothing selected.' };
+    let added = 0;
+    let dupes = 0;
+    for (const f of list.slice(0, 2000)) {
+      const p = String(f.path || '');
+      if (!p.startsWith('/') || p.includes('/../') || /[\r\n]/.test(p)) continue;
+      const known = catalog.files.find((x) => x.path === p);
+      if (jobs.some((j) => j.ip === ip && j.path === p && ['queued', 'downloading', 'waiting'].includes(j.state))) {
+        dupes++;
+        continue;
+      }
+      jobs.push({
+        id: nextId++,
+        ip,
+        switcher: safeName(req.switcherName || ip),
+        path: p,
+        name: p.split('/').pop(),
+        size: known ? known.size : Number(f.size) || null,
+        mtime: known ? known.mtime : Number(f.mtime) || null,
+        bytes: 0,
+        state: 'queued',
+        error: '',
+        note: '',
+        confirmIdle: !!req.confirmIdle,
+        tries: 0,
+      });
+      added++;
+    }
+    changed(true);
+    pump();
+    return { ok: true, added, dupes };
+  }
+
+  function pump() {
+    if (running) return;
+    const j = jobs.find((x) => x.state === 'queued');
+    if (!j) return;
+    running = j;
+    run(j)
+      .catch(() => {})
+      .finally(() => {
+        running = null;
+        changed(true);
+        setTimeout(pump, 50);
+      });
+  }
+
+  async function run(j) {
+    j.state = 'downloading';
+    j.userCancel = false;
+    j.error = '';
+    j.note = '';
+    j.abort = new AbortController();
+    changed(true);
+    // Never copy while that switcher is recording or streaming
+    const busy = opts.switcherBusy ? opts.switcherBusy(j.ip) : null;
+    if (busy && busy.busy) return fail(j, busy.why + ' Downloads wait until it has stopped.', 'waiting');
+    if (busy && busy.unknown && !j.confirmIdle) return fail(j, "GoStream Remote isn't connected to this switcher, so it can't check that it isn't recording. Check, then press Retry.", 'waiting');
+
+    let c;
+    let out;
+    try {
+      c = await connect(j.ip);
+      const remoteSize = await c.size(j.path);
+      const remoteTime = await c.mtime(j.path);
+      if (remoteSize === null) throw new Error('The file is no longer on the switcher.');
+      if (j.size && remoteSize !== j.size && j.bytes === 0) j.note = 'Size changed since the list was made.';
+      j.size = remoteSize;
+      if (remoteTime) j.mtime = remoteTime;
+
+      if (!j.local) {
+        const want = localPathFor(j);
+        // Already downloaded (same size)? Then there's nothing to do.
+        if (fs.existsSync(want) && fs.statSync(want).size === remoteSize) {
+          j.local = want;
+          j.bytes = remoteSize;
+          j.state = 'skipped';
+          j.note = 'Already downloaded.';
+          return;
+        }
+        j.local = fs.existsSync(want) ? uniquePath(want) : want;
+      }
+      fs.mkdirSync(path.dirname(j.local), { recursive: true });
+      const part = j.local + '.part';
+      const meta = part + '.json';
+
+      // Resume only when the switcher's file is exactly the one we started
+      let offset = 0;
+      if (fs.existsSync(part)) {
+        let m = null;
+        try {
+          m = JSON.parse(fs.readFileSync(meta, 'utf8'));
+        } catch (e) {}
+        const have = fs.statSync(part).size;
+        if (m && m.size === remoteSize && m.mtime === remoteTime && m.path === j.path && have < remoteSize) offset = have;
+        else fs.truncateSync(part, 0);
+      }
+      fs.writeFileSync(meta, JSON.stringify({ path: j.path, ip: j.ip, size: remoteSize, mtime: remoteTime }));
+
+      const free = freeBytes(path.dirname(j.local));
+      if (free !== null && free < remoteSize - offset + FREE_MARGIN) {
+        throw Object.assign(new Error('Not enough free space on this computer (' + gb(free) + ' free, ' + gb(remoteSize - offset) + ' needed).'), { noRetry: true });
+      }
+
+      out = fs.createWriteStream(part, { flags: offset ? 'a' : 'w' });
+      j.writeErr = null;
+      // A disk problem (full, unplugged, no permission) stops the transfer and is reported as such
+      out.on('error', (e) => {
+        if (!j.writeErr && !(out && out.destroyed && e.code === 'ERR_STREAM_DESTROYED')) j.writeErr = e;
+        if (j.abort && !j.abort.signal.aborted && j.writeErr) j.abort.abort();
+      });
+      const t0 = now();
+      let lastT = t0;
+      let lastB = offset;
+      j.bytes = offset;
+      j.resumedFrom = offset;
+      const res = await c.download(j.path, out, {
+        offset,
+        signal: j.abort.signal,
+        onData: (b) => {
+          j.bytes = (j.resumedFrom || 0) + b;
+          const t = now();
+          if (t - lastT >= 500) {
+            const inst = ((j.bytes - lastB) * 1000) / (t - lastT);
+            j.speed = j.speed ? j.speed * 0.7 + inst * 0.3 : inst;
+            j.eta = j.speed > 0 ? Math.round((j.size - j.bytes) / j.speed) : null;
+            lastT = t;
+            lastB = j.bytes;
+            changed();
+          }
+        },
+      });
+      if (offset && !res.resumed) {
+        // The server ignored REST and sent the whole file: start the file again
+        throw Object.assign(new Error('The switcher could not resume; starting again.'), { restart: true });
+      }
+      j.resumed = res.resumed;
+      await new Promise((r, x) => out.end((e) => (e ? x(e) : r())));
+      out = null;
+
+      // Check it before giving it its real name
+      const got = fs.statSync(part).size;
+      if (got !== remoteSize) throw new Error('Got ' + got + ' bytes, expected ' + remoteSize + '.');
+      const after = await c.size(j.path);
+      if (after !== remoteSize) throw Object.assign(new Error('The file changed on the switcher while copying.'), { noRetry: true });
+      if (ISO_BOXES.test(j.name)) {
+        const chk = checkIsoBoxes(part);
+        if (!chk.ok) throw Object.assign(new Error('The copy is complete but the video file looks unfinished: ' + chk.why + '.'), { noRetry: true });
+        j.verified = 'Size and MP4 structure OK';
+      } else j.verified = 'Size OK';
+      let final = j.local;
+      if (fs.existsSync(final)) final = uniquePath(final);
+      fs.renameSync(part, final);
+      try {
+        fs.unlinkSync(meta);
+      } catch (e) {}
+      if (remoteTime) {
+        try {
+          fs.utimesSync(final, new Date(), new Date(remoteTime));
+        } catch (e) {}
+      }
+      j.local = final;
+      j.state = 'done';
+      j.eta = 0;
+    } catch (e) {
+      if (out) out.destroy();
+      if (j.writeErr) e = Object.assign(j.writeErr, { noRetry: true });
+      if (!j.writeErr && j.userCancel) {
+        j.state = 'cancelled';
+        j.error = '';
+        j.note = 'Stopped. The part already copied is kept, so Retry carries on from there.';
+        return;
+      }
+      if (e.restart && j.local) {
+        try {
+          fs.truncateSync(j.local + '.part', 0);
+        } catch (x) {}
+      }
+      j.tries++;
+      if (!e.noRetry && j.tries < 4 && isNetwork(e)) {
+        j.state = 'queued';
+        j.note = 'Connection dropped, trying again (' + j.tries + ' of 3)…';
+        await new Promise((r) => setTimeout(r, [0, 2000, 5000, 10000][j.tries] || 10000));
+        return;
+      }
+      return fail(j, friendly(e), 'failed');
+    } finally {
+      if (c) c.close();
+      delete j.abort;
+    }
+  }
+  function fail(j, msg, st) {
+    j.state = st;
+    j.error = msg;
+  }
+
+  function cancel(id) {
+    const j = jobs.find((x) => x.id === Number(id));
+    if (!j) return { ok: false, error: 'Not found.' };
+    if (j.state === 'downloading' && j.abort) {
+      j.userCancel = true;
+      j.abort.abort();
+    }
+    else if (['queued', 'waiting'].includes(j.state)) j.state = 'cancelled';
+    changed(true);
+    return { ok: true };
+  }
+  function retry(id, confirmIdle) {
+    const j = jobs.find((x) => x.id === Number(id));
+    if (!j || ['downloading', 'queued', 'done'].includes(j.state)) return { ok: false, error: 'Nothing to retry.' };
+    j.state = 'queued';
+    j.error = '';
+    j.tries = 0;
+    if (confirmIdle) j.confirmIdle = true;
+    changed(true);
+    pump();
+    return { ok: true };
+  }
+  function clearFinished() {
+    for (let i = jobs.length - 1; i >= 0; i--) if (['done', 'skipped', 'cancelled'].includes(jobs[i].state)) jobs.splice(i, 1);
+    changed(true);
+    return { ok: true };
+  }
+  function setSettings(s) {
+    if (s.dest !== undefined) {
+      const d = String(s.dest || '');
+      if (d && !path.isAbsolute(d)) return { ok: false, error: 'Pick a folder.' };
+      settings.dest = d;
+    }
+    if (s.organize !== undefined) settings.organize = !!s.organize;
+    if (s.port !== undefined) settings.port = Math.max(1, Math.min(65535, Number(s.port) || 21));
+    if (s.user !== undefined) settings.user = String(s.user || '').slice(0, 80);
+    if (s.pass !== undefined && s.pass !== null) settings.pass = String(s.pass).slice(0, 120);
+    saveSettings();
+    changed(true);
+    return { ok: true };
+  }
+
+  return {
+    state,
+    scan,
+    queue,
+    cancel,
+    retry,
+    clearFinished,
+    setSettings,
+    get dest() {
+      return settings.dest;
+    },
+    stop() {
+      jobs.forEach((j) => j.abort && j.abort.abort());
+      clearTimeout(sendTimer);
+    },
+  };
+}
+
+function isNetwork(e) {
+  return ['ECONNRESET', 'ETIMEDOUT', 'ECLOSED', 'EPIPE', 'ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH', 'ECONNABORTED'].includes(e.code) || (e.code >= 400 && e.code < 500);
+}
+function gb(n) {
+  return (n / 1073741824).toFixed(1) + ' GB';
+}
+function friendly(e) {
+  const c = e && e.code;
+  if (c === 'ECONNREFUSED') return 'The switcher refused the FTP connection. Check that its FTP/file sharing is on.';
+  if (c === 'EHOSTUNREACH' || c === 'ENETUNREACH') return "Can't reach the switcher on the network.";
+  if (c === 'ETIMEDOUT') return 'The switcher stopped answering (timeout).';
+  if (c === 'ENOSPC') return 'This computer ran out of disk space.';
+  if (c === 'EACCES' || c === 'EPERM') return "Can't write to the download folder. Pick another folder.";
+  if (c === 550) return 'The switcher says the file or folder is not available.';
+  return (e && e.message) || String(e);
+}
+
+module.exports = { createRecordings, describe, safeName, checkIsoBoxes, kindOf };

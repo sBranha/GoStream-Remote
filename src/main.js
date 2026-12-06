@@ -238,6 +238,16 @@ async function startHost() {
     storeFile: path.join(app.getPath('userData'), 'shared-settings.json'),
     layoutsDir: path.join(app.getPath('documents'), 'GoStream Remote', 'Layouts'),
     openFolder: (dir) => shell.openPath(dir),
+    recSettingsFile: path.join(app.getPath('userData'), 'recordings.json'),
+    downloadsDir: path.join(app.getPath('videos'), 'GoStream Recordings'),
+    pickFolder: async (current) => {
+      const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, {
+        title: 'Where should recordings be saved?',
+        defaultPath: current || app.getPath('videos'),
+        properties: ['openDirectory', 'createDirectory'],
+      });
+      return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+    },
     getName: () => settings.hostName,
     getPin: () => settings.pin,
     getAddresses: () => discovery.localAddresses(),
@@ -381,6 +391,41 @@ ipcMain.on('panel:dock', (e, id) => {
 });
 ipcMain.handle('panel:list', (e) => (fromPanelOrigin(e) ? Array.from(panelWins.keys()) : []));
 
+
+// ---------- video capture (multiview / live picture) ----------
+// Compatibility mode for HDMI-to-USB capture devices that show a gray or black picture, or won't open,
+// in the desktop app on Windows: use the older DirectShow capture path instead of Media Foundation.
+// It needs a restart, so it's read before the app starts.
+try {
+  const early = loadSettings();
+  if (process.platform === 'win32' && early.captureCompat) {
+    app.commandLine.appendSwitch('force-directshow');
+    app.commandLine.appendSwitch('disable-features', 'MediaFoundationD3D11VideoCapture');
+  }
+} catch (e) {}
+ipcMain.handle('capture:info', (e) => {
+  if (!fromPanelOrigin(e)) return null;
+  let access = 'unknown';
+  try {
+    if (systemPreferences.getMediaAccessStatus) access = systemPreferences.getMediaAccessStatus('camera');
+  } catch (x) {}
+  return { platform: process.platform, access, compat: !!settings.captureCompat, electron: process.versions.electron };
+});
+ipcMain.handle('capture:setCompat', (e, on) => {
+  if (!fromPanelOrigin(e)) return false;
+  settings.captureCompat = !!on;
+  saveSettings();
+  quitting = true;
+  app.relaunch();
+  setTimeout(() => app.exit(0), 200);
+  return true;
+});
+ipcMain.on('capture:openPrivacy', (e) => {
+  if (!fromPanelOrigin(e)) return;
+  if (process.platform === 'win32') shell.openExternal('ms-settings:privacy-webcam');
+  else if (process.platform === 'darwin') shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Camera');
+});
+
 // ---------- updates ----------
 let updater = null;
 function sendUpdate(st) {
@@ -411,18 +456,39 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(async () => {
-    // Live picture: let this app's own screens (on this computer) use a USB video device, e.g. the GoStream's USB output.
-    const localMedia = (wc, permission, origin) =>
-      permission === 'media' && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(String(origin || (wc && wc.getURL ? new URL(wc.getURL()).origin : '')));
+    // Live picture / multiview capture: let this app's own screens (served by this computer) use USB video devices,
+    // e.g. the GoStream's USB output or an HDMI-to-USB capture device. Nothing else gets the camera.
+    const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
+    const originOf = (u) => {
+      try {
+        return new URL(u).origin;
+      } catch (e) {
+        return '';
+      }
+    };
+    const isLocalPage = (wc, origin) => {
+      if (LOCAL.test(String(origin || ''))) return true;
+      try {
+        return !!(wc && !wc.isDestroyed() && LOCAL.test(originOf(wc.getURL())));
+      } catch (e) {
+        return false;
+      }
+    };
     session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
-      const origin = details && details.requestingUrl ? new URL(details.requestingUrl).origin : '';
-      if (!localMedia(wc, permission, origin)) return cb(false);
+      const d = details || {};
+      const origin = originOf(d.requestingUrl || '') || originOf(d.securityOrigin || '');
+      if (permission !== 'media' || !isLocalPage(wc, origin)) return cb(false);
+      // Only video is ever asked for; never the microphone
+      if (Array.isArray(d.mediaTypes) && d.mediaTypes.includes('audio') && !d.mediaTypes.includes('video')) return cb(false);
       if (process.platform === 'darwin' && systemPreferences.askForMediaAccess) {
         systemPreferences.askForMediaAccess('camera').then((ok) => cb(!!ok), () => cb(false));
       } else cb(true);
     });
-    session.defaultSession.setPermissionCheckHandler((wc, permission, origin) => localMedia(wc, permission, origin));
-    settings = loadSettings();
+    session.defaultSession.setPermissionCheckHandler((wc, permission, origin, details) => {
+      if (permission !== 'media') return false;
+      return isLocalPage(wc, origin || (details && (details.requestingUrl || details.securityOrigin)));
+    });
+    if (!settings) settings = loadSettings();
     updater = createUpdater({ onState: sendUpdate, beforeInstall: () => { quitting = true; } });
     updater.start();
     if (settings.mode === 'host') await startHost();

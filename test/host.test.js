@@ -179,3 +179,92 @@ test('multiview video: the booth window sends frames, other screens watch them',
     await host.close();
   }
 });
+
+function postFrame(port, src) {
+  return new Promise((resolve, reject) => {
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0xff, 0xd9]);
+    const req = http.request({ host: '127.0.0.1', port, method: 'POST', path: '/api/frame', headers: { 'X-GSR': '1', 'X-GSR-Src': src, 'Content-Type': 'image/jpeg' } }, (res) => {
+      let out = '';
+      res.on('data', (c) => (out += c));
+      res.on('end', () => resolve(JSON.parse(out)));
+    });
+    req.on('error', reject);
+    req.end(jpeg);
+  });
+}
+
+test('only one window sends the multiview at a time (no fighting between Chrome and the app)', async () => {
+  const host = createHost({ uiDir: path.join(__dirname, '..', 'ui'), autoScan: false, autoConnect: false });
+  const port = await host.listen(0, '127.0.0.1');
+  try {
+    const a = await postFrame(port, 'app');
+    assert.strictEqual(a.ok, true);
+    const b = await postFrame(port, 'chrome');
+    assert.strictEqual(b.other, true, 'the second sender is told someone else is sending');
+    assert.strictEqual((await postFrame(port, 'app')).ok, true, 'the first sender carries on');
+    assert.strictEqual(host.videoStatus().live, true);
+  } finally {
+    await host.close();
+  }
+});
+
+test('/api/state gives a simple tally; recordings commands are offered on the booth computer', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsr-host-'));
+  const host = createHost({ uiDir: path.join(__dirname, '..', 'ui'), autoScan: false, autoConnect: false, recSettingsFile: path.join(dir, 'rec.json'), downloadsDir: dir });
+  const port = await host.listen(0, '127.0.0.1');
+  const seen = [];
+  const es = events(port, (ev, d) => seen.push([ev, d]));
+  try {
+    const st = JSON.parse((await request(port, 'GET', '/api/state')).body);
+    assert.deepStrictEqual(Object.keys(st).sort(), ['connected', 'preview', 'program', 'recording', 'streaming', 'switcher']);
+    assert.strictEqual(st.connected, false);
+    assert.ok(await until(() => seen.some(([ev]) => ev === 'rec')), 'recording state is sent to screens');
+    const rec = seen.find(([ev]) => ev === 'rec')[1];
+    assert.strictEqual(rec.settings.dest, dir);
+    assert.strictEqual(rec.settings.pass, undefined, 'never the FTP password');
+    const r = JSON.parse((await request(port, 'POST', '/api/cmd', { type: 'recSettings', organize: false }, { 'X-GSR': '1' })).body);
+    assert.strictEqual(r.ok, true);
+    const bad = JSON.parse((await request(port, 'POST', '/api/cmd', { type: 'recScan', ip: 'bad address!' }, { 'X-GSR': '1' })).body);
+    assert.strictEqual(bad.ok, false);
+    // nothing listening: the scan runs in the background and reports the problem as state
+    const none = JSON.parse((await request(port, 'POST', '/api/cmd', { type: 'recScan', ip: '127.0.0.1' }, { 'X-GSR': '1' })).body);
+    assert.strictEqual(none.ok, true);
+    await request(port, 'POST', '/api/cmd', { type: 'recSettings', port: 1 }, { 'X-GSR': '1' });
+    assert.ok(await until(() => seen.some(([ev, d]) => ev === 'rec' && d.catalog.error), 8000));
+  } finally {
+    es.destroy();
+    await host.close();
+  }
+});
+
+test('another controller on the same switcher (e.g. Companion): GoStream Remote follows its changes', async () => {
+  const net = require('net');
+  const gsp = require('../src/gsp');
+  const fake = createFake();
+  const fport = await fake.listen(0);
+  const host = createHost({ uiDir: path.join(__dirname, '..', 'ui'), autoScan: false, autoConnect: false });
+  const port = await host.listen(0, '127.0.0.1');
+  const other = net.connect({ host: '127.0.0.1', port: fport });
+  other.on('error', () => {});
+  try {
+    host.switcher.connect('127.0.0.1', fport, 'Test');
+    assert.ok(await until(() => host.switcher.connected));
+    await new Promise((r) => (other.connecting ? other.once('connect', r) : r()));
+    // the other controller takes a CUT and starts recording, straight to the switcher
+    other.write(gsp.encode('cutTransition', 'set', []));
+    other.write(gsp.encode('recordStart', 'set', [0]));
+    let st = null;
+    for (let i = 0; i < 100; i++) {
+      st = JSON.parse((await request(port, 'GET', '/api/state')).body);
+      if (st.recording && st.program !== null) break;
+      await wait(30);
+    }
+    assert.strictEqual(st.recording, true, 'recording started elsewhere is seen');
+    assert.strictEqual(st.program, fake.state.pgmIndex[0], 'program changed elsewhere is seen');
+    assert.strictEqual(st.preview, fake.state.pvwIndex[0]);
+  } finally {
+    other.destroy();
+    await host.close();
+    await fake.close();
+  }
+});

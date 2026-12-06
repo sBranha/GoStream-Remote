@@ -17,6 +17,10 @@ const api = {
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
   onUpdate: (cb) => ipcRenderer.on('update:state', (e, st) => cb(st)),
+  // video capture: { platform, access, compat }, compatibility mode (restarts the app), OS camera privacy page
+  captureInfo: () => ipcRenderer.invoke('capture:info'),
+  setCaptureCompat: (on) => ipcRenderer.invoke('capture:setCompat', !!on),
+  openCameraPrivacy: () => ipcRenderer.send('capture:openPrivacy'),
   setZoom: (f) => webFrame.setZoomFactor(Math.max(0.5, Math.min(2, Number(f) || 1))),
 };
 

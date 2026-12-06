@@ -106,6 +106,13 @@ body.panelonly .msfit .stage{max-width:calc((100vh - 400px)*16/9)}body.panelonly
 .msbody{max-height:max(220px,calc(100vh - 430px));overflow:auto;padding-right:4px}body.panelonly .msbody{max-height:max(220px,calc(100vh - 400px))}
 .tplgrid .mini{width:58px}.tplgrid .tpl{width:74px;padding:4px}.tplgrid .tpl small{font-size:10px}
 @media(max-width:820px){.msfit{grid-template-columns:1fr}.msfit .stage{max-width:none}}
+.recdlg{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto}
+.recdlg .rbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(1100px,100%);padding:16px;display:flex;flex-direction:column;gap:12px}
+.recdlg h2{margin:0;font-size:18px}.recdlg .rrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.recdlg input[type=text],.recdlg input[type=search]{min-height:38px;flex:1 1 180px}
+.recdlg .rlist{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px}.recdlg table{width:100%;border-collapse:collapse;font-size:14px}
+.recdlg td,.recdlg th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}.recdlg th{position:sticky;top:0;background:var(--panel);font-size:12px;color:var(--muted)}
+.recdlg tr.sess td{background:var(--btn);font-weight:700}.recdlg .num{text-align:right;white-space:nowrap}.recdlg .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;min-width:120px}
+.recdlg .bar i{display:block;height:100%;background:var(--pvw)}.recdlg .warn{color:#ffd27a}.recdlg .bad{color:#ff8a8e}.recdlg .ok{color:var(--pvw)}
 .ctxmenu{position:fixed;z-index:1000;min-width:180px;background:var(--panel,#1F252D);border:1px solid var(--line,#3A3F46);border-radius:10px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:4px}.ctxmenu .ctxtitle{font-size:12px;opacity:.7;padding:2px 6px 4px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ctxmenu button{text-align:left;min-height:34px;font-size:14px}.ctxmenu .danger{color:#FF8A8D}
 .tplgrid .tpl.undo{width:56px}.tpl.undo .plus{display:grid;place-items:center;font-size:24px;font-weight:700;background:transparent!important;width:40px!important}.tpl.undo:disabled{opacity:.35}
 .scgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.scbtn{min-height:76px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;font-size:17px;font-weight:700;gap:4px;padding:10px 12px}.scbtn small{font-size:11px;font-weight:500;opacity:.7;line-height:1.3}
@@ -312,7 +319,7 @@ function camKeysApply(){const u=camHeld.has('ArrowUp')&&!camHeld.has('ArrowDown'
  document.querySelectorAll('[data-hold]').forEach(b=>{const k=b.dataset.hold;b.classList.toggle('on-white',(k==='up'&&u)||(k==='down'&&dn)||(k==='left'&&l)||(k==='right'&&r)||k==='zoom '+camZoomKey)})}
 function camKeysStop(){if(camKeyDir!=='stop'){camHeld.clear();camKeysApply()}if(camZoomKey){camZoomKey='';visca(V.zoom('stop'),'zoom stop')}camHeld.clear()}
 function camKeysTarget(e){const t=e.target;return !(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))}
-document.addEventListener('keydown',e=>{if(!camKeysOn()||!sw||!cams.length||e.ctrlKey||e.metaKey||e.altKey||!camKeysTarget(e))return;
+document.addEventListener('keydown',e=>{if(recOpen||!camKeysOn()||!sw||!cams.length||e.ctrlKey||e.metaKey||e.altKey||!camKeysTarget(e))return;
  if(e.key.startsWith('Arrow')){e.preventDefault();if(!camHeld.has(e.key)){camHeld.add(e.key);camKeysApply()}}
  else if((e.key==='PageUp'||e.key==='PageDown')){e.preventDefault();const z=e.key==='PageUp'?'in':'out';if(camZoomKey!==z){camZoomKey=z;manualTouch();visca(V.zoom(z),'zoom '+z+' (keyboard)');camKeysApply()}}});
 document.addEventListener('keyup',e=>{if(e.key.startsWith('Arrow')&&camHeld.has(e.key)){camHeld.delete(e.key);camKeysApply()}
@@ -427,6 +434,7 @@ function openEvents(){if(es)es.close();
   reloadShared();if(sw)scheduleRender()});
  es.addEventListener('found',e=>{boothFound=JSON.parse(e.data);if(!sw)renderConnect()});
  es.addEventListener('scan',e=>{boothScan=JSON.parse(e.data);if(!sw)renderConnect()});
+ es.addEventListener('rec',e=>{const had=!!recInfo;recInfo=JSON.parse(e.data);if(!had&&sw)render();recRender()});
  es.addEventListener('video',e=>{const was=mvvStat.live;mvvStat=JSON.parse(e.data);mvvSync();if(was!==mvvStat.live||isBooth())render()});
  es.addEventListener('status',e=>{const st=JSON.parse(e.data),was=boothStatus.connected;boothStatus=st;
   if(st.connected&&(!sw||!sw.real||sw.dev.ip!==st.ip)&&!userOnPicker){openReal({ip:st.ip,port:st.port,name:st.name})}
@@ -672,7 +680,7 @@ function topbar(){const s=sw.s;
   <button data-act="recpgm" class="${s.rec===1?'on-red':''}" aria-pressed="${s.rec===1}" ${s.rec===2?'disabled':''}>● Program recording</button>
   <button data-act="recstop" class="stop" ${s.rec?'':'disabled'} aria-label="Stop recording">■ Stop${s.rec?' <span id="rt">'+clock(s.r0)+'</span>':''}</button>
   ${sw.m.iso?`<button data-act="reciso" class="${s.rec===2?'on-red':''}" aria-pressed="${s.rec===2}" ${s.rec===1?'disabled':''} title="Records every input as its own file, plus program">● ISO recording</button>`:''}</div>
- ${window.gsapp&&window.gsapp.openSetup?'<button data-act="setup">Setup</button>':''}<button data-act="menu">Switcher menu</button><button data-act="layout">Layout</button><button data-act="disconnect">Switchers</button>`}
+ ${window.gsapp&&window.gsapp.openSetup?'<button data-act="setup">Setup</button>':''}<button data-act="menu">Switcher menu</button>${HOSTED&&recInfo?'<button data-act="recopen">Recordings</button>':''}<button data-act="layout">Layout</button><button data-act="disconnect">Switchers</button>`}
 const clock=t=>{const x=Math.floor((Date.now()-t)/1000);return[x/3600|0,(x/60|0)%60,x%60].map(n=>String(n).padStart(2,'0')).join(':')};
 
 function srcRow(kind){const s=sw.s,isP=kind==='pgm';
@@ -990,44 +998,104 @@ function keepTyping(fn){const vals={},a=document.activeElement,fid=a&&a.id&&/^(I
  fn();
  Object.entries(vals).forEach(([id,v])=>{const el=$(id);if(el&&el.value!==v)el.value=v});
  if(fid){const el=$(fid);if(el&&document.activeElement!==el){el.focus();try{if(s0!==null)el.setSelectionRange(s0,s1)}catch(e){}}}}
+/* ---------- Video capture (booth computer): one shared capture per device ----------
+   The Multiview panel and the Multi Source "live picture" can use the same USB device without opening it twice.
+   Tries smaller picture sizes when the preferred one fails, follows devices being plugged in and out,
+   reconnects the saved device when it comes back, and explains what went wrong in plain words. */
+const liveCan=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+const CAP={streams:new Map(),info:null,scanning:false};
+const CAP_MODES=[{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},{width:{ideal:1920},height:{ideal:1080}},{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},{width:{ideal:1280},height:{ideal:720}},{}];
+const isWinApp=()=>!!(window.gsapp&&CAP.info&&CAP.info.platform==='win32');
+if(window.gsapp&&gsapp.captureInfo)gsapp.captureInfo().then(i=>{CAP.info=i;if(i&&i.access==='denied')render()}).catch(()=>{});
+function capMsg(e,label){const n=(e&&e.name)||'',dev=label?'“'+label+'”':'the capture device';
+ if(n==='NotAllowedError'||n==='SecurityError')return (CAP.info&&CAP.info.access==='denied')?'The computer\'s privacy settings block cameras for desktop apps, so '+dev+' can\'t be opened. Turn on camera access for desktop apps, then press Rescan.':'Camera access was refused for '+dev+'. Allow it, then press Rescan.';
+ if(n==='NotFoundError'||(n==='OverconstrainedError'&&e.constraint==='deviceId'))return dev+' isn\'t plugged in (or the computer can\'t see it). Plug it in; it connects on its own, or press Rescan.';
+ if(n==='NotReadableError'||n==='TrackStartError')return dev+' is busy or wouldn\'t start. Another program may be using it, for example Chrome showing this booth page, OBS, Zoom, Teams or the Camera app. Close it there (GoStream Remote never closes other programs), then press Retry.'+(isWinApp()?' If nothing else is using it, try Compatibility mode below.':'');
+ if(n==='OverconstrainedError')return dev+' doesn\'t offer any of the picture sizes tried (1080p, 720p or its default).';
+ if(n==='AbortError')return dev+' took too long to start. Unplug it, plug it back in, then press Retry.';
+ return 'Could not open '+dev+': '+((e&&e.message)||e)}
+async function capOpen(id,user){let c=CAP.streams.get(id);
+ if(c&&c.stream.getVideoTracks().some(t=>t.readyState==='live')){c.users.add(user);return c.stream}
+ let last=null;
+ for(const m of CAP_MODES){try{const st=await navigator.mediaDevices.getUserMedia({video:Object.assign({deviceId:{exact:id}},m),audio:false});
+   c={stream:st,users:new Set([user])};CAP.streams.set(id,c);st.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>capLost(id)));return st}
+  catch(e){last=e;if(['NotAllowedError','SecurityError','NotFoundError'].includes(e.name)||(e.name==='OverconstrainedError'&&e.constraint==='deviceId'))break}}
+ throw last}
+function capClose(id,user){const c=CAP.streams.get(id);if(!c)return;c.users.delete(user);if(!c.users.size){c.stream.getTracks().forEach(t=>t.stop());CAP.streams.delete(id)}}
+function capDesc(st){const t=st&&st.getVideoTracks()[0];if(!t)return '';const g=t.getSettings?t.getSettings():{};return (g.width&&g.height?g.width+'×'+g.height:'')+(g.frameRate?' · '+Math.round(g.frameRate)+' fps':'')}
+// A device went away (unplugged, or the driver stopped it)
+function capLost(id){const c=CAP.streams.get(id);if(c){c.stream.getTracks().forEach(t=>t.stop());CAP.streams.delete(id)}
+ if(liveCur===id){liveDrop();liveErr='The live-picture device was disconnected. It reconnects when it\'s plugged back in.'}
+ if(mvvCur===id){mvvDrop();mvvErr='The capture device was disconnected. It reconnects on its own when it\'s plugged back in.'}
+ render();capRescanSoon()}
+let capT=null;function capRescanSoon(){clearTimeout(capT);capT=setTimeout(()=>liveList(false).then(capResume),900)}
+if(liveCan()&&navigator.mediaDevices.addEventListener)navigator.mediaDevices.addEventListener('devicechange',capRescanSoon);
+// After a rescan or a device change: reopen the saved devices that are back
+function capResume(){if(!liveVid&&liveSaved()){const id=liveChoice();if(id)liveStart(id)}
+ if(isBooth()&&!PANEL_ONLY&&!mvvVid&&mvvPrefs().dev&&!mvvOff){const id=mvvDevId();if(id)mvvStart(id);else if(!mvvErr)mvvErr='Waiting for “'+(mvvPrefs().dev.label||'the capture device')+'”. It connects as soon as it\'s plugged in.';render()}}
+
 /* ---------- Live picture: a USB video device (e.g. the GoStream's USB-C output) shown behind the Multi Source boxes ----------
    Only where the device is plugged in (the booth computer); chosen per computer. */
-let liveVid=null,liveStream=null,liveDevs=[],liveErr='';
-const liveCan=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+let liveVid=null,liveCur='',liveDevs=[],liveErr='';
 const liveSaved=()=>{try{const v=JSON.parse(localStorage.getItem('gsr-livecam2')||'null');return v&&typeof v==='object'?v:null}catch(e){return null}};
-const liveChoice=()=>{const v=liveSaved();if(!v)return '';const d=liveDevs.find(x=>x.id===v.id)||liveDevs.find(x=>v.label&&x.label===v.label);return d?d.id:''};
-async function liveList(ask){if(!liveCan())return;try{if(ask){const t=await navigator.mediaDevices.getUserMedia({video:true,audio:false});t.getTracks().forEach(x=>x.stop())}
- liveDevs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput').map((d,k)=>({id:d.deviceId,label:d.label||('Video device '+(k+1))}));liveErr=''}catch(e){liveErr='Could not open video devices: '+(e&&e.message||e)}render()}
-function liveStop(){if(liveStream)liveStream.getTracks().forEach(t=>t.stop());liveStream=null;if(liveVid){liveVid.srcObject=null;liveVid.remove()}liveVid=null}
+const pickDev=v=>{if(!v)return '';const d=liveDevs.find(x=>x.id===v.id)||liveDevs.find(x=>v.label&&x.label===v.label);return d?d.id:''};
+const liveChoice=()=>pickDev(liveSaved());
+async function liveList(ask){if(!liveCan())return;CAP.scanning=true;
+ try{let devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+  // Names are hidden until the computer has allowed camera use once: ask now, then look again
+  if(ask||(devs.length&&devs.every(d=>!d.label)&&(liveSaved()||mvvPrefs().dev))){if(!CAP.streams.size||devs.every(d=>!d.label)){try{const t=await navigator.mediaDevices.getUserMedia({video:true,audio:false});t.getTracks().forEach(x=>x.stop())}catch(e){if(['NotAllowedError','SecurityError'].includes(e.name))throw e}}
+   devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput')}
+  liveDevs=devs.filter(d=>d.deviceId).map((d,k)=>({id:d.deviceId,label:d.label||('Video device '+(k+1))}));liveErr='';
+  if(ask&&!liveDevs.length)mvvErr='No video devices found. Check the USB cable and that the capture device shows up in the computer\'s device list, then press Rescan.';
+  else if(ask&&mvvErr&&/No video devices|privacy|refused/.test(mvvErr))mvvErr=''}
+ catch(e){const m=capMsg(e,'');liveErr=m;if(isBooth())mvvErr=m}
+ CAP.scanning=false;render()}
+function liveDrop(){if(liveVid){liveVid.srcObject=null;liveVid.remove()}liveVid=null;if(liveCur)capClose(liveCur,'live');liveCur=''}
+function liveStop(){liveDrop()}
 async function liveStart(id){liveStop();if(!id||!liveCan()){render();return}
- try{liveStream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:id},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:false});
-  liveVid=document.createElement('video');liveVid.className='live';liveVid.muted=true;liveVid.autoplay=true;liveVid.playsInline=true;liveVid.srcObject=liveStream;liveErr=''}
- catch(e){liveErr='Could not open that video device: '+(e&&e.message||e);liveStop()}render()}
+ const d=liveDevs.find(x=>x.id===id);
+ try{const st=await capOpen(id,'live');liveCur=id;
+  liveVid=document.createElement('video');liveVid.className='live';liveVid.muted=true;liveVid.autoplay=true;liveVid.playsInline=true;liveVid.srcObject=st;liveErr=''}
+ catch(e){liveErr=capMsg(e,d&&d.label);liveStop()}render()}
 function liveAttach(){const st=document.getElementById('stage');if(!st)return;st.classList.toggle('haslive',!!liveVid);if(!liveVid)return;
  if(liveVid.parentNode!==st){st.insertBefore(liveVid,st.firstChild);const p=liveVid.play();if(p&&p.catch)p.catch(()=>{})}}
 if(liveCan()&&liveSaved())setTimeout(()=>liveList(false).then(()=>{const id=liveChoice();if(id)liveStart(id)}),300);
 /* ---------- Multiview video: the switcher's multiview HDMI output, through a USB capture device on the booth computer,
    shown on this panel and sent to every phone and computer connected to the booth. ---------- */
-let mvvStat={live:false,viewers:0},mvvStream=null,mvvVid=null,mvvImg=null,mvvErr='',mvvTimer=null,mvvBusy=false;
+let mvvStat={live:false,viewers:0},mvvVid=null,mvvCur='',mvvImg=null,mvvErr='',mvvWarn='',mvvTimer=null,mvvBusy=false,mvvOff=false,mvvOther=false,mvvDog=null;
+const MVV_SRC=Math.random().toString(36).slice(2,10);
 // The booth computer's main window owns the capture device; a popped-out Multiview window there just watches, like a phone
 const isBooth=()=>HOSTED&&!PANEL_ONLY&&/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
 const MVV_Q={low:{w:640,fps:6,jq:.6,l:'Low (phones, from home)'},med:{w:960,fps:10,jq:.7,l:'Medium'},high:{w:1280,fps:15,jq:.75,l:'High (church Wi-Fi)'}};
 const mvvPrefs=()=>{try{return Object.assign({dev:null,q:'med',send:true},JSON.parse(localStorage.getItem('gsr-mvv')||'{}'))}catch(e){return {dev:null,q:'med',send:true}}};
 const mvvSave=o=>{try{localStorage.setItem('gsr-mvv',JSON.stringify(Object.assign(mvvPrefs(),o)))}catch(e){}};
-function mvvDevId(){const v=mvvPrefs().dev;if(!v)return '';const d=liveDevs.find(x=>x.id===v.id)||liveDevs.find(x=>v.label&&x.label===v.label);return d?d.id:''}
-function mvvStop(){if(mvvStream)mvvStream.getTracks().forEach(t=>t.stop());mvvStream=null;if(mvvVid){mvvVid.srcObject=null;mvvVid.remove()}mvvVid=null;mvvPump()}
+function mvvDevId(){return pickDev(mvvPrefs().dev)}
+function mvvDrop(){clearInterval(mvvDog);mvvDog=null;if(mvvVid){mvvVid.srcObject=null;mvvVid.remove()}mvvVid=null;if(mvvCur)capClose(mvvCur,'mvv');mvvCur='';mvvWarn='';mvvPump()}
+function mvvStop(){mvvDrop()}
 async function mvvStart(id){mvvStop();if(!id||!liveCan()){render();return}
- try{mvvStream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:id},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:false});
-  mvvVid=document.createElement('video');mvvVid.muted=true;mvvVid.autoplay=true;mvvVid.playsInline=true;mvvVid.srcObject=mvvStream;mvvErr=''}
- catch(e){mvvErr='Could not open that capture device: '+(e&&e.message||e);mvvStop()}mvvPump();render()}
+ const d=liveDevs.find(x=>x.id===id);mvvErr='';mvvWarn='Opening '+(d?'“'+d.label+'”':'the capture device')+'…';render();
+ try{const st=await capOpen(id,'mvv');mvvCur=id;
+  mvvVid=document.createElement('video');mvvVid.muted=true;mvvVid.autoplay=true;mvvVid.playsInline=true;mvvVid.srcObject=st;mvvErr='';mvvWarn='';mvvWatch(d&&d.label)}
+ catch(e){mvvErr=capMsg(e,d&&d.label);mvvStop()}mvvPump();render()}
+// Check that real pictures arrive: no frames at all, or a flat gray/black picture, gets a clear message
+function mvvWatch(label){clearInterval(mvvDog);let frames=0,lastFrames=-1,stuck=0,flat=0;const cv=document.createElement('canvas');cv.width=32;cv.height=18;const cx=cv.getContext('2d',{willReadFrequently:true});
+ const v=mvvVid;if(v&&v.requestVideoFrameCallback){const tick=()=>{frames++;if(mvvVid===v)v.requestVideoFrameCallback(tick)};v.requestVideoFrameCallback(tick)}
+ mvvDog=setInterval(()=>{if(!mvvVid||mvvVid!==v)return clearInterval(mvvDog);const was=mvvWarn;
+  const moving=v.requestVideoFrameCallback?frames!==lastFrames:v.readyState>=2;lastFrames=frames;
+  stuck=moving&&v.videoWidth?0:stuck+1;
+  if(stuck>=3)mvvWarn='No picture is coming from '+(label?'“'+label+'”':'the capture device')+'. Check the HDMI cable goes into the capture device\'s input'+(isWinApp()?', or try Compatibility mode below':'')+'.';
+  else{try{cx.drawImage(v,0,0,32,18);const px=cx.getImageData(0,0,32,18).data;let n=0,sum=0,sq=0;for(let i=0;i<px.length;i+=4){const y=(px[i]*299+px[i+1]*587+px[i+2]*114)/1000;sum+=y;sq+=y*y;n++}
+    const mean=sum/n,sd=Math.sqrt(Math.max(0,sq/n-mean*mean));flat=sd<2.5?flat+1:0}catch(e){flat=0}
+   mvvWarn=flat>=3?'The picture is blank (one flat color). Check the switcher\'s HDMI output is set to Multiview (not Program) and that it\'s sending a signal'+(isWinApp()?'. If the switcher is fine, try Compatibility mode below':'')+'.':''}
+  if(was!==mvvWarn)render()},2000)}
 // Booth computer: send JPEG frames to the booth's own server while someone is watching
 function mvvPump(){clearInterval(mvvTimer);mvvTimer=null;if(!isBooth()||!mvvVid||!mvvPrefs().send)return;
  const q=MVV_Q[mvvPrefs().q]||MVV_Q.med,cv=document.createElement('canvas'),cx=cv.getContext('2d');
- mvvTimer=setInterval(()=>{if(mvvBusy||!mvvVid||mvvVid.readyState<2)return;if(!mvvStat.viewers&&Date.now()-(mvvPump.last||0)<2000)return;mvvPump.last=Date.now();
-  const vw=mvvVid.videoWidth||1920,vh=mvvVid.videoHeight||1080,w=Math.min(q.w,vw);cv.width=w;cv.height=Math.round(w*vh/vw);
+ mvvTimer=setInterval(()=>{if(mvvBusy||!mvvVid||mvvVid.readyState<2||!mvvVid.videoWidth)return;if(!mvvStat.viewers&&Date.now()-(mvvPump.last||0)<2000)return;mvvPump.last=Date.now();
+  const vw=mvvVid.videoWidth,vh=mvvVid.videoHeight||Math.round(vw*9/16),w=Math.min(q.w,vw);cv.width=w;cv.height=Math.round(w*vh/vw);
   cx.drawImage(mvvVid,0,0,cv.width,cv.height);mvvBusy=true;
-  cv.toBlob(b=>{if(!b){mvvBusy=false;return}fetch('/api/frame',{method:'POST',headers:{'X-GSR':'1','Content-Type':'image/jpeg'},body:b})
-   .then(r=>r.json()).then(j=>{if(j&&typeof j.viewers==='number')mvvStat.viewers=j.viewers}).catch(()=>{}).finally(()=>{mvvBusy=false})},'image/jpeg',q.jq)},Math.round(1000/q.fps))}
+  cv.toBlob(b=>{if(!b){mvvBusy=false;return}fetch('/api/frame',{method:'POST',headers:{'X-GSR':'1','X-GSR-Src':MVV_SRC,'Content-Type':'image/jpeg'},body:b})
+   .then(r=>r.json()).then(j=>{if(j&&typeof j.viewers==='number')mvvStat.viewers=j.viewers;const o=!!(j&&j.other);if(o!==mvvOther){mvvOther=o;render()}}).catch(()=>{}).finally(()=>{mvvBusy=false})},'image/jpeg',q.jq)},Math.round(1000/q.fps))}
 // Phones and other computers: watch the booth's stream while it's live
 function mvvSync(){if(isBooth())return;
  if(mvvStat.live&&!mvvImg){mvvImg=document.createElement('img');mvvImg.alt='Multiview from the booth computer';mvvImg.src='/api/video?'+(boothPin?'pin='+encodeURIComponent(boothPin)+'&':'')+'t='+Date.now();
@@ -1038,20 +1106,89 @@ function mvvAttach(){const box=document.getElementById('mvvbox');if(!box)return;
 function pMvv(){if(!HOSTED)return '';
  const booth=isBooth(),pr=mvvPrefs(),name=esc((hostInfo&&hostInfo.name)||'the booth');
  if(!booth&&!mvvStat.live)return '';
- const badge=booth?(mvvVid&&pr.send?(mvvStat.viewers?`<span class="mvvbadge on">● LIVE · ${mvvStat.viewers} watching</span>`:`<span class="mvvbadge idle">Ready · nobody watching yet</span>`):(mvvVid?`<span class="mvvbadge idle">Only on this computer</span>`:''))
+ const badge=booth?(mvvVid&&pr.send?(mvvOther?`<span class="mvvbadge idle">Another window here is already sending</span>`:mvvStat.viewers?`<span class="mvvbadge on">● LIVE · ${mvvStat.viewers} watching</span>`:`<span class="mvvbadge idle">Ready · nobody watching yet</span>`):(mvvVid?`<span class="mvvbadge idle">Only on this computer</span>`:''))
   :`<span class="mvvbadge on">● LIVE · from ${name}</span>`;
  const head=`<div class="ph"><h2>MULTIVIEW</h2>${badge}<span style="flex:1"></span>${(booth?mvvVid:mvvImg)?'<button data-act="mvvfull">Full screen</button>':''}</div>`;
  if(!booth)return `<section class="panel wide">${head}<div id="mvvbox"></div></section>`;
- const devOpts=liveDevs.map(d=>`<option value="${esc(d.id)}" ${d.id===mvvDevId()&&mvvVid?'selected':''}>${esc(d.label)}</option>`).join('');
+ const cur=mvvVid?mvvCur:'',saved=pr.dev,savedMissing=saved&&!mvvDevId();
+ const devOpts=liveDevs.map(d=>`<option value="${esc(d.id)}" ${d.id===cur?'selected':''}>${esc(d.label)}</option>`).join('')+(savedMissing?`<option value="?saved" ${mvvVid?'':'selected'}>${esc(saved.label||'Saved device')} (not plugged in)</option>`:'');
+ const info=CAP.info||{},privacy=info.access==='denied';
  return `<section class="panel wide">${head}
   <div class="row" style="flex-wrap:wrap;gap:8px">
-   ${liveCan()?`<select id="mvvdev" style="flex:1 1 200px" aria-label="Capture device"><option value="">Capture device: off</option>${devOpts}<option value="?find">Find capture devices…</option></select>`:'<span class="hint">This computer can\'t open video devices.</span>'}
+   ${liveCan()?`<select id="mvvdev" style="flex:1 1 200px" aria-label="Capture device"><option value="" ${!mvvVid&&!savedMissing?'selected':''}>Capture device: off</option>${devOpts}</select>
+   <button data-act="mvvrescan" ${CAP.scanning?'disabled':''} title="Look for capture devices again">${CAP.scanning?'Looking…':'Rescan'}</button>
+   ${mvvErr&&saved?'<button data-act="mvvretry">Retry</button>':''}`:'<span class="hint">This computer can\'t open video devices.</span>'}
    <select id="mvvq" aria-label="Quality">${Object.entries(MVV_Q).map(([k,v])=>`<option value="${k}" ${pr.q===k?'selected':''}>Quality: ${esc(v.l)}</option>`).join('')}</select>
    <button data-act="mvvsend" class="${pr.send?'on-green':''}" aria-pressed="${pr.send}">Send to phones & computers: ${pr.send?'On':'Off'}</button></div>
-  ${mvvErr?`<p class="hint" style="color:#ff8a8e">${esc(mvvErr)}</p>`:''}
+  ${mvvVid?`<p class="hint" style="margin:6px 0 0">${esc((liveDevs.find(d=>d.id===mvvCur)||{}).label||'Capture device')} · ${esc(capDesc(mvvVid.srcObject))}</p>`:''}
+  ${mvvErr?`<p class="hint" style="color:#ff8a8e">${esc(mvvErr)}</p>`:''}${mvvWarn?`<p class="hint" style="color:#ffd27a">${esc(mvvWarn)}</p>`:''}
+  ${mvvOther?'<p class="hint">Another window on this computer (for example Chrome) is already sending the multiview to phones and computers, so this one only shows it here.</p>':''}
+  ${privacy&&window.gsapp&&gsapp.openCameraPrivacy?'<p class="hint">The computer blocks cameras for desktop apps. <button data-act="mvvpriv">Open camera privacy settings</button></p>':''}
   <div id="mvvbox">${mvvVid?'':`<div class="empty">Plug the switcher's <b>multiview HDMI output</b> into a USB capture device on this computer, then pick it above.</div>`}</div>
-  <p class="hint" style="margin:8px 0 0">Phones and other computers connected to this booth computer see this picture automatically while it's on.</p></section>`}
-if(liveCan()&&mvvPrefs().dev&&!PANEL_ONLY){let tries=0;const wait=()=>{if(!HOSTED){if(++tries<20)setTimeout(wait,500);return}if(!isBooth())return;const go=()=>{const id=mvvDevId();if(id)mvvStart(id)};if(liveDevs.length)go();else liveList(false).then(go)};setTimeout(wait,600)}
+  <p class="hint" style="margin:8px 0 0">Phones and other computers connected to this booth computer see this picture automatically while it's on.${isWinApp()?` Still not working in the app? Open <b>http://localhost:${location.port||8733}</b> in Chrome on this computer instead (turn the capture off here first).`:''}</p>
+  ${isWinApp()?`<p class="hint" style="margin:6px 0 0"><button data-act="mvvcompat" title="Uses the older Windows capture method. The app restarts.">Compatibility mode: ${info.compat?'On':'Off'}</button> For capture devices that show a gray or black picture, or won't open, in the app.</p>`:''}</section>`}
+if(liveCan()&&mvvPrefs().dev&&!PANEL_ONLY){let tries=0;const wait=()=>{if(!HOSTED){if(++tries<20)setTimeout(wait,500);return}if(!isBooth())return;liveList(false).then(capResume)};setTimeout(wait,600)}
+
+/* ---------- Recordings: copy finished recordings off the switcher's SD card / SSD over the network ----------
+   The booth computer does the copying (FTP, read-only); this window only asks it to. */
+let recInfo=null,recOpen=false,recSel=new Set(),recQ='',recSort='new',recIp='';
+const fmtB=n=>n==null?'':n>=1073741824?(n/1073741824).toFixed(2)+' GB':n>=1048576?(n/1048576).toFixed(1)+' MB':n>=1024?Math.round(n/1024)+' KB':n+' B';
+const fmtT=t=>t?new Date(t).toLocaleString([], {year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+const fmtEta=s=>s==null?'':s>=3600?Math.floor(s/3600)+'h '+Math.round(s%3600/60)+'m':s>=60?Math.floor(s/60)+'m '+(s%60)+'s':s+'s';
+const recSwBusy=()=>sw&&sw.real&&sw.s?(sw.s.rec?'recording':sw.s.live?'streaming live':''):'';
+function recFiles(){const c=(recInfo&&recInfo.catalog)||{files:[]},q=recQ.trim().toLowerCase();
+ let f=c.files.filter(x=>!q||(x.path+' '+x.type).toLowerCase().includes(q));
+ const by={new:(a,b)=>(b.mtime||0)-(a.mtime||0),old:(a,b)=>(a.mtime||0)-(b.mtime||0),name:(a,b)=>a.path.localeCompare(b.path),size:(a,b)=>(b.size||0)-(a.size||0)}[recSort];
+ // keep each session's files together; sessions ordered by their newest file
+ const groups=new Map();f.forEach(x=>{const k=x.session||'';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x)});
+ const list=[...groups.entries()].map(([k,v])=>({k,v:v.sort(by),first:v.slice().sort(by)[0]}));list.sort((a,b)=>by(a.first,b.first));return list}
+function recRender(){let d=$('recdlg');if(!recOpen){if(d)d.remove();return}
+ if(!d){d=document.createElement('div');d.id='recdlg';d.className='recdlg';d.setAttribute('role','dialog');d.setAttribute('aria-label','Recordings');document.body.appendChild(d);
+  d.addEventListener('click',recClick);d.addEventListener('change',recChange);d.addEventListener('input',e=>{if(e.target.id==='recq'){recQ=e.target.value;recRender()}if(e.target.id==='recip')recIp=e.target.value})}
+ const fo=document.activeElement&&d.contains(document.activeElement)?document.activeElement.id:null,scrollTop=(d.querySelector('.rlist')||{}).scrollTop||0;
+ const r=recInfo||{settings:{},catalog:{files:[]},jobs:[]},c=r.catalog,st=r.settings,booth=isBooth(),busy=recSwBusy();
+ if(!recIp)recIp=c.ip||(boothStatus&&boothStatus.ip)||'';
+ const groups=recFiles(),rows=groups.map(g=>{const iso=g.v.some(x=>x.iso),sz=g.v.reduce((a,x)=>a+(x.size||0),0);
+  return `<tr class="sess"><td><input type="checkbox" data-rsess="${esc(g.k)}" ${g.v.every(x=>recSel.has(x.path))?'checked':''} aria-label="Select all in ${esc(g.k)}"></td><td colspan="3">${esc(g.k||'/')}${iso?' · ISO session':''} · ${g.v.length} file${g.v.length>1?'s':''}</td><td class="num">${fmtB(sz)}</td><td><button data-rdlsess="${esc(g.k)}">Download ${iso?'session':'all'}</button></td></tr>`+
+  g.v.map(x=>`<tr><td><input type="checkbox" data-rfile="${esc(x.path)}" ${recSel.has(x.path)?'checked':''} aria-label="Select ${esc(x.name)}"></td><td>${esc(x.name)}</td><td>${esc(x.type)}</td><td>${esc(fmtT(x.mtime))}</td><td class="num">${fmtB(x.size)}</td><td>${esc(x.storage)}</td></tr>`).join('')}).join('');
+ const jobs=r.jobs.slice().reverse().map(j=>{const pct=j.size?Math.min(100,Math.round(j.bytes*100/j.size)):0,act=['queued','downloading'].includes(j.state);
+  const stl={queued:'Waiting in line',downloading:'Copying',done:'Done',skipped:'Already downloaded',failed:'Failed',cancelled:'Stopped',waiting:'On hold'}[j.state]||j.state;
+  return `<tr><td>${esc(j.name)}<br><small class="hint">${esc(j.path)}</small></td><td style="min-width:140px"><div class="bar"><i style="width:${pct}%"></i></div><small>${fmtB(j.bytes)} of ${fmtB(j.size)} (${pct}%)</small></td>
+   <td class="num">${j.state==='downloading'?fmtB(j.speed)+'/s<br>'+fmtEta(j.eta)+' left':''}</td>
+   <td><b class="${j.state==='done'||j.state==='skipped'?'ok':j.state==='failed'?'bad':j.state==='waiting'?'warn':''}">${stl}</b>${j.verified?`<br><small class="ok">${esc(j.verified)}</small>`:''}${j.error?`<br><small class="bad">${esc(j.error)}</small>`:''}${j.note?`<br><small class="hint">${esc(j.note)}</small>`:''}${j.state==='done'&&j.local?`<br><small class="hint">${esc(j.local)}</small>`:''}</td>
+   <td>${act?`<button data-rcancel="${j.id}">Cancel</button>`:''}${['failed','cancelled','waiting'].includes(j.state)?`<button data-rretry="${j.id}" data-rwait="${j.state==='waiting'?1:''}">Retry</button>`:''}</td></tr>`}).join('');
+ d.innerHTML=`<div class="rbox"><div class="rrow"><h2 style="flex:1">Recordings on the switcher</h2><button data-ract="close">Close</button></div>
+  <p class="hint" style="margin:0">Copies finished recordings from the switcher's SD card or SSD to ${booth?'this computer':'the booth computer'} over the network. Nothing on the switcher is changed or deleted.</p>
+  ${busy?`<p class="warn" style="margin:0"><b>The switcher is ${busy}.</b> Copying waits until it stops.</p>`:''}
+  <div class="rrow"><label class="hint" for="recip">Switcher address</label><input id="recip" type="text" value="${esc(recIp)}" placeholder="e.g. 192.168.1.50" style="max-width:220px">
+   <button data-ract="scan" class="on-white" ${c.scanning?'disabled':''}>${c.scanning?'Looking… '+c.files.length+' found':'Look for recordings'}</button>
+   ${c.at?`<span class="hint">${c.files.length} files on ${esc(c.storages.join(', ')||'the switcher')} · checked ${esc(fmtT(c.at))}${c.truncated?' · list cut short (very many files)':''}</span>`:''}</div>
+  ${c.error?`<p class="bad" style="margin:0">${esc(c.error)}</p>`:''}
+  <div class="rrow"><span class="hint">Save to:</span><b style="word-break:break-all">${esc(st.dest||'(not chosen)')}</b>
+   ${booth?'<button data-ract="pick">Choose folder…</button><button data-ract="openf">Open folder</button>':'<span class="hint">(change it on the booth computer)</span>'}
+   <label class="hint"><input type="checkbox" id="recorg" ${st.organize?'checked':''}> Sort into folders by switcher and date</label></div>
+  <div class="rrow"><input id="recq" type="search" placeholder="Search names, folders, types" value="${esc(recQ)}" aria-label="Search recordings">
+   <select id="recsort" aria-label="Sort"><option value="new" ${recSort==='new'?'selected':''}>Newest first</option><option value="old" ${recSort==='old'?'selected':''}>Oldest first</option><option value="name" ${recSort==='name'?'selected':''}>Name</option><option value="size" ${recSort==='size'?'selected':''}>Biggest first</option></select>
+   <button data-ract="dlsel" class="on-green" ${recSel.size?'':'disabled'}>Download selected (${recSel.size})</button>${recSel.size?'<button data-ract="selnone">Clear selection</button>':''}</div>
+  <div class="rlist">${rows?`<table><thead><tr><th></th><th>Name</th><th>Type</th><th>Date</th><th class="num">Size</th><th>Storage</th></tr></thead><tbody>${rows}</tbody></table>`:`<p class="hint" style="padding:12px;margin:0">${c.scanning?'Looking…':c.at?'No recordings found.':'Press “Look for recordings”.'}</p>`}</div>
+  ${jobs?`<div class="rrow"><h2 style="flex:1">Downloads</h2><button data-ract="clear">Clear finished</button></div><div class="rlist" style="max-height:30vh"><table><tbody>${jobs}</tbody></table></div>`:''}</div>`;
+ const nl=d.querySelector('.rlist');if(nl)nl.scrollTop=scrollTop;if(fo){const el=$(fo);if(el){el.focus();if(el.setSelectionRange&&el.type!=='checkbox')try{el.setSelectionRange(el.value.length,el.value.length)}catch(e){}}}}
+function recQueue(paths){const c=recInfo.catalog,files=c.files.filter(x=>paths.includes(x.path)).map(x=>({path:x.path,size:x.size,mtime:x.mtime}));if(!files.length)return;
+ const known=boothStatus&&boothStatus.connected&&boothStatus.ip===c.ip;let confirmIdle=false;
+ if(!known){if(!confirm('GoStream Remote isn\'t connected to the switcher at '+c.ip+', so it can\'t check whether it\'s recording. Copy only finished recordings: is the switcher stopped (not recording or streaming)?'))return;confirmIdle=true}
+ apiCmd({type:'recQueue',ip:c.ip,files,confirmIdle,switcherName:(boothStatus&&boothStatus.ip===c.ip&&boothStatus.name)||''}).then(r=>{if(r&&!r.ok&&r.error)alert(r.error);else if(r&&r.dupes)alert(r.dupes+' already in the download list.')});recSel.clear();recRender()}
+function recClick(e){const b=e.target.closest('button,input[type=checkbox]');if(!b)return;const ds=b.dataset;
+ if(ds.rfile!==undefined){b.checked?recSel.add(ds.rfile):recSel.delete(ds.rfile);recRender();return}
+ if(ds.rsess!==undefined){const g=recFiles().find(x=>x.k===ds.rsess);if(g)g.v.forEach(x=>b.checked?recSel.add(x.path):recSel.delete(x.path));recRender();return}
+ if(ds.rdlsess!==undefined){const g=recFiles().find(x=>x.k===ds.rdlsess);if(g)recQueue(g.v.map(x=>x.path));return}
+ if(ds.rcancel){apiCmd({type:'recCancel',id:+ds.rcancel});return}
+ if(ds.rretry){let ci=false;if(ds.rwait&&!(boothStatus&&boothStatus.connected&&recInfo.catalog.ip===boothStatus.ip)){if(!confirm('Is the switcher stopped (not recording or streaming)?'))return;ci=true}apiCmd({type:'recRetry',id:+ds.rretry,confirmIdle:ci});return}
+ switch(ds.ract){case'close':recOpen=false;recRender();break;
+  case'scan':{const ip=($('recip').value||'').trim();if(!ip){alert('Type the switcher\'s address, or connect to it first.');return}apiCmd({type:'recScan',ip}).then(r=>{if(r&&!r.ok&&r.error)alert(r.error)});break}
+  case'pick':apiCmd({type:'recPickFolder'});break;case'openf':apiCmd({type:'recOpenFolder'}).then(r=>{if(r&&!r.ok&&r.error)alert(r.error)});break;
+  case'dlsel':recQueue([...recSel]);break;case'selnone':recSel.clear();recRender();break;case'clear':apiCmd({type:'recClear'});break}}
+function recChange(e){const t=e.target;if(t.id==='recsort'){recSort=t.value;recRender()}if(t.id==='recorg')apiCmd({type:'recSettings',organize:t.checked}).then(r=>{if(r&&!r.ok&&r.error)alert(r.error)})}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&recOpen){recOpen=false;recRender()}});
 
 function render(){if(typeof msHeld!=='undefined'&&msHeld>=0){render.later=true;return}render.later=false;keepTyping(renderNow);liveAttach();mvvAttach()}
 function renderNow(){if(!sw){renderConnectNow();return}
@@ -1170,6 +1307,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'setup':if(window.gsapp&&window.gsapp.openSetup)window.gsapp.openSetup();break;
   case'mvvfull':{const b=$('mvvbox');if(b&&b.requestFullscreen)b.requestFullscreen().catch(()=>{});break}
   case'mvvsend':mvvSave({send:!mvvPrefs().send});mvvPump();render();break;
+  case'mvvrescan':liveList(true).then(capResume);break;
+  case'mvvretry':{const id=mvvDevId();if(id){mvvOff=false;mvvStart(id)}else liveList(true).then(capResume);break}
+  case'mvvpriv':if(window.gsapp&&gsapp.openCameraPrivacy)gsapp.openCameraPrivacy();break;
+  case'mvvcompat':{const on=!(CAP.info&&CAP.info.compat);if(confirm((on?'Turn on':'Turn off')+' capture Compatibility mode? GoStream Remote restarts (the switcher keeps running).'))gsapp.setCaptureCompat(on);break}
   case'updcheck':if(GSAPP&&GSAPP.checkUpdate){setUpd(Object.assign({},updNow,{state:'checking'}));GSAPP.checkUpdate().then(setUpd)}break;
   case'updinstall':if(GSAPP&&GSAPP.installUpdate){$('updbar').innerHTML='<span class="grow">Closing and installing the update… the app will open again by itself.'+(updNow.platform==='win32'?' If Windows asks <b>“Do you want to allow this app to make changes?”</b>, click <b>Yes</b>, then click through the installer (<b>Next</b>, <b>Install</b>, <b>Finish</b>).':'')+'</span>';GSAPP.installUpdate()}break;
   case'updlater':updLater=updNow.version;renderUpd();break;
@@ -1252,6 +1393,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'addcam':{const id=Math.max(0,...cams.map(c=>c.id))+1;cams.push({id,name:'Camera '+id,ip:'192.168.1.'+(59+id),proto:'ptzo_udp'});camSel=id;keepCams();render();const f=$('cn'+id);if(f){f.focus();f.select()}break}
   case'delcam':cams=cams.filter(c=>c.id!==i);delete camPresets[i];if(camSel===i)camSel=(cams[0]||{}).id;keepCams();render();break;
   case'menu':menuOpen=!menuOpen;menuQ='';renderMenu();break;
+  case'recopen':recOpen=true;recIp='';recRender();if(recInfo&&!recInfo.catalog.at&&!recInfo.catalog.scanning&&boothStatus&&boothStatus.ip)apiCmd({type:'recScan',ip:boothStatus.ip});break;
   case'layout':drawerMode='layout';drawerOpen=!drawerOpen;if(!drawerOpen)editNames=false;render();break;
   case'names':editNames=!editNames;drawerOpen=false;render();break;
   case'reset':L={...DEF,names:{},audioNames:{},presets:{},hide:{},float:{}};keep();render();break;
@@ -1304,7 +1446,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!sw)return;
  if(t.dataset&&t.dataset.msf){msLive(msSel,MSF[t.dataset.msf],+t.value);msRelease()}
  if(t.id==='msname'&&t.value.trim())sw.send('multiSourceName','set',[sw.s.msTpl,t.value.trim().slice(0,20)]);
  if(t.id==='bcol'){const w=sw.s.ms[sw.s.msTpl].wins[msSel];['bh','bs','bb','bw'].forEach(k=>sw.send(MSF[k],'set',[msSel,w[k]]))}
- if(t.id==='mvvdev'){if(t.value==='?find'){t.value=mvvVid?mvvDevId():'';liveList(true)}else{const d=liveDevs.find(x=>x.id===t.value);mvvSave({dev:t.value?{id:t.value,label:d?d.label:''}:null});mvvStart(t.value)}return}
+ if(t.id==='mvvdev'){if(t.value==='?saved')return;const d=liveDevs.find(x=>x.id===t.value);mvvOff=!t.value;mvvSave({dev:t.value?{id:t.value,label:d?d.label:''}:null});mvvErr='';mvvStart(t.value);return}
  if(t.id==='mvvq'){mvvSave({q:t.value});mvvPump();return}
  if(t.id==='livecam'){if(t.value==='?find'){t.value=liveVid?liveChoice():'';liveList(true)}else{const d=liveDevs.find(x=>x.id===t.value);try{t.value?localStorage.setItem('gsr-livecam2',JSON.stringify({id:t.value,label:d?d.label:''})):localStorage.removeItem('gsr-livecam2')}catch(e){}liveStart(t.value)}}
  if(t.id==='msfill')sw.send('multiSourceFillSource','set',[+t.value]);
@@ -1341,7 +1483,7 @@ document.addEventListener('pointerdown',e=>{const w=e.target.closest('.float');i
  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);keep()};addEventListener('pointermove',mv);addEventListener('pointerup',up)});
 addEventListener('pointerup',()=>{if(!sw)return;document.querySelectorAll('.float').forEach(el=>{const f=L.float[el.dataset.float];if(f&&(Math.abs(el.offsetWidth-f.w)>2||Math.abs(el.offsetHeight-(f.h||0))>2)){f.w=el.offsetWidth;f.h=el.offsetHeight;keep()}})});
 let rsT=null;addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(sw)render()},120)});
-addEventListener('keydown',e=>{if(!sw||menuOpen||e.target.matches('input,select,button'))return;
+addEventListener('keydown',e=>{if(!sw||menuOpen||recOpen||e.target.matches('input,select,button'))return;
  if(e.key===' '){e.preventDefault();sw.send('cutTransition','set',[])}else if(e.key==='Enter')sw.send('autoTransition','set',[]);
  else if(/^[1-9]$/.test(e.key)&&+e.key<=sw.m.src.length)sw.send('pvwIndex','set',[+e.key-1])});
 

@@ -2,7 +2,8 @@ name: Build installers
 
 on:
   push:
-    branches: [main]
+    # main = real releases; test/* = test builds (pre-releases)
+    branches: [main, 'test/**']
     # Website and design changes don't need new installers
     paths-ignore:
       - 'website/**'
@@ -35,8 +36,12 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.version }}
-          name: GoStream Remote ${{ steps.version.outputs.version }}
+          name: GoStream Remote ${{ steps.version.outputs.version }}${{ github.ref != 'refs/heads/main' && ' (test build)' || '' }}
           body_path: RELEASE_NOTES.md
+          target_commitish: ${{ github.sha }}
+          # Builds from any branch other than main are test builds: marked pre-release, so the apps'
+          # updaters and the website's "latest" download links ignore them.
+          prerelease: ${{ github.ref != 'refs/heads/main' }}
 
   build:
     needs: release

@@ -1,4 +1,9 @@
-GoStream Remote 1.5.8
+GoStream Remote 1.5.9 (test build)
+
+**Fixed in 1.5.9: multiview capture in the Windows app.** The Multiview panel now finds capture devices on its own, notices when one is plugged in or unplugged, and reconnects to the one you picked. It tries 1080p, then 720p, if a size doesn't work. New **Rescan** and **Retry** buttons. Instead of a gray screen you get a plain explanation: device busy in another program (like Chrome or OBS), not plugged in, blocked by the computer's privacy settings, or a blank picture (check the switcher's HDMI output is set to Multiview). On Windows there's a **Compatibility mode** button for capture devices that still show gray or won't open. Chrome on the booth computer still works as before.
+
+**New in 1.5.9: Recordings.** Press **Recordings** at the top to see the recordings on the switcher's SD card or SSD and copy them to the booth computer over the network, without pulling the drive. Download one file, a selection, or a whole ISO session with its audio. It shows progress, speed and time left, picks up where it left off if the network drops, checks each file, and never overwrites anything. Nothing on the switcher is changed or deleted, and it won't copy while the switcher is recording or streaming.
+
 
 **Fixed in 1.5.8:** the multiview keeps playing on phones and other computers when the booth window is minimized or behind other windows.
 

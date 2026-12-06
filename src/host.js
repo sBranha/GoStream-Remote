@@ -13,7 +13,11 @@
  *   GET  /api/events  -> Server-Sent Events: status, found, scan, store, gsp
  *   POST /api/cmd     -> { type: 'gsp' | 'connect' | 'disconnect' | 'scan' | 'visca' | 'camhttp' | 'store'
  *                           | 'layoutSave' | 'layoutImport' | 'layoutDelete' | 'layoutsOpen', ... }
+ *                           | 'recScan' | 'recQueue' | 'recCancel' | 'recRetry' | 'recClear' | 'recSettings'
+ *                           | 'recPickFolder' | 'recOpenFolder', ... }
+ *   GET  /api/state   -> { connected, switcher, program, preview, recording, streaming } (simple tally, e.g. for Companion)
  *  Saved Multi Source layouts are files in the layouts folder; their list is shared as store key gsr-mspresets.
+ *  Recording Manager (event 'rec'): FTP runs here on the booth computer only; FTP passwords never leave it.
  */
 const http = require('http');
 const fs = require('fs');
@@ -23,6 +27,7 @@ const finder = require('./finder');
 const cameras = require('./cameras');
 const gsp = require('./gsp');
 const { createLayouts } = require('./layouts');
+const { createRecordings } = require('./recordings');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -134,6 +139,41 @@ function createHost(opts) {
     }
   });
 
+  // ---------- recordings on the switcher's SD card / SSD (FTP, read-only) ----------
+  function cached(id) {
+    return switcher.snapshot().filter((m) => m.id === id);
+  }
+  /** Is the switcher at this address recording or streaming right now? (only known when we're connected to it) */
+  function switcherBusy(ip) {
+    const st = switcher.status();
+    if (!st.connected || st.ip !== ip) return { unknown: true };
+    const rec = cached('recordStatus').some((m) => Array.isArray(m.value) && Number(m.value[0]) > 0);
+    if (rec) return { busy: true, why: 'The switcher is recording.' };
+    const live = cached('liveStreamOutputStatus').some((m) => Array.isArray(m.value) && [1, 2].includes(Number(m.value[1])));
+    if (live) return { busy: true, why: 'The switcher is streaming live.' };
+    return { busy: false };
+  }
+  const recordings = opts.recSettingsFile
+    ? createRecordings({ settingsFile: opts.recSettingsFile, defaultDest: opts.downloadsDir || '', broadcast: (e, d) => broadcast(e, d), switcherBusy, makeClient: opts.makeFtpClient })
+    : null;
+
+  /** Simple state for tally lights and other tools (Companion, scripts). */
+  function simpleState() {
+    const st = switcher.status();
+    const one = (id) => {
+      const m = cached(id)[0];
+      return m && Array.isArray(m.value) ? m.value[0] : null;
+    };
+    return {
+      connected: st.connected,
+      switcher: { ip: st.ip, name: st.name },
+      program: one('pgmIndex'),
+      preview: one('pvwIndex'),
+      recording: cached('recordStatus').some((m) => Array.isArray(m.value) && Number(m.value[0]) > 0),
+      streaming: cached('liveStreamOutputStatus').some((m) => Array.isArray(m.value) && [1, 2].includes(Number(m.value[1]))),
+    };
+  }
+
   async function scan() {
     if (scanning) return;
     scanning = true;
@@ -161,6 +201,7 @@ function createHost(opts) {
   let lastFrame = null;
   let lastFrameAt = 0;
   let videoLive = false;
+  let producer = null; // { src, at } the window currently sending frames
   const isLoopback = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '');
   const videoStatus = () => ({ live: videoLive, viewers: videoClients.size });
   function videoChanged() {
@@ -226,7 +267,8 @@ function createHost(opts) {
     fs.readFile(file, (err, data) => (err ? send(res, 404, { error: 'not found' }) : send(res, 200, data, type)));
   }
 
-  async function runCommand(cmd) {
+  async function runCommand(cmd, local) {
+    if (/^rec[A-Z]/.test(cmd.type)) return recCommand(cmd, local);
     switch (cmd.type) {
       case 'gsp': {
         if (typeof cmd.id !== 'string' || !/^[A-Za-z0-9_]{1,60}$/.test(cmd.id)) return { ok: false, error: 'bad id' };
@@ -287,6 +329,49 @@ function createHost(opts) {
     }
   }
 
+  async function recCommand(cmd, local) {
+    if (!recordings) return { ok: false, error: 'Recordings are only available on the booth computer.' };
+    switch (cmd.type) {
+      case 'recScan': {
+        const ip = String(cmd.ip || switcher.status().ip || '').trim();
+        if (!ip) return { ok: false, error: 'Connect to a switcher first, or type its address.' };
+        if (!/^[a-zA-Z0-9.\-:]{1,100}$/.test(ip)) return { ok: false, error: 'That address does not look right.' };
+        recordings.scan(ip);
+        return { ok: true, ip };
+      }
+      case 'recQueue':
+        return recordings.queue({ ip: cmd.ip, files: cmd.files, confirmIdle: !!cmd.confirmIdle, switcherName: cmd.switcherName || switcher.status().name });
+      case 'recCancel':
+        return recordings.cancel(cmd.id);
+      case 'recRetry':
+        return recordings.retry(cmd.id, !!cmd.confirmIdle);
+      case 'recClear':
+        return recordings.clearFinished();
+      case 'recState':
+        return { ok: true, state: recordings.state() };
+      case 'recSettings': {
+        // The download folder and FTP login are booth-computer settings
+        if (!local && (cmd.dest !== undefined || cmd.user !== undefined || cmd.pass !== undefined || cmd.port !== undefined)) return { ok: false, error: 'Change this on the booth computer.' };
+        return recordings.setSettings(cmd);
+      }
+      case 'recPickFolder': {
+        if (!local || !opts.pickFolder) return { ok: false, error: 'Pick the folder on the booth computer.' };
+        const dir = await opts.pickFolder(recordings.dest);
+        if (!dir) return { ok: false };
+        return recordings.setSettings({ dest: dir });
+      }
+      case 'recOpenFolder': {
+        if (!local || !opts.openFolder) return { ok: false, error: 'Open the folder on the booth computer.' };
+        if (!recordings.dest) return { ok: false, error: 'No download folder yet.' };
+        fs.mkdirSync(recordings.dest, { recursive: true });
+        opts.openFolder(recordings.dest);
+        return { ok: true };
+      }
+      default:
+        return { ok: false, error: 'unknown command' };
+    }
+  }
+
   const server = http.createServer((req, res) => {
     let url;
     try {
@@ -306,6 +391,10 @@ function createHost(opts) {
         port: server.address() ? server.address().port : 0,
       });
     }
+    if (req.method === 'GET' && p === '/api/state') {
+      if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
+      return send(res, 200, simpleState());
+    }
     if (req.method === 'GET' && p === '/api/check') {
       return pinOk(req, url) ? send(res, 200, { ok: true }) : send(res, 401, { error: 'wrong PIN' });
     }
@@ -318,6 +407,7 @@ function createHost(opts) {
       res.write('event: scan\ndata: ' + JSON.stringify({ scanning }) + '\n\n');
       res.write('event: status\ndata: ' + JSON.stringify(switcher.status()) + '\n\n');
       res.write('event: video\ndata: ' + JSON.stringify(videoStatus()) + '\n\n');
+      if (recordings) res.write('event: rec\ndata: ' + JSON.stringify(recordings.state()) + '\n\n');
       switcher.snapshot().forEach((m) => res.write('event: gsp\ndata: ' + JSON.stringify(m) + '\n\n'));
       clients.add(res);
       const ping = setInterval(() => res.write(': ping\n\n'), 15000);
@@ -356,7 +446,13 @@ function createHost(opts) {
       });
       req.on('end', () => {
         const buf = Buffer.concat(parts);
-        if (buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8) pushFrame(buf);
+        // One sender at a time: if Chrome and the app both capture on this computer, the first one keeps sending
+        const src = String(req.headers['x-gsr-src'] || 'default').slice(0, 40);
+        if (producer && producer.src !== src && Date.now() - producer.at < 3000) return send(res, 200, { ok: false, other: true, viewers: videoClients.size });
+        if (buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+          producer = { src, at: Date.now() };
+          pushFrame(buf);
+        }
         send(res, 200, { ok: true, viewers: videoClients.size });
       });
       return;
@@ -382,7 +478,7 @@ function createHost(opts) {
           return send(res, 400, { error: 'bad json' });
         }
         if (!cmd || typeof cmd.type !== 'string') return send(res, 400, { error: 'bad command' });
-        send(res, 200, await runCommand(cmd));
+        send(res, 200, await runCommand(cmd, isLoopback(req)));
       });
       return;
     }
@@ -415,6 +511,7 @@ function createHost(opts) {
     videoStatus,
     close() {
       clearInterval(videoWatch);
+      if (recordings) recordings.stop();
       videoClients.forEach((res) => res.end());
       videoClients.clear();
       clients.forEach((res) => res.end());
