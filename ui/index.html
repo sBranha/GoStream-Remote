@@ -428,14 +428,16 @@ document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.m
 const PANEL_ONLY=(()=>{try{const p=new URLSearchParams(location.search).get('panel')||'';return /^[a-z]{2,8}$/.test(p)?p:null}catch(e){return null}})();
 const GSAPP=window.gsapp||null,canRealWindows=()=>HOSTED&&!PANEL_ONLY&&innerWidth>=700;
 let appPanels=new Set(),browserPops={};
-if(GSAPP&&GSAPP.onPanels)GSAPP.onPanels(list=>{appPanels=new Set(list||[]);if(sw&&!PANEL_ONLY)render()});
+function mvvOwner(){if(PANEL_ONLY||typeof mvvVid==='undefined')return;if(isPoppedOut('mvv')){if(mvvVid){mvvStop();mvvWasOn=true}}else if(mvvWasOn||mvvPrefs().dev){mvvWasOn=false;setTimeout(()=>liveList(false).then(capResume),400)}}
+let mvvWasOn=false;
+if(GSAPP&&GSAPP.onPanels)GSAPP.onPanels(list=>{appPanels=new Set(list||[]);mvvOwner();if(sw&&!PANEL_ONLY)render()});
 if(GSAPP&&GSAPP.getPanels&&!PANEL_ONLY)GSAPP.getPanels().then(list=>{appPanels=new Set(list||[]);if(sw)render()}).catch(()=>{});
 const isPoppedOut=p=>appPanels.has(p)||!!(browserPops[p]&&!browserPops[p].closed);
-setInterval(()=>{let ch=false;Object.keys(browserPops).forEach(p=>{if(browserPops[p].closed){delete browserPops[p];ch=true}});if(ch&&sw)render()},1000);
+setInterval(()=>{let ch=false;Object.keys(browserPops).forEach(p=>{if(browserPops[p].closed){delete browserPops[p];ch=true}});if(ch){mvvOwner();if(sw)render()}},1000);
 function openPanelWindow(p){
- if(GSAPP&&GSAPP.openPanel){GSAPP.openPanel(p);appPanels.add(p);render();return true}
- const w=window.open('/?panel='+p,'gsr-panel-'+p,'popup=yes,width=760,height=600');if(!w)return false;browserPops[p]=w;render();return true}
-function dockPanelWindow(p){if(GSAPP&&GSAPP.dockPanel){GSAPP.dockPanel(p);appPanels.delete(p);render()}else if(browserPops[p]){browserPops[p].close();delete browserPops[p];render()}}
+ if(GSAPP&&GSAPP.openPanel){GSAPP.openPanel(p);appPanels.add(p);mvvOwner();render();return true}
+ const w=window.open('/?panel='+p,'gsr-panel-'+p,'popup=yes,width=760,height=600');if(!w)return false;browserPops[p]=w;mvvOwner();render();return true}
+function dockPanelWindow(p){if(GSAPP&&GSAPP.dockPanel){GSAPP.dockPanel(p);appPanels.delete(p);mvvOwner();render()}else if(browserPops[p]){browserPops[p].close();delete browserPops[p];mvvOwner();render()}}
 function renderPanelOnly(){const p=PANEL_ONLY;document.body.classList.add('panelonly');document.title=(PANELS[p]||'Panel')+' · GoStream Remote';
  const lost=sw.real&&!sw.link;$('conn').innerHTML=`<span class="chip"><span class="dot" style="${lost?'background:var(--pgm)':''}"></span>${esc(PANELS[p]||p)}${lost?' · <b style="color:var(--pgm)">reconnecting…</b>':''}</span>`;
  $('topbtns').innerHTML=`<button data-act="dockself" title="Put this panel back in the main window">Dock</button>`;
@@ -1095,7 +1097,7 @@ let capT=null;function capRescanSoon(){clearTimeout(capT);capT=setTimeout(()=>li
 if(liveCan()&&navigator.mediaDevices.addEventListener)navigator.mediaDevices.addEventListener('devicechange',capRescanSoon);
 // After a rescan or a device change: reopen the saved devices that are back
 function capResume(){if(!liveVid&&liveSaved()){const id=liveChoice();if(id)liveStart(id)}
- if(isBooth()&&!PANEL_ONLY&&!mvvVid&&mvvPrefs().dev&&!mvvOff){const id=mvvDevId();if(id)mvvStart(id);else if(!mvvErr)mvvErr='Waiting for “'+(mvvPrefs().dev.label||'the capture device')+'”. It connects as soon as it\'s plugged in.';render()}}
+ if(isBooth()&&!mvvVid&&mvvPrefs().dev&&!mvvOff){const id=mvvDevId();if(id)mvvStart(id);else if(!mvvErr)mvvErr='Waiting for “'+(mvvPrefs().dev.label||'the capture device')+'”. It connects as soon as it\'s plugged in.';render()}}
 
 /* ---------- Live picture: a USB video device (e.g. the GoStream's USB-C output) shown behind the Multi Source boxes ----------
    Only where the device is plugged in (the booth computer); chosen per computer. */
@@ -1137,12 +1139,15 @@ if(liveCan()&&liveSaved())setTimeout(()=>liveList(false).then(()=>{const id=live
 let mvvStat={live:false,viewers:0},mvvVid=null,mvvCur='',mvvImg=null,mvvErr='',mvvWarn='',mvvTimer=null,mvvBusy=false,mvvOff=false,mvvOther=false,mvvDog=null;
 const MVV_SRC=Math.random().toString(36).slice(2,10);
 // The booth computer's main window owns the capture device; a popped-out Multiview window there just watches, like a phone
-const isBooth=()=>HOSTED&&!PANEL_ONLY&&/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
+// On the booth computer the capture device belongs to the window showing the Multiview panel: the main window,
+// or the Multiview pop-out window while it's popped out (never both, so they don't fight over the device)
+const isBoothHost=()=>HOSTED&&/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
+const isBooth=()=>HOSTED&&/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname)&&(PANEL_ONLY?PANEL_ONLY==='mvv':!isPoppedOut('mvv'));
 const MVV_Q={low:{w:640,fps:6,jq:.6,l:'Low (phones, from home)'},med:{w:960,fps:10,jq:.7,l:'Medium'},high:{w:1280,fps:15,jq:.75,l:'High (church Wi-Fi)'}};
 const mvvPrefs=()=>{try{return Object.assign({dev:null,q:'med',send:true},JSON.parse(localStorage.getItem('gsr-mvv')||'{}'))}catch(e){return {dev:null,q:'med',send:true}}};
 const mvvSave=o=>{try{localStorage.setItem('gsr-mvv',JSON.stringify(Object.assign(mvvPrefs(),o)))}catch(e){}};
 function mvvDevId(){return pickDev(mvvPrefs().dev)}
-function mvvDrop(){clearInterval(mvvDog);mvvDog=null;if(mvvVid){mvvVid.srcObject=null;mvvVid.remove()}mvvVid=null;if(mvvCur)capClose(mvvCur,'mvv');mvvCur='';mvvWarn='';mvvPump()}
+function mvvDrop(){clearInterval(mvvDog);mvvDog=null;if(mvvVid&&isBoothHost())fetch('/api/frame',{method:'POST',headers:{'X-GSR':'1','X-GSR-Src':MVV_SRC,'Content-Type':'image/jpeg'},body:''}).catch(()=>{});if(mvvVid){mvvVid.srcObject=null;mvvVid.remove()}mvvVid=null;if(mvvCur)capClose(mvvCur,'mvv');mvvCur='';mvvWarn='';mvvPump()}
 function mvvStop(){mvvDrop()}
 async function mvvStart(id){mvvStop();if(!id||!liveCan()){render();return}
  const d=liveDevs.find(x=>x.id===id);mvvErr='';mvvWarn='Opening '+(d?'“'+d.label+'”':'the capture device')+'…';render();
@@ -1199,7 +1204,7 @@ function pMvv(){if(!HOSTED)return '';
   <div id="mvvbox">${mvvVid?'':`<div class="empty">Plug the switcher's <b>multiview HDMI output</b> into a USB capture device on this computer, then pick it above.</div>`}</div>
   <p class="hint" style="margin:8px 0 0">Phones and other computers connected to this booth computer see this picture automatically while it's on.${isWinApp()?` Still not working in the app? Open <b>http://localhost:${location.port||8733}</b> in Chrome on this computer instead (turn the capture off here first).`:''}</p>
   ${isWinApp()?`<p class="hint" style="margin:6px 0 0"><button data-act="mvvcompat" title="Uses the older Windows capture method. The app restarts.">Compatibility mode: ${info.compat?'On':'Off'}</button> For capture devices that show a gray or black picture, or won't open, in the app.</p>`:''}</section>`}
-if(liveCan()&&mvvPrefs().dev&&!PANEL_ONLY){let tries=0;const wait=()=>{if(!HOSTED){if(++tries<20)setTimeout(wait,500);return}if(!isBooth())return;liveList(false).then(capResume)};setTimeout(wait,600)}
+if(liveCan()&&mvvPrefs().dev&&(!PANEL_ONLY||PANEL_ONLY==='mvv')){let tries=0;const wait=()=>{if(!HOSTED){if(++tries<20)setTimeout(wait,500);return}if(!isBooth())return;liveList(false).then(capResume)};setTimeout(wait,PANEL_ONLY?1500:600)}
 
 /* ---------- Recordings: copy finished recordings off the switcher's SD card / SSD over the network ----------
    The booth computer does the copying (FTP, read-only); this window only asks it to. */

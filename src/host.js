@@ -463,6 +463,11 @@ function createHost(opts) {
         const buf = Buffer.concat(parts);
         // One sender at a time: if Chrome and the app both capture on this computer, the first one keeps sending
         const src = String(req.headers['x-gsr-src'] || 'default').slice(0, 40);
+        // An empty post means "I stopped sending" (e.g. the Multiview was popped out to its own window)
+        if (!buf.length) {
+          if (producer && producer.src === src) producer = null;
+          return send(res, 200, { ok: true, released: true });
+        }
         if (producer && producer.src !== src && Date.now() - producer.at < 3000) return send(res, 200, { ok: false, other: true, viewers: videoClients.size });
         if (buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8) {
           producer = { src, at: Date.now() };

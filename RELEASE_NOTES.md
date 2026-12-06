@@ -1,5 +1,8 @@
-GoStream Remote 1.5.14 (test build)
+GoStream Remote 1.5.15 (test build)
 
+**Fixed in 1.5.15:** **Pop out** on the Multiview now opens it in its own window you can drag to a second monitor (before, it just disappeared). The popped-out window runs the capture device itself; Dock puts it back.
+
+**1.5.14:**
 **New in 1.5.14:** drag a panel by its ⠿ handle onto another panel and they **swap places** (for example Multi Source onto Multiview). Switching has a **Vertical / Horizontal** button wherever it sits.
 
 **1.5.13:**

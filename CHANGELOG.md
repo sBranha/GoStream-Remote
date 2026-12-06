@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.15 (test build)
+- Fix: Pop out on the Multiview panel did nothing in the desktop app and the panel vanished (mvv was missing from the app's pop-out list). Unknown panels now re-sync instead of disappearing.
+- The popped-out Multiview window on the booth computer takes over the capture device (with its own device picker, Rescan, quality); the main window lets go of it, and takes it back when docked. The stopping window tells the booth server it stopped sending, so the other takes over at once.
+
 ## 1.5.14 (test build)
 - Drag a panel by ⠿ onto another panel and they swap places, including top-row columns ("Drop to swap" highlight). The page scrolls while dragging near the top or bottom.
 - Switching can be vertical or horizontal anywhere: the Vertical/Horizontal button works in the side column too (side columns start vertical until you choose).

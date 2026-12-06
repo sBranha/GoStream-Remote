@@ -37,6 +37,7 @@ const PANEL_TITLES = {
   ptz: 'PTZ cameras',
   audio: 'Audio',
   mv: 'Multi Source & multiview',
+  mvv: 'Multiview',
 };
 
 // ---------- settings ----------
@@ -110,9 +111,10 @@ function visibleBounds(b) {
 }
 
 function openPanel(id) {
-  if (!PANEL_TITLES[id]) return;
+  // Can't open it: tell the screens, so the panel doesn't vanish from the main window
+  if (!PANEL_TITLES[id]) return notifyPanels();
   const origin = panelOrigin();
-  if (!origin) return;
+  if (!origin) return notifyPanels();
   const existing = panelWins.get(id);
   if (existing && !existing.isDestroyed()) {
     if (existing.isMinimized()) existing.restore();
