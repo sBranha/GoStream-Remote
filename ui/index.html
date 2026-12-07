@@ -1447,13 +1447,31 @@ function demoMultiview(){const cv=$('demomv');if(!cv||!sw||sw.real){DEMO_V.raf=0
  const cols=4,rows=2,tw=W/cols,th=hh/rows,n=Math.min(7,sw.m.src.length-1);
  for(let i=0;i<n;i++){const x=(i%cols)*tw,y=hh+Math.floor(i/cols)*th;c.drawImage(demoSource(i,320,180,t),x,y,tw,th);
   const on=i===s.pgm?'#e5484d':i===s.pvw?'#3ecf6e':'#333';c.lineWidth=on==='#333'?1:4;c.strokeStyle=on;c.strokeRect(x+2,y+2,tw-4,th-4);lab(srcName(i),x+tw/2,y+th)}
- {const x=3*tw,y=hh+th,names=sw.m.audio||[],m=s.meters||[],k=Math.max(1,names.length),gap=4,bw=Math.max(4,(tw-16-gap*(k-1))/k),top=y+10,bh=th-48;
-  c.fillStyle='#0b0d10';c.fillRect(x,y,tw,th);c.lineWidth=1;c.strokeStyle='#333';c.strokeRect(x+2,y+2,tw-4,th-4);
-  names.forEach((nm,j)=>{const bx=x+8+j*(bw+gap),lv=Math.max(0,Math.min(100,m[j]||0))/100,mute=s.audio[j]&&s.audio[j].mute;
-   c.fillStyle='#1d2126';c.fillRect(bx,top,bw,bh);const h=bh*lv,g=c.createLinearGradient(0,top+bh,0,top);g.addColorStop(0,'#3ecf6e');g.addColorStop(.7,'#f2c94c');g.addColorStop(1,'#e5484d');
-   c.fillStyle=mute?'#555':g;c.fillRect(bx,top+bh-h,bw,h);
-   if(bw>=14){c.save();c.fillStyle='#bbb';c.font='600 9px Inter,Arial';c.textAlign='center';c.textBaseline='top';c.fillText(String(nm).replace(/^In /,'').slice(0,4),bx+bw/2,top+bh+2);c.restore()}});
-  lab('AUDIO',x+tw/2,y+th)}}
+ demoAudioBox(c,3*tw,hh+th,tw,th);}
+
+// Box 8 of the multiview: the switcher's own audio meter screen (stream/record status on top, a stereo meter per channel, then PGM)
+function demoAudioBox(c,x,y,w,h){const s=sw.s,names=sw.m.audio||[],m=s.meters||[],S=w/360;c.save();c.translate(x,y);c.scale(S,S);const W=360,H=h/S;
+ c.fillStyle='#2b2b2b';c.fillRect(0,0,W,H*.3);c.fillStyle='#000';c.fillRect(0,H*.3,W,H*.7);
+ const tag=(t,tx,ty,col)=>{c.font='700 8px Arial';const tw=c.measureText(t).width+10;c.fillStyle=col;c.fillRect(tx,ty,tw,13);c.fillStyle=col==='#f2e600'?'#222':'#fff';c.textBaseline='middle';c.textAlign='left';c.fillText(t,tx+5,ty+7);return tw};
+ const tick=(tx,ty)=>{c.strokeStyle='#34d058';c.lineWidth=2;c.beginPath();c.moveTo(tx,ty+6);c.lineTo(tx+3,ty+10);c.lineTo(tx+9,ty+2);c.stroke()};
+ [0,1,2].forEach(k=>{const tx=14+k*118,w0=tag('STREAM '+(k+1),tx,8,k===0&&s.live?'#f2e600':'#d62b2b');tick(tx+w0+8,8)});
+ const tm=ms=>{const t=Math.max(0,Math.floor(ms/1000));return [t/3600|0,(t/60|0)%60,t%60].map(v=>String(v).padStart(2,'0')).join(':')};
+ const rw=tag('RECORD',14,30,'#d62b2b');c.fillStyle='#ddd';c.font='8px Arial';c.fillText(s.rec?tm(Date.now()-s.r0):'00:00:00',14+rw+8,37);
+ const sw2=tag('SPACE(TIME)',150,30,'#d62b2b');c.fillStyle='#ddd';c.fillText('78.40B ('+tm((3*3600+44*60+27)*1000-(s.rec?Date.now()-s.r0:0))+')',150+sw2+8,37);
+ // channels in the switcher's order: inputs, then mics, then PGM
+ const idx=names.map((n,j)=>j),ins=idx.filter(j=>!/mic|3\.5/i.test(names[j])),mics=idx.filter(j=>/mic|3\.5/i.test(names[j]));
+ const ch=[...ins.map(j=>({j})),{gap:1},...mics.map(j=>({j})),{gap:1},{pgm:1}],n=ch.filter(q=>!q.gap).length,gaps=2;
+ const top=H*.3+18,bh=H*.7-46,unit=(W-20-gaps*18)/n;let cx=10;
+ const db=v=>Math.max(0,Math.min(1,v/100));const pgmLv=Math.min(100,Math.max(0,...ins.map(j=>m[j]||0)));
+ ch.forEach(q=>{if(q.gap){c.fillStyle='#ccc';c.font='7px Arial';c.textAlign='left';[['0',0],['-10',.25],['-20',.45],['-40',.75]].forEach(([t,f])=>c.fillText(t,cx+2,top+12+bh*f));cx+=18;return}
+  const a=q.pgm?{mute:false,afv:false,level:75}:s.audio[q.j]||{},on=q.pgm||!a.mute,lv=q.pgm?pgmLv:(m[q.j]||0),nm=q.pgm?'PGM':String(names[q.j]).toUpperCase().replace(/^IN /,'IN');
+  const mid=cx+unit/2;c.textAlign='center';c.font='700 8px Arial';c.fillStyle=on?'#fff':'#888';c.fillText(nm,mid,top-6);
+  c.fillStyle=on?'#e0262b':'#bdbdbd';c.fillRect(mid-8,top,16,4);
+  const bw=Math.min(6,unit/5),y0=top+10,mh=bh-6;[-1,1].forEach(side=>{const bx=mid+side*(bw*.75)-bw/2;
+   c.fillStyle='#4d0d0d';c.fillRect(bx,y0,bw,mh*.25);c.fillStyle='#4a4410';c.fillRect(bx,y0+mh*.25,bw,mh*.2);c.fillStyle='#12391a';c.fillRect(bx,y0+mh*.45,bw,mh*.55);
+   if(on){const f=db(lv*(side<0?1:.96)),hh2=mh*f*.8;c.fillStyle='#5cf25c';c.fillRect(bx,y0+mh-hh2,bw,hh2);c.fillStyle='#fff';c.fillRect(bx,y0+mh-hh2-mh*.05,bw,2)}});
+  c.fillStyle=on?'#fff':'#777';c.font='8px Arial';const dbv=q.pgm?0:((a.level||75)-75)/3;c.fillText((dbv>=0?'+':'-')+Math.abs(dbv).toFixed(2).padStart(5,'0'),mid,y0+mh+12);cx+=unit});
+ c.restore()}
 function pMvvDemo(){setTimeout(()=>{if(!DEMO_V.raf)demoMultiview()},0);
  return `<section class="panel wide"><div class="ph"><h2>MULTIVIEW</h2><span class="mvvbadge idle">Demo picture</span><span style="flex:1"></span><button data-act="mvvfull">Full screen</button></div>
   <div id="mvvbox"><canvas id="demomv" width="1280" height="720" style="width:100%;height:auto;display:block;border-radius:8px;background:#000" aria-label="Demo multiview: Preview, Program and the inputs"></canvas></div>

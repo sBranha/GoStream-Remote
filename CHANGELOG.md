@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.23 (test build)
+- Demo multiview box 8 drawn like the switcher's own audio screen: STREAM 1–3 tags with checks, RECORD timer, SPACE(TIME); stereo meters per channel (inputs, then mics, then PGM) with dark red/yellow/green scale, bright level, white peak, red on-air tag, dB scale (0/-10/-20/-40) after each group, fader value under each.
+
 ## 1.5.22 (test build)
 - Demo multiview: box 8 is always the audio meters (one bar per audio channel, grayed when muted), boxes 1–7 are inputs, like the switcher's own multiview. Pop-outs get the meters too.
 
