@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.26 (test build)
+- Capture: Rescan no longer asks Windows for "any camera" when the devices are already listed with names (that request could hang 9 seconds when one device is busy). The status line now says to pick the device from the Capture device list.
+
 ## 1.5.25 (test build)
 - Stills: pictures are read from the switcher's own still memory over the control connection, the way OSEE's GoStream software does it (get stillData [slot, name] -> stillBegin, raw kind-3 packets, stillEnd). The Stills window shows the real picture for every slot; no FTP or SD card needed.
 - Add picture… / Replace… store the picture in the still slot itself (set stillBegin [slot, name, size], 30 KB pieces every 20 ms, set stillEnd). PNG only, fitted to 1920×1080; Replace asks first.

@@ -1,5 +1,8 @@
-GoStream Remote 1.5.25 (test build)
+GoStream Remote 1.5.26 (test build)
 
+**New in 1.5.26:** Rescan for capture devices is quicker and no longer shows a scary timeout when the devices are found.
+
+**1.5.25:**
 **New in 1.5.25:** the Stills window shows the actual pictures stored inside the switcher (read the same way OSEE's software reads them), and Add picture… / Replace… store a picture straight into that still slot.
 
 **1.5.24:**

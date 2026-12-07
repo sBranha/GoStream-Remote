@@ -1118,11 +1118,12 @@ async function liveList(ask){if(!liveCan()){if(ask)mvvErr='This screen can\'t us
  try{const enumv=async()=>(await capTimeout(navigator.mediaDevices.enumerateDevices(),6000,'The device list')).filter(d=>d.kind==='videoinput');
   let devs=await enumv();const hidden=devs.length&&devs.every(d=>!d.label||!d.deviceId);
   // Until camera use is allowed once, Windows/Chromium hide device names (and sometimes the IDs): ask, then look again
-  if(ask||hidden||(!devs.length&&(liveSaved()||mvvPrefs().dev))){
+  // Only when the names are hidden or nothing shows: asking for "any camera" can hang on Windows when one device is busy
+  if(hidden||(!devs.length&&(ask||liveSaved()||mvvPrefs().dev))){
    if(!CAP.streams.size||hidden||!devs.length){try{const t=await capTimeout(navigator.mediaDevices.getUserMedia({video:true,audio:false}),9000,'The camera permission request');t.getTracks().forEach(x=>x.stop())}catch(e){permErr=e;if(['NotAllowedError','SecurityError'].includes(e.name))throw e}}
    devs=await enumv()}
   liveDevs=devs.map((d,k)=>({id:d.deviceId||('#'+k),label:d.label||('Video device '+(k+1)),noId:!d.deviceId}));liveErr='';
-  capDiag='Found '+devs.length+' video device'+(devs.length===1?'':'s')+(devs.length&&devs.every(d=>!d.label)?' (names hidden)':'')+(CAP.info?' · camera access: '+CAP.info.access+(CAP.info.compat?' · compatibility mode on':''):'')+(permErr?' · permission check: '+(permErr.name||'')+' '+(permErr.message||''):'');
+  capDiag='Found '+devs.length+' video device'+(devs.length===1?'':'s')+(devs.length&&devs.every(d=>!d.label)?' (names hidden)':'')+(CAP.info?' · camera access: '+CAP.info.access+(CAP.info.compat?' · compatibility mode on':''):'')+(permErr?(devs.length?' · one device didn\'t answer (another program may be using it)':' · permission check: '+(permErr.name||'')+' '+(permErr.message||'')):'')+(devs.length&&!mvvVid&&isBooth()?' · pick yours in the Capture device list':'');
   if(!liveDevs.length)note=permErr&&permErr.name==='TimeoutError'?'The computer didn\'t answer when asked for its cameras (it waited 9 seconds). Another program may be holding the capture device: close Chrome or any other app using it, then press Rescan.'
    :(CAP.info&&CAP.info.access==='denied')?capMsg({name:'NotAllowedError'},''):'No video devices found. Check the USB cable, unplug and replug the capture device, and check it shows up in Windows Device Manager under Cameras, then press Rescan.';
   else if(liveDevs.some(d=>d.noId))note='The computer is hiding the capture devices until camera use is allowed. Press Rescan; if it stays like this, open the camera privacy settings.';
