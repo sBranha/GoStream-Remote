@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.3 (test build)
+- FTB fades sound: sends 1 for on (0 for off). The setting list had this one setting reversed for the Duet/Duet 8 ISO family (0 = Open), so 1.6.2 showed On while the switcher had it off.
+
 ## 1.6.2 (test build)
 - "FTB fades sound" toggle next to Fade to black: turns on the switcher's own FTB AFV setting, so fading to black also fades the sound (and brings it back when you come back).
 
