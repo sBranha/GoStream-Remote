@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.19 (test build)
+- Stills show the actual pictures: GET /api/stillimg reads the file from the switcher's picture folder (read-only FTP, one at a time, kept in memory up to 120 MB; new uploads go straight into that memory). Only folders found by Look for pictures, only image names.
+
 ## 1.5.18 (test build)
 - Stills window: the 32 still slots (read with `still` get, as the Companion module does) and which one each media player shows (`mediaPlayer` set [player,'Still',slot]).
 - Add picture / Replace: the browser fits the image to 1920×1080 PNG; the booth computer finds the switcher's picture folder over FTP (images/stills/pictures, up to 2 levels deep) and adds it as a NEW file (ftp.js STOR only when allowUpload; never replaces: "name (2)"); then `still` set [slot, path] using the same path style as the switcher's existing stills. Not yet verified on hardware: whether the switcher accepts `still` set, and its path style.

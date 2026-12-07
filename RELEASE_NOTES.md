@@ -1,5 +1,8 @@
-GoStream Remote 1.5.18 (test build)
+GoStream Remote 1.5.19 (test build)
 
+**New in 1.5.19:** the Stills window shows each still's actual picture.
+
+**1.5.18:**
 **New in 1.5.18: Stills.** Press **Stills** at the top to see the switcher's still pictures, pick which one media player 1 or 2 shows, and **add your own pictures** from the computer (fitted to 1920×1080). Pictures are added as new files; nothing on the switcher is deleted.
 
 **1.5.17:**

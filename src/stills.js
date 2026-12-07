@@ -14,7 +14,8 @@ const DIRS = /^(images?|stills?|pictures?|pics?)$/i;
 function createStills(opts) {
   const login = opts.login || (() => ({ port: 21, user: '', pass: '' }));
   const makeClient = opts.makeClient || ((o) => new FtpClient({ timeout: 20000, ...o }));
-  const known = new Map(); // ip -> Set of picture folders found (uploads only go there)
+  const known = new Map();
+  let cacheRef = null; // ip -> Set of picture folders found (uploads only go there)
 
   async function connect(ip, upload) {
     const l = login();
@@ -73,6 +74,7 @@ function createStills(opts) {
         file = dir + '/' + base + ' (' + i + ')' + ext;
       }
       await c.upload(file, buf);
+      if (cacheRef) cacheRef(ip + '|' + file, buf);
       return { ok: true, path: file, name: path.posix.basename(file) };
     } catch (e) {
       return { ok: false, error: e.message || String(e) };
@@ -81,7 +83,38 @@ function createStills(opts) {
     }
   }
 
-  return { locate, upload };
+  // Show a picture that is on the switcher (read-only). One at a time, and remembered, so the switcher isn't flooded.
+  const cache = new Map(); // key -> Buffer
+  cacheRef = (k, b) => cache.set(k, b);
+  let chain = Promise.resolve();
+  function picture(ip, dir, name) {
+    if (!known.get(ip) || !known.get(ip).has(dir) || !IMG.test(name) || /[\/\\]|^\.\.?$/.test(name)) return Promise.resolve(null);
+    const key = ip + '|' + dir + '/' + name;
+    if (cache.has(key)) return Promise.resolve(cache.get(key));
+    const job = chain.then(async () => {
+      if (cache.has(key)) return cache.get(key);
+      const c = await connect(ip, false);
+      try {
+        const parts = [];
+        const sink = new (require('stream').Writable)({ write(chunk, enc, cb) { parts.push(chunk); cb(); } });
+        await c.download(dir + '/' + name, sink);
+        const buf = Buffer.concat(parts);
+        cache.set(key, buf);
+        let total = 0;
+        for (const [k, v] of [...cache.entries()].reverse()) {
+          total += v.length;
+          if (total > 120 * 1024 * 1024) cache.delete(k);
+        }
+        return buf;
+      } finally {
+        c.close();
+      }
+    });
+    chain = job.catch(() => null);
+    return job.catch(() => null);
+  }
+
+  return { locate, upload, picture };
 }
 
 module.exports = { createStills };

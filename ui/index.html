@@ -131,7 +131,8 @@ body.pdragging,body.pdragging *{cursor:grabbing!important;user-select:none}secti
 .pnum{width:58px;min-height:36px;text-align:center}.pinpop{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}
 .pinpop form{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;width:min(340px,92vw)}.pinpop input{min-height:44px;font-size:22px;text-align:center;letter-spacing:.3em}
 .people .prow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid var(--line)}.people .prow span{flex:1 1 120px}
-.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;max-height:60vh;overflow:auto}.scard{border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}.scard.onmp{border-color:var(--pvw)}.scard .hint{word-break:break-all;margin:0}.scard button{min-height:32px;font-size:12px}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;max-height:60vh;overflow:auto}.sthumb{aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:repeating-conic-gradient(#2a2d31 0 25%,#1d2023 0 50%) 0 0/16px 16px;display:flex;align-items:center;justify-content:center}.sthumb img{width:100%;height:100%;object-fit:contain;display:block}.sthumb.empty{font-size:12px;color:var(--muted);background:var(--bg)}
+.scard{border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}.scard.onmp{border-color:var(--pvw)}.scard .hint{word-break:break-all;margin:0}.scard button{min-height:32px;font-size:12px}
 .recdlg{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto}
 .recdlg .rbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(1100px,100%);padding:16px;display:flex;flex-direction:column;gap:12px}
 .recdlg h2{margin:0;font-size:18px}.recdlg .rrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.recdlg input[type=text],.recdlg input[type=search]{min-height:38px;flex:1 1 180px}
@@ -1371,10 +1372,13 @@ function stillsRender(){let d=$('stillsdlg');if(!stillsOpen||!sw){if(d)d.remove(
    if(ds.sadd!==undefined){const inp=document.createElement('input');inp.type='file';inp.accept='image/png,image/jpeg,image/bmp,image/webp';inp.onchange=()=>stillsAdd(+ds.sadd,inp.files[0]);inp.click();return}
    if(ds.sfind!==undefined)stillsFind()});
   d.addEventListener('change',e=>{if(e.target.id==='stillsdir'){stillsDir=e.target.value;stillsRender()}})}
- const s=sw.s,canAdd=HOSTED&&sw.real,mp=s.web.mp||[];
- const slots=s.stills.map((p,i)=>`<div class="scard ${mp.some(m=>m&&m.type==='Still'&&m.idx===i)?'onmp':''}"><b>Still ${i+1}</b><span class="hint" title="${esc(p)}">${p?esc(baseName(p)):'(empty)'}</span>
+ const s=sw.s,canAdd=HOSTED&&sw.real,mp=s.web.mp||[],fi=stillsInfo;
+ // The picture itself, read from the switcher's picture folder by the booth computer
+ const thumb=p=>{if(!p)return '<div class="sthumb empty">(empty)</div>';const n=baseName(p),f=fi&&fi.folders&&fi.folders.find(x=>x.files.some(y=>y.name===n));
+  if(!f||!HOSTED)return `<div class="sthumb empty">${esc(n)}</div>`;const q=new URLSearchParams({ip:dev.ip,dir:f.dir,name:n});if(boothPin)q.set('pin',boothPin);
+  return `<div class="sthumb"><img loading="lazy" alt="${esc(n)}" src="/api/stillimg?${q}" onerror="this.parentNode.classList.add('empty');this.parentNode.textContent=${esc(JSON.stringify(n))}"></div>`};
+ const slots=s.stills.map((p,i)=>`<div class="scard ${mp.some(m=>m&&m.type==='Still'&&m.idx===i)?'onmp':''}"><b>Still ${i+1}</b>${thumb(p)}<span class="hint" title="${esc(p)}">${p?esc(baseName(p)):''}</span>
   <div class="row" style="gap:4px;flex-wrap:wrap">${[0,1].map(k=>`<button data-splay="${k}" data-slot="${i}" class="${mp[k]&&mp[k].type==='Still'&&mp[k].idx===i?'on-green':''}" ${p?'':'disabled'}>Player ${k+1}</button>`).join('')}${canAdd?`<button data-sadd="${i}" ${stillsBusy?'disabled':''}>${p?'Replace…':'Add picture…'}</button>`:''}</div></div>`).join('');
- const fi=stillsInfo;
  d.innerHTML=`<div class="rbox"><div class="rrow"><h2 style="flex:1">Stills</h2><button data-sclose>Close</button></div>
   <p class="hint" style="margin:0">Media player 1: <b>${esc(mp[0]&&mp[0].type==='Still'?'Still '+(mp[0].idx+1):(mp[0]&&mp[0].type)||'—')}</b> · Media player 2: <b>${esc(mp[1]&&mp[1].type==='Still'?'Still '+(mp[1].idx+1):(mp[1]&&mp[1].type)||'—')}</b>. Press Player 1 or 2 on a still to show it there.</p>
   ${canAdd?`<div class="rrow"><span class="hint">Picture folder on the switcher:</span>${fi&&fi.folders&&fi.folders.length?`<select id="stillsdir">${fi.folders.map(f=>`<option value="${esc(f.dir)}" ${f.dir===stillsDir?'selected':''}>${esc(f.dir)} (${f.files.length} pictures)</option>`).join('')}</select>`:`<b>${fi?(fi.error?esc(fi.error):'none found'):'…'}</b>`}<button data-sfind>Look again</button></div>

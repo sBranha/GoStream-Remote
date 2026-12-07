@@ -491,6 +491,19 @@ function createHost(opts) {
       });
       return;
     }
+    if (req.method === 'GET' && p === '/api/stillimg') {
+      if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
+      if (!stills) return send(res, 404, { error: 'not here' });
+      const ip = String(url.searchParams.get('ip') || switcher.status().ip || '');
+      const name = String(url.searchParams.get('name') || '');
+      stills.picture(ip, String(url.searchParams.get('dir') || ''), name).then((buf) => {
+        if (!buf) return send(res, 404, { error: 'not found' });
+        const type = /\.png$/i.test(name) ? 'image/png' : /\.bmp$/i.test(name) ? 'image/bmp' : 'image/jpeg';
+        res.writeHead(200, { 'Content-Type': type, 'Content-Length': buf.length, 'Cache-Control': 'private, max-age=600' });
+        res.end(buf);
+      });
+      return;
+    }
     if (req.method === 'POST' && p === '/api/still') {
       if (req.headers['x-gsr'] !== '1') return send(res, 403, { error: 'forbidden' });
       if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
