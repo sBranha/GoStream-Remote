@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.2 (test build)
+- "FTB fades sound" toggle next to Fade to black: turns on the switcher's own FTB AFV setting, so fading to black also fades the sound (and brings it back when you come back).
+
 ## 1.6.1 (test build)
 - Program view for a phone: http://<booth computer>:8733/program shows just the Program picture (cut from the full-size multiview capture), full screen, with no buttons. Tap for sound: the switcher's program sound from the capture device's HDMI audio. Works on the church network only; the link is shown in the Multiview panel. Can be added to the phone's home screen.
 - The app may now use the capture device's sound input (only that input, and only while someone listens on the Program page).
