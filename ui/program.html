@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Program">
+<link rel="manifest" href="program.webmanifest">
+<title>Program</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#E8EAED;font:16px/1.4 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden}
+#v{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#msg{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;color:#9AA3AE}
+#msg b{color:#E8EAED;font-size:20px}
+#snd{position:fixed;right:12px;bottom:max(14px,env(safe-area-inset-bottom));font:700 16px/1 inherit;background:rgba(23,27,33,.9);color:#fff;border:1.5px solid #3A434F;border-radius:999px;padding:12px 18px;transition:opacity .6s}
+#snd.on{border-color:#2FB774}
+#tag{position:fixed;left:12px;top:max(12px,env(safe-area-inset-top));font-size:12px;font-weight:700;letter-spacing:1.2px;background:#C92A2F;color:#fff;padding:4px 9px;border-radius:6px;opacity:.85;transition:opacity .6s}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<img id="v" alt="Program" class="hide">
+<div id="tag" class="hide">PROGRAM</div>
+<button id="snd" class="hide" type="button">🔇 Tap for sound</button>
+<div id="msg"><b>Program</b><span id="why">Connecting…</span></div>
+<script>
+// View only: the program picture from the booth computer. Nothing here can change the switcher.
+const v = document.getElementById('v'), msg = document.getElementById('msg'), why = document.getElementById('why'), tag = document.getElementById('tag');
+let started = 0, lastLoad = 0;
+function start() {
+  started = Date.now();
+  v.src = '/api/program.mjpg?t=' + started;
+}
+v.onload = () => {
+  lastLoad = Date.now();
+  v.classList.remove('hide');
+  msg.classList.add('hide');
+  tag.classList.remove('hide');
+  clearTimeout(tag.t);
+  tag.style.opacity = '.85';
+  tag.t = setTimeout(() => (tag.style.opacity = '0'), 3000);
+};
+v.onerror = () => setTimeout(start, 3000);
+// If no picture comes for a while, say why and keep trying
+setInterval(async () => {
+  let st = null;
+  try {
+    st = await (await fetch('/api/program-state', { cache: 'no-store' })).json();
+  } catch (e) {}
+  const live = st && st.live;
+  if (!live) {
+    v.classList.add('hide');
+    tag.classList.add('hide');
+    msg.classList.remove('hide');
+    why.textContent = !st
+      ? "Can't reach the booth computer. Check that this phone is on the church Wi-Fi."
+      : !st.switcher
+        ? 'The booth computer is not connected to the switcher right now.'
+        : 'The program picture is not available right now (the booth computer is not capturing the multiview).';
+    if (Date.now() - started > 8000) start();
+  } else if (v.classList.contains('hide') && Date.now() - started > 4000) start();
+}, 3000);
+// Sound: the switcher's program audio, 24 kHz mono 16-bit, played with Web Audio (phones need a tap first)
+const snd = document.getElementById('snd');
+let ac = null, soundOn = false, soundAbort = null, hasSound = false, sndHide = 0, heardAt = 0, soundFrom = 0;
+async function soundStart() {
+  soundStop();
+  ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+  await ac.resume().catch(() => {});
+  soundOn = true;
+  soundFrom = Date.now();
+  showSnd();
+  const ctrl = new AbortController();
+  soundAbort = ctrl;
+  let next = 0, carry = null;
+  try {
+    const res = await fetch('/api/program-audio?t=' + Date.now(), { cache: 'no-store', signal: ctrl.signal });
+    const rd = res.body.getReader();
+    for (;;) {
+      const { value, done } = await rd.read();
+      if (done || !soundOn) break;
+      let bytes = value;
+      if (carry) {
+        const m = new Uint8Array(carry.length + bytes.length);
+        m.set(carry);
+        m.set(bytes, carry.length);
+        bytes = m;
+        carry = null;
+      }
+      if (bytes.length % 2) {
+        carry = bytes.slice(bytes.length - 1);
+        bytes = bytes.slice(0, bytes.length - 1);
+      }
+      const n = bytes.length / 2;
+      if (!n) continue;
+      if (!heardAt) setTimeout(showSnd, 0);
+      heardAt = Date.now();
+      const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+      const buf = ac.createBuffer(1, n, 24000), ch = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
+      const now = ac.currentTime;
+      if (next < now + 0.05 || next > now + 1.2) next = now + 0.25; // start a little ahead; drop built-up delay
+      const s = ac.createBufferSource();
+      s.buffer = buf;
+      s.connect(ac.destination);
+      s.start(next);
+      next += buf.duration;
+    }
+  } catch (e) {}
+  if (soundOn && soundAbort === ctrl) setTimeout(() => soundOn && soundStart(), 2000);
+}
+function soundStop() {
+  if (soundAbort) soundAbort.abort();
+  soundAbort = null;
+}
+function showSnd() {
+  snd.classList.toggle('hide', !hasSound);
+  snd.classList.toggle('on', soundOn);
+  const quiet = soundOn && Date.now() - soundFrom > 5000 && Date.now() - heardAt > 5000;
+  snd.textContent = !soundOn ? '🔇 Tap for sound' : quiet ? '🔇 No sound coming from the booth' : heardAt ? '🔊 Sound on' : '🔊 Starting sound…';
+  snd.style.opacity = '1';
+  clearTimeout(sndHide);
+  if (soundOn && !quiet && heardAt) sndHide = setTimeout(() => (snd.style.opacity = '0'), 4000);
+}
+snd.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (soundOn) {
+    soundOn = false;
+    heardAt = 0;
+    soundStop();
+    showSnd();
+  } else soundStart();
+});
+setInterval(async () => {
+  try {
+    const st = await (await fetch('/api/program-state', { cache: 'no-store' })).json();
+    const was = hasSound;
+    hasSound = !!st.live || soundOn; // the button shows with the picture; the booth starts the sound when someone taps it
+    if (was !== hasSound || (soundOn && Date.now() - heardAt > 5000)) showSnd();
+  } catch (e) {}
+}, 3000);
+// Tap to go full screen (and keep the screen awake where the phone allows it)
+document.addEventListener('click', () => {
+  if (hasSound) showSnd();
+  const el = document.documentElement;
+  if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {});
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) start();
+});
+start();
+</script>
+</body>
+</html>

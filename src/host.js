@@ -222,6 +222,13 @@ function createHost(opts) {
   let lastFrameAt = 0;
   let videoLive = false;
   let producer = null; // { src, at } the window currently sending frames
+  // Program only (the PGM box cut out of the full-size capture by the booth window), for view-only screens
+  const pgmClients = new Set();
+  let pgmFrame = null;
+  let pgmFrameAt = 0;
+  // Its sound: the switcher's program audio from the capture device, 24 kHz mono 16-bit PCM, passed straight through
+  const pgmAudioClients = new Set();
+  let pgmAudioAt = 0;
   const isLoopback = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '');
   const videoStatus = () => ({ live: videoLive, viewers: videoClients.size });
   function videoChanged() {
@@ -466,6 +473,55 @@ function createHost(opts) {
       });
       return;
     }
+    // View-only Program picture (no controls), e.g. for the officer's phone on the church Wi-Fi
+    if (req.method === 'GET' && p === '/api/program.mjpg') {
+      res.writeHead(200, {
+        'Content-Type': 'multipart/x-mixed-replace; boundary=frame',
+        'Cache-Control': 'no-store',
+        Connection: 'keep-alive',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      pgmClients.add(res);
+      if (pgmFrame && Date.now() - pgmFrameAt < 4000) writeFrame(res, pgmFrame);
+      videoChanged();
+      req.on('close', () => {
+        pgmClients.delete(res);
+        videoChanged();
+      });
+      return;
+    }
+    if (req.method === 'GET' && p === '/api/program-audio') {
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Audio-Format': 's16le;rate=24000;channels=1' });
+      pgmAudioClients.add(res);
+      req.on('close', () => pgmAudioClients.delete(res));
+      return;
+    }
+    if (req.method === 'POST' && p === '/api/pgm-audio') {
+      // Only the booth computer's own window sends the sound
+      if (!isLoopback(req) || req.headers['x-gsr'] !== '1') return send(res, 403, { error: 'forbidden' });
+      const parts = [];
+      let size = 0;
+      req.on('data', (c) => {
+        size += c.length;
+        if (size > 512 * 1024) return req.destroy();
+        parts.push(c);
+      });
+      req.on('end', () => {
+        const buf = Buffer.concat(parts);
+        if (buf.length >= 2 && buf.length % 2 === 0) {
+          pgmAudioAt = Date.now();
+          // a listener that can't keep up skips sound rather than building up delay
+          pgmAudioClients.forEach((r) => {
+            if (r.writableLength < 96 * 1024) r.write(buf);
+          });
+        }
+        send(res, 200, { ok: true, pgmListeners: pgmAudioClients.size });
+      });
+      return;
+    }
+    if (req.method === 'GET' && p === '/api/program-state') {
+      return send(res, 200, { live: !!pgmFrame && Date.now() - pgmFrameAt < 4000, sound: Date.now() - pgmAudioAt < 4000, switcher: switcher.status().connected });
+    }
     if (req.method === 'POST' && p === '/api/frame') {
       // Only the booth computer's own window may send video
       if (!isLoopback(req) || req.headers['x-gsr'] !== '1') return send(res, 403, { error: 'forbidden' });
@@ -485,12 +541,21 @@ function createHost(opts) {
           if (producer && producer.src === src) producer = null;
           return send(res, 200, { ok: true, released: true });
         }
-        if (producer && producer.src !== src && Date.now() - producer.at < 3000) return send(res, 200, { ok: false, other: true, viewers: videoClients.size });
+        if (String(req.headers['x-gsr-kind'] || '') === 'pgm') {
+          if (producer && producer.src !== src && Date.now() - producer.at < 3000) return send(res, 200, { ok: false, other: true });
+          if (buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+            pgmFrame = buf;
+            pgmFrameAt = Date.now();
+            pgmClients.forEach((r) => writeFrame(r, buf));
+          }
+          return send(res, 200, { ok: true, viewers: videoClients.size, pgmViewers: pgmClients.size, pgmListeners: pgmAudioClients.size });
+        }
+        if (producer && producer.src !== src && Date.now() - producer.at < 3000) return send(res, 200, { ok: false, other: true, viewers: videoClients.size, pgmViewers: pgmClients.size, pgmListeners: pgmAudioClients.size });
         if (buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8) {
           producer = { src, at: Date.now() };
           pushFrame(buf);
         }
-        send(res, 200, { ok: true, viewers: videoClients.size });
+        send(res, 200, { ok: true, viewers: videoClients.size, pgmViewers: pgmClients.size, pgmListeners: pgmAudioClients.size });
       });
       return;
     }
@@ -566,6 +631,7 @@ function createHost(opts) {
     }
     if (req.method === 'GET') {
       if (p === '/' || p === '/index.html') return serveFile(res, 'index.html');
+      if (p === '/program' || p === '/program/') return serveFile(res, 'program.html');
       const name = p.replace(/^\/+/, '');
       if (/^[a-z0-9_-]+\.(js|css|svg|png|ico|json|webmanifest)$/i.test(name)) return serveFile(res, name);
     }

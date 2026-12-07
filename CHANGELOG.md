@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.1 (test build)
+- Program view for a phone: http://<booth computer>:8733/program shows just the Program picture (cut from the full-size multiview capture), full screen, with no buttons. Tap for sound: the switcher's program sound from the capture device's HDMI audio. Works on the church network only; the link is shown in the Multiview panel. Can be added to the phone's home screen.
+- The app may now use the capture device's sound input (only that input, and only while someone listens on the Program page).
+
 ## 1.6.0
 First public release since 1.5.8; includes everything in the 1.5.9–1.5.31 test builds below.
 

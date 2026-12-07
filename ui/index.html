@@ -1160,7 +1160,7 @@ const mvvPrefs=()=>{try{return Object.assign({dev:null,q:'med',send:true},JSON.p
 const mvvSave=o=>{try{localStorage.setItem('gsr-mvv',JSON.stringify(Object.assign(mvvPrefs(),o)))}catch(e){}};
 function mvvDevId(){return pickDev(mvvPrefs().dev)}
 function mvvDrop(){clearInterval(mvvDog);mvvDog=null;if(mvvVid&&isBoothHost())fetch('/api/frame',{method:'POST',headers:{'X-GSR':'1','X-GSR-Src':MVV_SRC,'Content-Type':'image/jpeg'},body:''}).catch(()=>{});if(mvvVid){mvvVid.srcObject=null;mvvVid.remove()}mvvVid=null;if(mvvCur)capClose(mvvCur,'mvv');mvvCur='';mvvWarn='';mvvPump()}
-function mvvStop(){mvvDrop()}
+function mvvStop(){mvvDrop();pgmAudioStop();PA.none=false}
 async function mvvStart(id){mvvStop();if(!id||!liveCan()){render();return}
  const d=liveDevs.find(x=>x.id===id);mvvErr='';mvvWarn='Opening '+(d?'“'+d.label+'”':'the capture device')+'…';render();
  try{const st=await capOpen(id,'mvv');mvvCur=id;
@@ -1178,13 +1178,46 @@ function mvvWatch(label){clearInterval(mvvDog);let frames=0,lastFrames=-1,stuck=
    mvvWarn=flat>=3?'The picture is blank (one flat color). Check the switcher\'s HDMI output is set to Multiview (not Program) and that it\'s sending a signal'+(isWinApp()?'. If the switcher is fine, try Compatibility mode below':'')+'.':''}
   if(was!==mvvWarn)render()},2000)}
 // Booth computer: send JPEG frames to the booth's own server while someone is watching
+// Where the Program (PGM) box is in the multiview picture, as fractions of the picture (x, y, w, h)
+function pgmRect(){if(!sw)return null;const s=sw.s,LS=mvLayouts(),L0=LS[s.mvLayout]||LS[0],wins=(s.mv&&s.mv[s.mvLayout])||[];if(!L0||!L0.w)return null;
+ const isPgmName=v=>/^(pgm|program)$/i.test(String(v==='pgm'?'PGM':sw.nameOf(v)).trim());
+ let k=wins.findIndex(v=>v!==undefined&&isPgmName(v));
+ if(k<0)k=wins.findIndex(v=>v!==undefined&&mvTally(v)==='t-pgm');
+ if(k<0||!L0.w[k])return null;const [c,r,w,h]=L0.w[k];return {x:(c-1)/L0.cols,y:(r-1)/L0.rows,w:w/L0.cols,h:h/L0.rows}}
+let pgmViewers=0,pgmBusy=false,pgmListeners=0;
+// Sound for the Program page: the capture device's own audio input (the switcher's program sound over HDMI),
+// sent as 24 kHz mono 16-bit while someone is listening. Never a microphone: only the input that belongs to the capture device.
+const PA={on:false,starting:false,ctx:null,stream:null,proc:null,idle:0,none:false};
+async function pgmAudioFind(){if(!navigator.mediaDevices||!mvvCur)return null;const all=await navigator.mediaDevices.enumerateDevices();if(window.__gsrTestAudio)return (all.find(d=>d.kind==='audioinput')||{}).deviceId||null;
+ const vid=all.find(d=>d.kind==='videoinput'&&d.deviceId===mvvCur),ins=all.filter(d=>d.kind==='audioinput'&&d.deviceId!=='default'&&d.deviceId!=='communications');
+ if(vid&&vid.groupId){const g=ins.find(d=>d.groupId===vid.groupId);if(g)return g.deviceId}
+ const core=String(vid&&vid.label||'').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i,'').trim().toLowerCase();
+ const byName=core&&ins.find(d=>d.label.toLowerCase().includes(core));return byName?byName.deviceId:null}
+async function pgmAudioStart(){if(PA.on||PA.starting)return;PA.starting=true;
+ try{const id=await pgmAudioFind();if(!id){PA.none=true;return}
+  const st=await navigator.mediaDevices.getUserMedia({audio:{deviceId:{exact:id},echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});
+  const ctx=new AudioContext({sampleRate:24000}),src=ctx.createMediaStreamSource(st),proc=ctx.createScriptProcessor(4096,2,1),mute=ctx.createGain();mute.gain.value=0;
+  proc.onaudioprocess=e=>{const ib=e.inputBuffer,n=ib.length,a=ib.getChannelData(0),b=ib.numberOfChannels>1?ib.getChannelData(1):a,out=new Int16Array(n);
+   for(let i=0;i<n;i++){const v=Math.max(-1,Math.min(1,(a[i]+b[i])/2));out[i]=v<0?v*0x8000:v*0x7fff}
+   fetch('/api/pgm-audio',{method:'POST',headers:{'X-GSR':'1','Content-Type':'application/octet-stream'},body:out.buffer}).then(r=>r.json()).then(j=>{if(j&&typeof j.pgmListeners==='number')pgmListeners=j.pgmListeners}).catch(()=>{})};
+  src.connect(proc);proc.connect(mute);mute.connect(ctx.destination);
+  Object.assign(PA,{on:true,none:false,ctx,stream:st,proc,idle:0})}
+ catch(e){PA.none=true}finally{PA.starting=false}}
+function pgmAudioStop(){if(!PA.on)return;try{PA.proc.disconnect();PA.ctx.close();PA.stream.getTracks().forEach(t=>t.stop())}catch(e){}Object.assign(PA,{on:false,ctx:null,stream:null,proc:null})}
+// checked every second: start when someone listens, stop 10 s after the last one leaves
+setInterval(()=>{if(!isBooth()||!mvvVid){pgmAudioStop();return}if(pgmListeners>0){PA.idle=0;if(!PA.on&&!PA.none)pgmAudioStart()}else if(PA.on&&++PA.idle>10)pgmAudioStop()},1000);
+function pgmPump(){if(!pgmViewers||pgmBusy||!mvvVid||mvvVid.readyState<2||!mvvVid.videoWidth)return;const R=pgmRect();if(!R)return;
+ const vw=mvvVid.videoWidth,vh=mvvVid.videoHeight,sx=Math.round(R.x*vw),sy=Math.round(R.y*vh),sw2=Math.round(R.w*vw),sh=Math.round(R.h*vh);
+ const cv=pgmPump.cv||(pgmPump.cv=document.createElement('canvas'));cv.width=sw2;cv.height=sh;cv.getContext('2d').drawImage(mvvVid,sx,sy,sw2,sh,0,0,sw2,sh);pgmBusy=true;
+ cv.toBlob(b=>{if(!b){pgmBusy=false;return}fetch('/api/frame',{method:'POST',headers:{'X-GSR':'1','X-GSR-Src':MVV_SRC,'X-GSR-Kind':'pgm','Content-Type':'image/jpeg'},body:b})
+  .then(r=>r.json()).then(j=>{if(j&&typeof j.pgmViewers==='number')pgmViewers=j.pgmViewers;if(j&&typeof j.pgmListeners==='number')pgmListeners=j.pgmListeners}).catch(()=>{}).finally(()=>{pgmBusy=false})},'image/jpeg',.8)}
 function mvvPump(){clearInterval(mvvTimer);mvvTimer=null;if(!isBooth()||!mvvVid||!mvvPrefs().send)return;
  const q=MVV_Q[mvvPrefs().q]||MVV_Q.med,cv=document.createElement('canvas'),cx=cv.getContext('2d');
- mvvTimer=setInterval(()=>{if(mvvBusy||!mvvVid||mvvVid.readyState<2||!mvvVid.videoWidth)return;if(!mvvStat.viewers&&Date.now()-(mvvPump.last||0)<2000)return;mvvPump.last=Date.now();
+ mvvTimer=setInterval(()=>{pgmPump();if(mvvBusy||!mvvVid||mvvVid.readyState<2||!mvvVid.videoWidth)return;if(!mvvStat.viewers&&Date.now()-(mvvPump.last||0)<2000)return;mvvPump.last=Date.now();
   const vw=mvvVid.videoWidth,vh=mvvVid.videoHeight||Math.round(vw*9/16),w=Math.min(q.w,vw);cv.width=w;cv.height=Math.round(w*vh/vw);
   cx.drawImage(mvvVid,0,0,cv.width,cv.height);mvvBusy=true;
   cv.toBlob(b=>{if(!b){mvvBusy=false;return}fetch('/api/frame',{method:'POST',headers:{'X-GSR':'1','X-GSR-Src':MVV_SRC,'Content-Type':'image/jpeg'},body:b})
-   .then(r=>r.json()).then(j=>{if(j&&typeof j.viewers==='number')mvvStat.viewers=j.viewers;const o=!!(j&&j.other);if(o!==mvvOther){mvvOther=o;render()}}).catch(()=>{}).finally(()=>{mvvBusy=false})},'image/jpeg',q.jq)},Math.round(1000/q.fps))}
+   .then(r=>r.json()).then(j=>{if(j&&typeof j.viewers==='number')mvvStat.viewers=j.viewers;if(j&&typeof j.pgmViewers==='number')pgmViewers=j.pgmViewers;const o=!!(j&&j.other);if(o!==mvvOther){mvvOther=o;render()}}).catch(()=>{}).finally(()=>{mvvBusy=false})},'image/jpeg',q.jq)},Math.round(1000/q.fps))}
 // Phones and other computers: watch the booth's stream while it's live
 function mvvSync(){if(isBooth())return;
  if(mvvStat.live&&!mvvImg){mvvImg=document.createElement('img');mvvImg.alt='Multiview from the booth computer';mvvImg.src='/api/video?'+(boothPin?'pin='+encodeURIComponent(boothPin)+'&':'')+'t='+Date.now();
@@ -1214,7 +1247,7 @@ function pMvv(){if(sw&&!sw.real)return pMvvDemo();if(!HOSTED)return '';
   ${mvvOther?'<p class="hint">Another window on this computer (for example Chrome) is already sending the multiview to phones and computers, so this one only shows it here.</p>':''}
   ${(privacy||(!liveDevs.length&&capDiag))&&window.gsapp&&gsapp.openCameraPrivacy?`<p class="hint">${privacy?'The computer blocks cameras for desktop apps.':'Check the computer lets desktop apps use cameras.'} <button data-act="mvvpriv">Open camera privacy settings</button></p>`:''}
   <div id="mvvbox">${mvvVid?'':`<div class="empty">Plug the switcher's <b>multiview HDMI output</b> into a USB capture device on this computer, then pick it above.</div>`}</div>
-  <p class="hint" style="margin:8px 0 0">Phones and other computers connected to this booth computer see this picture automatically while it's on.${isWinApp()?` Still not working in the app? Open <b>http://localhost:${location.port||8733}</b> in Chrome on this computer instead (turn the capture off here first).`:''}</p>
+  ${isBooth()&&hostInfo&&(hostInfo.addresses||[]).length?`<p class="hint" style="margin:8px 0 0">Program only, view only (no buttons), for a phone on the church Wi-Fi: <b style="user-select:all">${(hostInfo.addresses||[]).map(a=>esc('http://'+a+':'+(location.port||8733)+'/program')).join('</b> or <b style="user-select:all">')}</b></p>`:''}<p class="hint" style="margin:8px 0 0">Phones and other computers connected to this booth computer see this picture automatically while it's on.${isWinApp()?` Still not working in the app? Open <b>http://localhost:${location.port||8733}</b> in Chrome on this computer instead (turn the capture off here first).`:''}</p>
   ${isWinApp()?`<p class="hint" style="margin:6px 0 0"><button data-act="mvvcompat" title="Uses the older Windows capture method. The app restarts.">Compatibility mode: ${info.compat?'On':'Off'}</button> For capture devices that show a gray or black picture, or won't open, in the app.</p>`:''}</section>`}
 if(liveCan()&&mvvPrefs().dev&&(!PANEL_ONLY||PANEL_ONLY==='mvv')){let tries=0;const wait=()=>{if(!HOSTED){if(++tries<20)setTimeout(wait,500);return}if(!isBooth())return;liveList(false).then(capResume)};setTimeout(wait,PANEL_ONLY?1500:600)}
 

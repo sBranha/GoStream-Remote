@@ -324,3 +324,41 @@ test('stills inside the switcher: read over the control connection (big picture 
     await fake.close();
   }
 });
+
+test('view-only program picture: /program page, program stream gets only the pgm frames', async () => {
+  const host = createHost({ uiDir: path.join(__dirname, '..', 'ui'), autoScan: false, autoConnect: false });
+  const port = await host.listen(0, '127.0.0.1');
+  const post = (kind, buf) =>
+    new Promise((resolve, reject) => {
+      const req = http.request({ host: '127.0.0.1', port, method: 'POST', path: '/api/frame', headers: { 'X-GSR': '1', 'X-GSR-Src': 't', 'X-GSR-Kind': kind, 'Content-Type': 'image/jpeg' } }, (res) => {
+        let out = '';
+        res.on('data', (c) => (out += c));
+        res.on('end', () => resolve(JSON.parse(out)));
+      });
+      req.on('error', reject);
+      req.end(buf);
+    });
+  try {
+    const page = await new Promise((resolve) => http.get({ host: '127.0.0.1', port, path: '/program' }, (res) => { let b = ''; res.on('data', (c) => (b += c)); res.on('end', () => resolve({ status: res.statusCode, b })); }));
+    assert.strictEqual(page.status, 200);
+    assert.ok(page.b.includes('/api/program.mjpg'));
+    // a viewer
+    const got = [];
+    const req = http.get({ host: '127.0.0.1', port, path: '/api/program.mjpg' }, (res) => res.on('data', (c) => got.push(c)));
+    await new Promise((r) => setTimeout(r, 150));
+    const mv = Buffer.from([0xff, 0xd8, 1, 1, 1, 1]);
+    const pg = Buffer.from([0xff, 0xd8, 2, 2, 2, 2, 2]);
+    const r1 = await post('', mv);
+    assert.strictEqual(r1.pgmViewers, 1, 'the booth learns someone watches the program');
+    await post('pgm', pg);
+    await new Promise((r) => setTimeout(r, 150));
+    const all = Buffer.concat(got);
+    assert.ok(all.includes(pg), 'the program frame arrives');
+    assert.ok(!all.includes(mv), 'the multiview frame does not');
+    req.destroy();
+    const st = await new Promise((resolve) => http.get({ host: '127.0.0.1', port, path: '/api/program-state' }, (res) => { let b = ''; res.on('data', (c) => (b += c)); res.on('end', () => resolve(JSON.parse(b))); }));
+    assert.strictEqual(st.live, true);
+  } finally {
+    await host.close();
+  }
+});

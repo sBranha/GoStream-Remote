@@ -481,10 +481,13 @@ if (!app.requestSingleInstanceLock()) {
       const d = details || {};
       const origin = originOf(d.requestingUrl || '') || originOf(d.securityOrigin || '');
       if (permission !== 'media' || !isLocalPage(wc, origin)) return cb(false);
-      // Only video is ever asked for; never the microphone
-      if (Array.isArray(d.mediaTypes) && d.mediaTypes.includes('audio') && !d.mediaTypes.includes('video')) return cb(false);
+      // Video from the capture device, and its sound (the switcher's program audio over HDMI) for the view-only Program page
+      const types = Array.isArray(d.mediaTypes) ? d.mediaTypes : [];
       if (process.platform === 'darwin' && systemPreferences.askForMediaAccess) {
-        systemPreferences.askForMediaAccess('camera').then((ok) => cb(!!ok), () => cb(false));
+        const asks = [];
+        if (!types.length || types.includes('video')) asks.push(systemPreferences.askForMediaAccess('camera'));
+        if (types.includes('audio')) asks.push(systemPreferences.askForMediaAccess('microphone'));
+        Promise.all(asks).then((r) => cb(r.every(Boolean)), () => cb(false));
       } else cb(true);
     });
     session.defaultSession.setPermissionCheckHandler((wc, permission, origin, details) => {
