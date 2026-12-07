@@ -1,5 +1,8 @@
-GoStream Remote 1.5.30 (test build)
+GoStream Remote 1.5.31 (test build)
 
+**New in 1.5.31:** ISO channels: turn ISO recording on or off for each channel separately (or all at once).
+
+**1.5.30:**
 **New in 1.5.30:** T-bar fixed: pull it to the bottom and the transition happens and stays; push it back up for the next one.
 
 **1.5.29:**

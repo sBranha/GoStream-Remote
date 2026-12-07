@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.31 (test build)
+- ISO channels: a new button next to ISO recording opens a switch for every channel the switcher can ISO-record (named like the buttons, e.g. TBCAM, CAM 1, PGM), plus All on / All off. Uses recordISOChannelList and recordISOChannel [channel, 1/0], like OSEE's software.
+
 ## 1.5.30 (test build)
 - T-bar on the real switcher: the app sends where the handle is (top 0 .. bottom 256), like the switcher's own T-bar, and never flips it. 1.5.28 flipped the direction when the handle reached the bottom and then sent "top" on release, which took the transition straight back.
 

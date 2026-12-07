@@ -31,6 +31,7 @@ function createFake(opts) {
     recordStatus: [0],
     recordDuration: [0],
     isoRecordSupport: [1],
+    recordISOChannelList: [1, 2, 3, 4, 9001],
     audioMixerInputSourceList: AUDIO,
     multiViewLayout: [0],
     multiViewWindowsSize: [13],

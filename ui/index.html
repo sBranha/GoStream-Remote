@@ -133,6 +133,7 @@ body.pdragging,body.pdragging *{cursor:grabbing!important;user-select:none}secti
 .people .prow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid var(--line)}.people .prow span{flex:1 1 120px}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;max-height:60vh;overflow:auto}.sthumb{aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:repeating-conic-gradient(#2a2d31 0 25%,#1d2023 0 50%) 0 0/16px 16px;display:flex;align-items:center;justify-content:center}.sthumb img{width:100%;height:100%;object-fit:contain;display:block}.sthumb.empty{font-size:12px;color:var(--muted);background:var(--bg)}
 .scard{border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}.scard.onmp{border-color:var(--pvw)}.scard .hint{word-break:break-all;margin:0}.scard button{min-height:32px;font-size:12px}
+.isogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.isoch{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;text-align:left}.isoch span{font-weight:700}.isoch b{font-size:12px;opacity:.85}
 .recdlg{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto}
 .recdlg .rbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(1100px,100%);padding:16px;display:flex;flex-direction:column;gap:12px}
 .recdlg h2{margin:0;font-size:18px}.recdlg .rrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.recdlg input[type=text],.recdlg input[type=search]{min-height:38px;flex:1 1 180px}
@@ -394,7 +395,7 @@ function mItemHtml(it){
  const pick=ixs?(ixs.length<=8?`<div class="seg">${ixs.map(o=>`<button data-mix="${esc(it.id)}" data-v="${esc(o.v)}" class="${o.v===ix?'on-white':''}" style="min-height:36px;font-size:13px">${esc(o.l)}</button>`).join('')}</div>`
   :`<select data-mixsel="${esc(it.id)}" aria-label="Which one">${ixs.map(o=>`<option value="${esc(o.v)}" ${o.v===ix?'selected':''}>${esc(o.l)}</option>`).join('')}</select>`):'';
  return `<div class="mitem"><div class="ph"><b>${esc(it.l)}</b>${pick}</div>${it.h?`<p class="hint" style="margin:0">${esc(it.h)}</p>`:''}${it.v.map((v,p)=>`<div class="mrow">${it.v.length>1?`<span>${esc(v.n)}</span>`:''}${mControl(it,ix,v,p,vals[p])}</div>`).join('')}</div>`}
-function menuOnMsg(m){const v=Array.isArray(m.value)?m.value:[];if(/Count$/.test(m.id)&&sw.real)sw.counts[m.id]=+v[0]||0;
+function menuOnMsg(m){const v=Array.isArray(m.value)?m.value:[];if(isoOpen&&/^recordISOChannel/.test(m.id)){clearTimeout(isoRender.t);isoRender.t=setTimeout(isoRender,80)}if(/Count$/.test(m.id)&&sw.real)sw.counts[m.id]=+v[0]||0;
  let hit=false;MENU.forEach(it=>{if(it.id!==m.id||!it.v)return;const ix=it.i?v[0]:null,vals=it.i?v.slice(1):v;if(vals.length<it.v.length)return;menuVals[mKey(it,ix)]=vals.slice(0,it.v.length);hit=true});
  if(hit&&menuOpen){clearTimeout(menuOnMsg.t);menuOnMsg.t=setTimeout(renderMenu,80)}}
 function renderMenu(){const box=$('menu');if(!menuOpen||!sw){box.innerHTML='';return}
@@ -726,7 +727,7 @@ function topbar(){const s=sw.s;
  <div class="recgrp" role="group" aria-label="Recording">
   <button data-act="recpgm" class="${s.rec===1?'on-red':''}" aria-pressed="${s.rec===1}" ${s.rec===2?'disabled':''}>● Program recording</button>
   <button data-act="recstop" class="stop" ${s.rec?'':'disabled'} aria-label="Stop recording">■ Stop${s.rec?' <span id="rt">'+clock(s.r0)+'</span>':''}</button>
-  ${sw.m.iso?`<button data-act="reciso" class="${s.rec===2?'on-red':''}" aria-pressed="${s.rec===2}" ${s.rec===1?'disabled':''} title="Records every input as its own file, plus program">● ISO recording</button>`:''}</div>
+  ${sw.m.iso?`<button data-act="reciso" class="${s.rec===2?'on-red':''}" aria-pressed="${s.rec===2}" ${s.rec===1?'disabled':''} title="Records every input as its own file, plus program">● ISO recording</button><button data-act="isoopen" title="Pick which channels ISO recording records">ISO channels</button>`:''}</div>
  ${window.gsapp&&window.gsapp.openSetup?'<button data-act="setup">Setup</button>':''}<button data-act="menu">Switcher menu</button>${HOSTED&&recInfo?'<button data-act="recopen">Recordings</button>':''}<button data-act="stillsopen">Stills</button><button data-act="layout">${me?'Layout · '+esc(me.name):'Layout'}</button><button data-act="disconnect">Switchers</button>`}
 const clock=t=>{const x=Math.floor((Date.now()-t)/1000);return[x/3600|0,(x/60|0)%60,x%60].map(n=>String(n).padStart(2,'0')).join(':')};
 
@@ -1384,6 +1385,21 @@ async function stillsAdd(slot,file){if(!file)return;if(!sw.real)return stillsAdd
   stillsVer[slot]=(stillsVer[slot]||0)+1;if(sw.raw)sw.raw('still','get',[slot]);await new Promise(x=>setTimeout(x,800));
   stillsMsg='Stored “'+r.name+'” as Still '+(slot+1)+'.'}
  catch(e){stillsMsg='Could not add the picture: '+(e.message||e)}stillsBusy='';stillsRender()}
+/* ---------- ISO channels: which channels ISO recording records (a switch per channel, like OSEE's software) ---------- */
+let isoOpen=false;
+const isoItem=()=>mItems().find(x=>x.id==='recordISOChannel')||MENU.find(x=>x.id==='recordISOChannel');
+function isoRender(){let d=$('isodlg');if(!isoOpen||!sw){if(d)d.remove();return}const it=isoItem();if(!it){isoOpen=false;if(d)d.remove();return}
+ if(!d){d=document.createElement('div');d.id='isodlg';d.className='recdlg';d.setAttribute('role','dialog');d.setAttribute('aria-label','ISO channels');document.body.appendChild(d);
+  d.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const ds=b.dataset,it=isoItem();
+   if(ds.iclose!==undefined){isoOpen=false;isoRender();return}
+   if(ds.ich!==undefined){mSet(it,+ds.ich,0,+ds.ion);isoRender();return}
+   if(ds.iall!==undefined){mList('recordISOChannelList').forEach(c=>mSet(it,c.v,0,+ds.iall));isoRender()}})}
+ const list=mList('recordISOChannelList'),busy=sw.s.rec===2;
+ const rows=list.map(c=>{const on=!!+mGetVals(it,c.v)[0];
+  return `<button data-ich="${esc(String(c.v))}" data-ion="${on?0:1}" class="isoch ${on?'on-green':''}" aria-pressed="${on}"><span>${esc(c.l)}</span><b>${on?'Recording':'Off'}</b></button>`}).join('');
+ d.innerHTML=`<div class="rbox"><div class="rrow"><h2 style="flex:1">ISO channels</h2><button data-iall="1">All on</button><button data-iall="0">All off</button><button data-iclose>Close</button></div>
+  <p class="hint" style="margin:0">Turn on each channel ISO recording should record as its own file. Green = recorded.${busy?' ISO recording is running now: changes may only take effect on the next recording.':''}</p>
+  ${list.length?`<div class="isogrid">${rows}</div>`:'<p class="hint">Reading the channels from the switcher…</p>'}</div>`}
 function stillsRender(){let d=$('stillsdlg');if(!stillsOpen||!sw){if(d)d.remove();return}
  if(!d){d=document.createElement('div');d.id='stillsdlg';d.className='recdlg';d.setAttribute('role','dialog');d.setAttribute('aria-label','Stills');document.body.appendChild(d);
   d.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const ds=b.dataset;
@@ -1752,6 +1768,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'delcam':cams=cams.filter(c=>c.id!==i);delete camPresets[i];if(camSel===i)camSel=(cams[0]||{}).id;keepCams();render();break;
   case'menu':menuOpen=!menuOpen;menuQ='';renderMenu();break;
   case'stillsopen':stillsOpen=true;stillsRender();break;
+  case'isoopen':isoOpen=true;isoRender();break;
   case'recopen':recOpen=true;recIp='';recRender();if(recInfo&&!recInfo.catalog.at&&!recInfo.catalog.scanning&&boothStatus&&boothStatus.ip)apiCmd({type:'recScan',ip:boothStatus.ip});break;
   case'layout':drawerMode='layout';drawerOpen=!drawerOpen;if(!drawerOpen)editNames=false;render();break;
   case'names':editNames=!editNames;drawerOpen=false;render();break;
