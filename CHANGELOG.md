@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.20 (test build)
+- Demo picture: pretend cameras (10-second loops, numbered, own colors, running clock), a live multiview (Preview | Program on top, In 1–8 below, red/green tally). Program output shows Mix/Dip/Wipe while AUTO runs or the T-bar is dragged, keys (lower third), DSKs (the media player's still), Fade to black, media players and Multi Source windows with crops.
+- Demo Stills: Add picture / Replace work in the demo (kept in memory on that screen), with made-up starter pictures.
+
 ## 1.5.19 (test build)
 - Stills show the actual pictures: GET /api/stillimg reads the file from the switcher's picture folder (read-only FTP, one at a time, kept in memory up to 120 MB; new uploads go straight into that memory). Only folders found by Look for pictures, only image names.
 
