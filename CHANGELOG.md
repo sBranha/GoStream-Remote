@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.30 (test build)
+- T-bar on the real switcher: the app sends where the handle is (top 0 .. bottom 256), like the switcher's own T-bar, and never flips it. 1.5.28 flipped the direction when the handle reached the bottom and then sent "top" on release, which took the transition straight back.
+
 ## 1.5.29 (test build)
 - Source names: the switcher's short names (the ones its multiview shows, e.g. TBCAM, CAM 1, L3rd) are read too. Buttons show whichever name was changed from the factory one; the small line keeps the input (In 1, In 2...).
 

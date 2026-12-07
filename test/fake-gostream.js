@@ -88,6 +88,7 @@ function createFake(opts) {
   let liveOn = false;
   const t0 = Date.now();
 
+  let tbFrom;
   let upIn = null; // picture being stored: {slot, name, size, parts}
   function handle(sock, m) {
     if (m.bin) {
@@ -157,16 +158,19 @@ function createFake(opts) {
         }, 200);
         return;
       case 'tBar': {
-        // the T-bar: all the way (256) finishes the transition, like the real switcher
-        if ((+v[0] || 0) >= 256) {
+        // the T-bar position (0 top .. 256 bottom), like the real switcher: reaching the far end from
+        // where the last transition finished takes the transition; the bar stays there
+        const pos = Math.max(0, Math.min(256, +v[0] || 0));
+        if (tbFrom === undefined) tbFrom = 0;
+        if (Math.abs(pos - tbFrom) >= 256) {
+          tbFrom = pos;
           const p = st.pgmIndex[0];
           st.pgmIndex = st.pvwIndex;
           st.pvwIndex = [p];
           pushAll('pgmIndex', st.pgmIndex);
           pushAll('pvwIndex', st.pvwIndex);
-          return pushAll('tBar', [0]);
         }
-        return pushAll('tBar', v);
+        return pushAll('tBar', [pos]);
       }
       case 'ftb':
         st.ftbStatus = [st.ftbStatus[0] ? 0 : 2];

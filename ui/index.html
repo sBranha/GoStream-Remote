@@ -1534,23 +1534,25 @@ function updPos(){if(tbDrag)return;tbShow(sw.s.pos)}
 // Like a real T-bar: after a full stroke the handle stays at that end, and the next stroke goes back the other way.
 // pos = how far the transition has gone (0..1, from the switcher); tbFlip = the handle starts at the bottom.
 var tbFlip=false;
-function tbHandle(pos){return tbFlip?1-pos:pos}
+function tbHandle(pos){return tbFlip&&!(sw&&sw.real)?1-pos:pos}
 function tbShow(pos){const f=$('posbar'),h=$('tbhandle'),v=$('tbarv'),pc=Math.max(0,Math.min(100,tbHandle(pos)*100));if(f)f.style.height=pc+'%';if(h)h.style.top=pc+'%';if(v)v.setAttribute('aria-valuenow',Math.round(pc))}
 // Send the position while dragging (about 30 times a second) so the switcher mixes live, like its own T-bar
 let tbDrag=false,tbLastSent=0,tbTimer=null,tbWant=null;
+// Real switcher: the value sent is where the handle is (0 top .. 100 bottom), like its own T-bar; reaching the
+// other end finishes the transition there, and the next stroke back finishes the next one. Nothing flips.
+// Demo: the value is how far the transition has gone, so the handle direction flips after each full stroke.
 function tbSend(pc,force){tbWant=Math.round(pc);const go=()=>{tbTimer=null;tbLastSent=Date.now();sw.send('transitionPosition','set',[tbWant]);
-  // finished: the handle stays where it is (at the end); the next stroke runs the other way
-  if(tbWant>=100){tbFlip=!tbFlip;sw.s.pos=0;setTimeout(()=>tbShow(sw.s.pos),250)}};
+  if(!sw.real&&force&&tbWant>=100){tbFlip=!tbFlip;sw.s.pos=0;setTimeout(()=>tbShow(sw.s.pos),250)}};
  if(force||Date.now()-tbLastSent>=33){clearTimeout(tbTimer);go()}else if(!tbTimer)tbTimer=setTimeout(go,33-(Date.now()-tbLastSent))}
 function bindTbar(){const v=$('tbarv');if(!v)return;const tr=v.querySelector('.tbtrack');
  // handle place (0 top .. 100 bottom) -> transition amount
- const at=e=>{const r=tr.getBoundingClientRect(),h=Math.max(0,Math.min(100,(e.clientY-r.top)/r.height*100));return tbFlip?100-h:h};
+ const at=e=>{const r=tr.getBoundingClientRect(),h=Math.max(0,Math.min(100,(e.clientY-r.top)/r.height*100));return tbFlip&&!sw.real?100-h:h};
  v.onpointerdown=e=>{e.preventDefault();tbDrag=true;v.setPointerCapture(e.pointerId);v.classList.add('drag');const pc=at(e);sw.s.pos=pc/100;tbShow(sw.s.pos);tbSend(pc)};
- v.onpointermove=e=>{if(!tbDrag)return;const pc=at(e);sw.s.pos=pc/100;tbShow(sw.s.pos);tbSend(pc)};
- v.onpointerup=v.onpointercancel=e=>{if(!tbDrag)return;tbDrag=false;v.classList.remove('drag');const pc=at(e);tbSend(pc>=98?100:pc,true);if(render.later)setTimeout(render,0)};
+ v.onpointermove=e=>{if(!tbDrag)return;const pc=sw.real?at(e):Math.min(99,at(e));sw.s.pos=pc/100;tbShow(sw.s.pos);tbSend(pc)};
+ v.onpointerup=v.onpointercancel=e=>{if(!tbDrag)return;tbDrag=false;v.classList.remove('drag');const pc=at(e);tbSend(pc>=98?100:!sw.real||pc>2?pc:0,true);if(render.later)setTimeout(render,0)};
  v.onkeydown=e=>{const step=e.shiftKey?25:5,k=e.key;if(!['ArrowDown','ArrowUp','PageDown','PageUp','End','Home'].includes(k))return;e.preventDefault();
   let h=tbHandle(sw.s.pos)*100;h=k==='End'?100:k==='Home'?0:h+((k==='ArrowDown'||k==='PageDown')?1:-1)*(k.startsWith('Page')?25:step);h=Math.max(0,Math.min(100,h));
-  const pc=tbFlip?100-h:h;sw.s.pos=pc/100;tbShow(sw.s.pos);tbSend(pc,true)}}
+  const pc=tbFlip&&!sw.real?100-h:h;sw.s.pos=pc/100;tbShow(sw.s.pos);tbSend(pc,true)}}
 
 function webSend(u){u=String(u||'').trim();if(!/^https?:\/\/\S+$/i.test(u)||u.length>500)return false;const s=sw.s;
  if(!s.web.mp.some(x=>x&&x.type==='Browser'))sw.send('mediaPlayer','set',[1,'Browser',0]);sw.send('browser','set',[0,u]);return true}
