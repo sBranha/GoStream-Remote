@@ -260,7 +260,7 @@ const $=id=>document.getElementById(id);
 class DemoSwitcher{
  constructor(dev){const m=MODELS[dev.model];this.dev=dev;this.m=m;this.listeners=[];
   this.s={pgm:0,pvw:1,trans:0,rate:1,pos:0,busy:false,usk:Array(m.usk).fill(false),dsk:Array(m.dsk).fill(false),ftb:false,live:false,rec:0,t0:0,r0:0,stills:['/sdcard/images/Welcome.png','/sdcard/images/Offering.png','/sdcard/images/Announcements.jpg',...Array(29).fill('')],web:{url:'',mp:[{type:'Still',idx:0},{type:'Still',idx:0}]},
-   mvLayout:0,mv:MV_LAYOUTS.map(l=>l.w.map((_,i)=>i===0?'pvw':i===1&&l.w.length!==13?'pgm':(i===4&&l.w.length===13?'pgm':Math.max(0,(l.w.length===13?i-(i>4?1:0):i-2))%(m.src.length-1)))),meter:{},marker:{},
+   mvLayout:0,mv:MV_LAYOUTS.map(l=>l.w.map((_,i)=>i===l.w.length-1?'audio':i===0?'pvw':i===1&&l.w.length!==13?'pgm':(i===4&&l.w.length===13?'pgm':Math.max(0,(l.w.length===13?i-(i>4?1:0):i-2))%(m.src.length-1)))),meter:{},marker:{},
    msTpl:0,ms:MS_TEMPLATES.map((t,ti)=>msFresh(ti,m.src.length-1)),
    cam:1,audio:m.audio.map((n,i)=>({level:i<2?75:60,mute:false,afv:i>1})),meters:m.audio.map(()=>0)};
   this.tick=setInterval(()=>{this.s.meters=this.s.audio.map(a=>a.mute?0:Math.max(0,Math.min(100,a.level*(.55+Math.random()*.45))));this.emit('meters')},180)}
@@ -628,7 +628,7 @@ const MV13_L1={cols:4,rows:4,w:[...[0,1,2,3,4,5,6,7].map(i=>[1+i%4,3+(i/4|0),1,1
 const MV13_L2={cols:4,rows:4,w:[...[0,1,2,3,4,5,6,7].map(i=>[1+i%4,3+(i/4|0),1,1]),[3,1,2,2],[1,1,1,1],[2,1,1,1],[1,2,1,1],[2,2,1,1]]};
 function mvLayouts(){if(!sw.real)return MV_LAYOUTS;const n=(sw.counts.mvSize||13),shape=n===10?MV_LAYOUTS[0]:n===18?MV_LAYOUTS[2]:n===13?MV_LAYOUTS[1]:{cols:4,rows:Math.ceil(n/4),w:Array.from({length:n},(_,i)=>[1+i%4,1+(i/4|0),1,1])};
  return [0,1].map(i=>{const L=n===13?(i===0?MV13_L1:MV13_L2):shape;return {...L,name:'Layout '+(i+1)+' · '+L.w.length+' boxes'}})}
-function mvOptions(win){if(!sw.real)return [...sw.m.src.map((_,i)=>i),'pvw','pgm'];const l=sw.mvLists[win];return l&&l.length?l:[...new Set([...sw.ids,...sw.mvRaw.filter(x=>x!==undefined)])]}
+function mvOptions(win){if(!sw.real){const L0=mvLayouts()[sw.s.mvLayout]||MV_LAYOUTS[0];return win===L0.w.length-1?['audio']:[...sw.m.src.map((_,i)=>i),'pvw','pgm']}const l=sw.mvLists[win];return l&&l.length?l:[...new Set([...sw.ids,...sw.mvRaw.filter(x=>x!==undefined)])]}
 function mvTally(v){const s=sw.s;if(!sw.real)return (v==='pgm'||v===s.pgm)?'t-pgm':(v==='pvw'||v===s.pvw)?'t-pvw':'';
  const n=String(sw.nameOf(v)).toUpperCase();return (v===sw.ids[s.pgm]||n==='PGM'||n==='PROGRAM')?'t-pgm':(v===sw.ids[s.pvw]||n==='PVW'||n==='PREVIEW')?'t-pvw':''}
 
@@ -877,7 +877,7 @@ function pAudio(){const s=sw.s,c=L.audio!=='large';
   <button data-act="mute" data-i="${i}" class="${a.mute?'on-red':''}" aria-pressed="${a.mute}">${a.mute?'Muted':'Mute'}</button>
   <button data-act="afv" data-i="${i}" class="${a.afv?'on-white':''}" aria-pressed="${a.afv}">AFV</button></div>`}).join('')}</div></section>`}
 
-function mvSrcLabel(v){if(v===undefined||v===null)return '—';if(sw.real)return sw.nameOf(v);return v==='pgm'?'Program':v==='pvw'?'Preview':srcName(v)}
+function mvSrcLabel(v){if(v===undefined||v===null)return '—';if(sw.real)return sw.nameOf(v);if(v==='audio')return 'Audio meters';return v==='pgm'?'Program':v==='pvw'?'Preview':srcName(v)}
 function pMv(){const s=sw.s;
  const tabs=`<div class="tabs" role="tablist"><button role="tab" data-act="mvtab" data-v="ms" class="${mvTab==='ms'?'on':''}" aria-selected="${mvTab==='ms'}">Multi Source (on-air layouts)</button><button role="tab" data-act="mvtab" data-v="mon" class="${mvTab==='mon'?'on':''}" aria-selected="${mvTab==='mon'}">Monitor multiview</button></div>`;
  if(mvTab==='mon'){const LS=mvLayouts(),L0=LS[s.mvLayout]||LS[0],wins=s.mv[s.mvLayout]||[];if(mvSel>=wins.length||mvSel>=L0.w.length)mvSel=L0.w.findIndex((g,k)=>mvNum(L0,k)===1);const cur=wins[mvSel],key=s.mvLayout+':'+mvSel;
@@ -1439,15 +1439,18 @@ function demoProgram(c,W,H,t){const s=sw.s,a=demoSource(s.pgm,W,H,t),b=demoSourc
 // The multiview: Preview and Program on top, the inputs below, red/green borders like the real one
 function demoMultiview(){const cv=$('demomv');if(!cv||!sw||sw.real){DEMO_V.raf=0;return}DEMO_V.raf=requestAnimationFrame(demoMultiview);
  const t=performance.now();if(t-DEMO_V.last<40)return;DEMO_V.last=t;const W=cv.width,H=cv.height,c=cv.getContext('2d'),s=sw.s;c.fillStyle='#000';c.fillRect(0,0,W,H);
- const hw=W/2,hh=H/2,lab=(txt,x,y,col)=>{c.font='700 14px Inter,Arial';c.textAlign='center';c.textBaseline='bottom';const w=c.measureText(txt).width+12;c.fillStyle='rgba(0,0,0,.65)';c.fillRect(x-w/2,y-20,w,20);c.fillStyle=col||'#fff';c.fillText(txt,x,y-3)};
- c.drawImage(demoSource(s.pvw,640,360,t),0,0,hw,hh);
- const pc=demoCanvas('pgmout',640,360),px=pc.getContext('2d');demoProgram(px,640,360,t);c.drawImage(pc,hw,0,hw,hh);
- c.lineWidth=4;c.strokeStyle='#3ecf6e';c.strokeRect(2,2,hw-4,hh-4);c.strokeStyle='#e5484d';c.strokeRect(hw+2,2,hw-4,hh-4);lab('PREVIEW',hw/2,hh,'#7ee2a0');lab('PROGRAM',hw+hw/2,hh,'#ff8a8e');
- // Boxes 1–7: inputs. Box 8 is always the audio meters, like the switcher's own multiview.
- const cols=4,rows=2,tw=W/cols,th=hh/rows,n=Math.min(7,sw.m.src.length-1);
- for(let i=0;i<n;i++){const x=(i%cols)*tw,y=hh+Math.floor(i/cols)*th;c.drawImage(demoSource(i,320,180,t),x,y,tw,th);
-  const on=i===s.pgm?'#e5484d':i===s.pvw?'#3ecf6e':'#333';c.lineWidth=on==='#333'?1:4;c.strokeStyle=on;c.strokeRect(x+2,y+2,tw-4,th-4);lab(srcName(i),x+tw/2,y+th)}
- demoAudioBox(c,3*tw,hh+th,tw,th);}
+ const lab=(txt,x,y,col)=>{c.font='700 14px Inter,Arial';c.textAlign='center';c.textBaseline='bottom';const w=c.measureText(txt).width+12;c.fillStyle='rgba(0,0,0,.65)';c.fillRect(x-w/2,y-20,w,20);c.fillStyle=col||'#fff';c.fillText(txt,x,y-3)};
+ // Follows the layout chosen under Monitor multiview: same boxes, same sources; the last box is always the audio screen
+ const L0=MV_LAYOUTS[s.mvLayout]||MV_LAYOUTS[0],wins=s.mv[s.mvLayout]||[],cw=W/L0.cols,ch=H/L0.rows;
+ let pc=null;const progOut=()=>{if(!pc){pc=demoCanvas('pgmout',640,360);demoProgram(pc.getContext('2d'),640,360,t)}return pc};
+ L0.w.forEach((g,i)=>{const x=(g[0]-1)*cw,y=(g[1]-1)*ch,w=g[2]*cw,h=g[3]*ch,v=i===L0.w.length-1?'audio':wins[i];
+  if(v==='audio'){demoAudioBox(c,x,y,w,h);return}
+  const big=g[2]>1,res=big?[640,360]:[320,180];
+  if(v==='pgm')c.drawImage(progOut(),x,y,w,h);else if(v==='pvw')c.drawImage(demoSource(s.pvw,res[0],res[1],t),x,y,w,h);else if(typeof v==='number')c.drawImage(demoSource(v,res[0],res[1],t),x,y,w,h);else{c.fillStyle='#111';c.fillRect(x,y,w,h)}
+  const pg=v==='pgm'||v===s.pgm,pv=v==='pvw'||v===s.pvw;c.lineWidth=pg||pv?4:1;c.strokeStyle=pg?'#e5484d':pv?'#3ecf6e':'#333';c.strokeRect(x+2,y+2,w-4,h-4);
+  if(s.marker[s.mvLayout+':'+i]&&v==='pvw'){c.setLineDash([8,6]);c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=2;c.strokeRect(x+w*.05,y+h*.05,w*.9,h*.9);c.setLineDash([])}
+  if(s.meter[s.mvLayout+':'+i]){const m=(s.meters||[])[typeof v==='number'?v+2:0]||60,bh=h*.6;[0,1].forEach(k=>{const bx=x+w-16+k*6;c.fillStyle='#12391a';c.fillRect(bx,y+h*.15,4,bh);c.fillStyle='#5cf25c';const f=bh*Math.min(1,m/100)*(k?.95:1);c.fillRect(bx,y+h*.15+bh-f,4,f)})}
+  lab(v==='pgm'?'PGM':v==='pvw'?'PVW':typeof v==='number'?srcName(v):'',x+w/2,y+h,pg&&v==='pgm'?'#ff8a8e':pv&&v==='pvw'?'#7ee2a0':'#fff')});}
 
 // Box 8 of the multiview: the switcher's own audio meter screen (stream/record status on top, a stereo meter per channel, then PGM)
 function demoAudioBox(c,x,y,w,h){const s=sw.s,names=sw.m.audio||[],m=s.meters||[],S=w/360;c.save();c.translate(x,y);c.scale(S,S);const W=360,H=h/S;

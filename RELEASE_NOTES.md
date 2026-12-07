@@ -1,5 +1,8 @@
-GoStream Remote 1.5.23 (test build)
+GoStream Remote 1.5.24 (test build)
 
+**New in 1.5.24:** the demo multiview changes with **Monitor multiview**: pick a layout or put a source in a box and the picture follows, with the audio screen always in the last box.
+
+**1.5.23:**
 **New in 1.5.23:** the demo multiview's audio box looks like the switcher's own audio screen (stream and record status on top, stereo meters for each input, the mics and PGM).
 
 **1.5.22:**

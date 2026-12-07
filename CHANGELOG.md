@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.24 (test build)
+- Demo multiview picture follows Monitor multiview: the chosen layout (2 large + 8, quad + large + 8, 2 large + 16), each box's source, red/green tally, the safe-area marker and per-box audio meters. The last box is always the audio screen (only "Audio meters" can be picked there).
+
 ## 1.5.23 (test build)
 - Demo multiview box 8 drawn like the switcher's own audio screen: STREAM 1–3 tags with checks, RECORD timer, SPACE(TIME); stereo meters per channel (inputs, then mics, then PGM) with dark red/yellow/green scale, bright level, white peak, red on-air tag, dB scale (0/-10/-20/-40) after each group, fader value under each.
 
