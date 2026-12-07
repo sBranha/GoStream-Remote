@@ -194,6 +194,22 @@ details{background:var(--btn);border-radius:10px;padding:6px 10px}summary{cursor
 #updbar{display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 20px;background:light-dark(#EAF1FF,#142036);color:var(--ink);border-bottom:1px solid light-dark(#B9CCF5,#2C4A85);font-size:15px}
 #updbar.show{display:flex}#updbar.ready{background:light-dark(#E6F7EE,#10271B);border-color:light-dark(#8CDDB1,#2FB774)}#updbar .grow{flex:1;min-width:180px}
 #updbar .bar{height:8px;border-radius:4px;background:light-dark(#C9D7F3,#24304A);width:160px;overflow:hidden}#updbar .bar i{display:block;height:100%;background:var(--blue,#4c7dff)}
+
+/* Everything stays inside its own panel: contents shrink and wrap instead of spilling out when a column is narrow */
+.panel,.toprow>*,.tcell,.torow>*,.tgrp,.tgrp.grow{min-width:0;max-width:100%}
+.panel button,.panel select,.panel input:not([type=checkbox]):not([type=radio]){max-width:100%}
+.panel button{overflow-wrap:break-word}
+.cutauto{grid-template-columns:repeat(auto-fit,minmax(min(100%,84px),1fr))}
+.cutauto .big,.torow .big{min-width:0}
+.tbar,.tbar.grow{min-width:0}
+.tbar input[type=range]{width:100%;min-width:0}
+.keyrow{grid-template-columns:repeat(auto-fit,minmax(min(100%,72px),1fr))}
+.glab{overflow-wrap:break-word}
+.ftbrow{flex-wrap:wrap}
+.ftbrow>*{flex:1 1 120px;min-width:0}
+.ftbafv{white-space:normal}
+.srcs>button{min-width:0;overflow:hidden}
+.srcs>button small,.srcs>button b{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.4 (test build)
+- Everything stays inside its own panel when a column gets narrow: CUT/AUTO, rate, keys, Fade to black and FTB fades sound shrink and wrap in Transition & Overlays, and long source names on switching buttons are cut with … instead of spilling out. Checked at widths from 400 to 1920 px in every top-row arrangement.
+
 ## 1.6.3 (test build)
 - FTB fades sound: sends 1 for on (0 for off). The setting list had this one setting reversed for the Duet/Duet 8 ISO family (0 = Open), so 1.6.2 showed On while the switcher had it off.
 
