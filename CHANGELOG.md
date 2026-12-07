@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.28 (test build)
+- T-bar works like the real one: after a full stroke the handle stays at that end (bottom or top), and the next stroke goes back the other way. Partway it mixes live in either direction.
+
 ## 1.5.27 (test build)
 - Pick a switcher: each switcher is listed once. The switcher's network announcement names port 2000, which doesn't take control commands; the finder now uses the control port 19010 when that answers, and drops the duplicate.
 - A saved connection on another port that never answers moves to port 19010 by itself.

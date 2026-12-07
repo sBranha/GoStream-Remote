@@ -1,5 +1,8 @@
-GoStream Remote 1.5.27 (test build)
+GoStream Remote 1.5.28 (test build)
 
+**New in 1.5.28:** the T-bar stays where you leave it: pull it to the bottom and it stays at the bottom; push it back up for the next transition.
+
+**1.5.27:**
 **New in 1.5.27:** each switcher shows once in Pick a switcher (no more “:2000” entries that do nothing).
 
 **1.5.26:**

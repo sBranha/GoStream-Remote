@@ -750,8 +750,8 @@ function pSwitch(){const s=sw.s,two=L.bus==='two';if(swVert()&&!editNames)return
 
 const barBtn=()=>`<button data-act="barsize" title="${L.bars===false?'Put Transition and Overlays together in one bar across the screen':'Show Transition and Overlays as separate boxes'}">${L.bars===false?'Bar':'Boxes'}</button>`;
 // A T-bar like the switcher's: drag the handle down and the picture mixes as you go; all the way down finishes the transition
-const tbarHtml=s=>`<div class="tbarv" id="tbarv" role="slider" tabindex="0" aria-label="T-bar: drag down to transition" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(s.pos*100)}">
- <div class="tbtrack"><div class="tbfill" id="posbar" style="height:${s.pos*100}%"></div><div class="tbhandle" id="tbhandle" style="top:${s.pos*100}%"><span></span></div></div><small>T-BAR</small></div>`;
+const tbarHtml=s=>`<div class="tbarv" id="tbarv" role="slider" tabindex="0" aria-label="T-bar: drag down to transition" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(tbHandle(s.pos)*100)}">
+ <div class="tbtrack"><div class="tbfill" id="posbar" style="height:${tbHandle(s.pos)*100}%"></div><div class="tbhandle" id="tbhandle" style="top:${tbHandle(s.pos)*100}%"><span></span></div></div><small>T-BAR</small></div>`;
 const transCtl=s=>`<div class="seg tsmall">${['Mix','Dip','Wipe'].map((t,i)=>`<button data-act="ttype" data-i="${i}" class="${s.trans===i?'on-white':''}" aria-pressed="${s.trans===i}">${t}</button>`).join('')}</div>
  <label class="tbar">Rate: <b id="rateval" style="color:var(--ink)">${s.rate.toFixed(1)} s</b><input type="range" id="rate" min="0.5" max="4" step="0.5" value="${s.rate}"></label>`;
 const keyBtns=s=>{const b=(arr,kind,lab)=>arr.map((on,i)=>`<button data-act="${kind}" data-i="${i}" class="${on?'on-red':''}" aria-pressed="${on}">${lab} ${i+1}${on?' · ON':''}</button>`).join('');return b(s.usk,'usk','Key')+b(s.dsk,'dsk','DSK')};
@@ -1526,18 +1526,26 @@ function renderNow(){if(!sw){renderConnectNow();return}
 function updMeters(){if(!sw)return;sw.s.meters.forEach((v,i)=>{const m=$('m'+i);if(m)m.style.height=v+'%'});
  const lt=$('lt'),rt=$('rt');if(lt)lt.textContent=clock(sw.s.t0);if(rt)rt.textContent=clock(sw.s.r0)}
 function updPos(){if(tbDrag)return;tbShow(sw.s.pos)}
-function tbShow(pos){const f=$('posbar'),h=$('tbhandle'),v=$('tbarv'),pc=Math.max(0,Math.min(100,pos*100));if(f)f.style.height=pc+'%';if(h)h.style.top=pc+'%';if(v)v.setAttribute('aria-valuenow',Math.round(pc))}
+// Like a real T-bar: after a full stroke the handle stays at that end, and the next stroke goes back the other way.
+// pos = how far the transition has gone (0..1, from the switcher); tbFlip = the handle starts at the bottom.
+var tbFlip=false;
+function tbHandle(pos){return tbFlip?1-pos:pos}
+function tbShow(pos){const f=$('posbar'),h=$('tbhandle'),v=$('tbarv'),pc=Math.max(0,Math.min(100,tbHandle(pos)*100));if(f)f.style.height=pc+'%';if(h)h.style.top=pc+'%';if(v)v.setAttribute('aria-valuenow',Math.round(pc))}
 // Send the position while dragging (about 30 times a second) so the switcher mixes live, like its own T-bar
 let tbDrag=false,tbLastSent=0,tbTimer=null,tbWant=null;
-function tbSend(pc,force){tbWant=Math.round(pc);const go=()=>{tbTimer=null;tbLastSent=Date.now();sw.send('transitionPosition','set',[tbWant]);if(tbWant>=100){sw.s.pos=0;setTimeout(()=>tbShow(sw.s.pos),250)}};
+function tbSend(pc,force){tbWant=Math.round(pc);const go=()=>{tbTimer=null;tbLastSent=Date.now();sw.send('transitionPosition','set',[tbWant]);
+  // finished: the handle stays where it is (at the end); the next stroke runs the other way
+  if(tbWant>=100){tbFlip=!tbFlip;sw.s.pos=0;setTimeout(()=>tbShow(sw.s.pos),250)}};
  if(force||Date.now()-tbLastSent>=33){clearTimeout(tbTimer);go()}else if(!tbTimer)tbTimer=setTimeout(go,33-(Date.now()-tbLastSent))}
 function bindTbar(){const v=$('tbarv');if(!v)return;const tr=v.querySelector('.tbtrack');
- const at=e=>{const r=tr.getBoundingClientRect();return Math.max(0,Math.min(100,(e.clientY-r.top)/r.height*100))};
+ // handle place (0 top .. 100 bottom) -> transition amount
+ const at=e=>{const r=tr.getBoundingClientRect(),h=Math.max(0,Math.min(100,(e.clientY-r.top)/r.height*100));return tbFlip?100-h:h};
  v.onpointerdown=e=>{e.preventDefault();tbDrag=true;v.setPointerCapture(e.pointerId);v.classList.add('drag');const pc=at(e);sw.s.pos=pc/100;tbShow(sw.s.pos);tbSend(pc)};
  v.onpointermove=e=>{if(!tbDrag)return;const pc=at(e);sw.s.pos=pc/100;tbShow(sw.s.pos);tbSend(pc)};
  v.onpointerup=v.onpointercancel=e=>{if(!tbDrag)return;tbDrag=false;v.classList.remove('drag');const pc=at(e);tbSend(pc>=98?100:pc,true);if(render.later)setTimeout(render,0)};
  v.onkeydown=e=>{const step=e.shiftKey?25:5,k=e.key;if(!['ArrowDown','ArrowUp','PageDown','PageUp','End','Home'].includes(k))return;e.preventDefault();
-  let pc=sw.s.pos*100;pc=k==='End'?100:k==='Home'?0:pc+((k==='ArrowDown'||k==='PageDown')?1:-1)*(k.startsWith('Page')?25:step);pc=Math.max(0,Math.min(100,pc));sw.s.pos=pc/100;tbShow(sw.s.pos);tbSend(pc,true)}}
+  let h=tbHandle(sw.s.pos)*100;h=k==='End'?100:k==='Home'?0:h+((k==='ArrowDown'||k==='PageDown')?1:-1)*(k.startsWith('Page')?25:step);h=Math.max(0,Math.min(100,h));
+  const pc=tbFlip?100-h:h;sw.s.pos=pc/100;tbShow(sw.s.pos);tbSend(pc,true)}}
 
 function webSend(u){u=String(u||'').trim();if(!/^https?:\/\/\S+$/i.test(u)||u.length>500)return false;const s=sw.s;
  if(!s.web.mp.some(x=>x&&x.type==='Browser'))sw.send('mediaPlayer','set',[1,'Browser',0]);sw.send('browser','set',[0,u]);return true}
