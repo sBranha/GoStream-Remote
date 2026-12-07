@@ -1,5 +1,8 @@
-GoStream Remote 1.5.28 (test build)
+GoStream Remote 1.5.29 (test build)
 
+**New in 1.5.29:** the buttons use the names set on the switcher (the same names its multiview shows).
+
+**1.5.28:**
 **New in 1.5.28:** the T-bar stays where you leave it: pull it to the bottom and it stays at the bottom; push it back up for the next transition.
 
 **1.5.27:**

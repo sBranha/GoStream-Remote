@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.29 (test build)
+- Source names: the switcher's short names (the ones its multiview shows, e.g. TBCAM, CAM 1, L3rd) are read too. Buttons show whichever name was changed from the factory one; the small line keeps the input (In 1, In 2...).
+
 ## 1.5.28 (test build)
 - T-bar works like the real one: after a full stroke the handle stays at that end (bottom or top), and the next stroke goes back the other way. Partway it mixes live in either direction.
 

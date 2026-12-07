@@ -61,6 +61,9 @@ function createFake(opts) {
     setIdx('audioMixerEnable', a, [a > 7000 ? 1 : 2]);
   });
   [...IN, 7001, 7002, 9001, 9002, 8001, 8002].forEach((s) => setIdx('longName', s, [NAMES[s]]));
+  // like the church's switcher: long names left as they came, short names (shown on the multiview) changed
+  const SHORT = { 1: 'TBCAM', 2: 'CAM 1', 3: 'CAM 3', 4: 'KEYS', 5001: 'MP1', 5002: 'MP2', 6001: 'M/SRC' };
+  IN.forEach((s) => setIdx('shortName', s, [SHORT[s] || NAMES[s].toUpperCase()]));
   for (let w = 0; w < 13; w++) setIdx('multiViewWindowsSourceList', w, [[9001, 9002, ...IN]]);
   const win0 = [
     { e: 1, s: 1, x: -16, y: 0, z: 48 },

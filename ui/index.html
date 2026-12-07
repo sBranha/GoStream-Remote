@@ -507,8 +507,12 @@ class RealSwitcher{
    'multiSourceWindowCount','multiSourceWindowSourceList','multiSourceFillSourceList','multiSourceFillSource','multiSourcePlaceIn','multiSourceControlStyle','multiSourceTemplate'].forEach(id=>this.ask(id));
   [0,1,2].forEach(i=>this.ask('liveStreamOutputStatus',[i]));[0,1].forEach(i=>this.ask('mediaPlayer',[i]));this.ask('browser',[0]);for(let i=0;i<32;i++)this.ask('still',[i]);this.askWindows(4)}
  askWindows(n){for(let i=0;i<n;i++)['Enable','Source','XPosition','YPosition','Size','CropLeft','CropRight','CropTop','CropBottom','CornerRadius','BorderWidth','BorderHue','BorderSaturation','BorderBrightness'].forEach(f=>this.ask('multiSourceWindow'+f,[i]))}
- nameOf(id){return this.names[id]||(+id===-1?'Audio meters':'Source '+id)}
- refreshNames(){this.m.src=this.ids.map(id=>this.nameOf(id));this.m.audio=this.audioIds.map((id,k)=>this.names[id]||(id>=1000&&!this.ids.includes(id)?'Mic '+(k+1):this.nameOf(id)))}
+ askName(x){this.ask('longName',[x]);this.ask('shortName',[x])}
+ // The switcher keeps a long and a short name per source; its multiview shows the short one.
+ // Use whichever was changed from the factory name (the long one if both were).
+ nameOf(id){const l=this.names[id],sh=this.shorts&&this.shorts[id],plain=n=>!n||/^\d*$/.test(String(n).trim())||/^(in(put)?|hdmi|sdi|aux|mp|media ?player|still|mic|m\/?src|multi ?source|stl)[ _-]?\d*$/i.test(String(n).trim());
+  const n=!plain(l)?l:!plain(sh)?sh:l||sh;return n||(+id===-1?'Audio meters':'Source '+id)}
+ refreshNames(){this.m.src=this.ids.map(id=>this.nameOf(id));this.m.port=this.ids.map(id=>{const l=this.names[id];return l&&l!==this.nameOf(id)?l:''});this.m.audio=this.audioIds.map((id,k)=>(this.names[id]||(this.shorts&&this.shorts[id])?this.nameOf(id):null)||(id>=1000&&!this.ids.includes(id)?'Mic '+(k+1):this.nameOf(id)))}
  listFrom(v){return v.map(x=>({v:x,l:typeof x==='number'?this.nameOf(x):String(x)}))}
  /* ----- incoming ----- */
  onMsg(m){const id=m.id,v=Array.isArray(m.value)?m.value:[];this.seen.add(id);const s=this.s;let ev='x';
@@ -516,8 +520,9 @@ class RealSwitcher{
   switch(id){
    case'deviceType':this.devType=+v[0];this.m.label=GS_MODELS[this.devType]||'GoStream';this.m.iso=this.m.iso||this.devType===10||this.devType===20;break;
    case'deviceName':if(v[0])this.dev.name=String(v[0]);break;
-   case'inputList':this.ids=v.filter(x=>typeof x==='number');this.ids.forEach(x=>this.ask('longName',[x]));this.refreshNames();this.lists.inputList=this.listFrom(this.ids.filter(x=>!/multi/i.test(this.nameOf(x))));break;
-   case'longName':if(v.length>=2){this.names[v[0]]=String(v[1]);this.refreshNames();Object.keys(this.lists).forEach(k=>this.lists[k].forEach(o=>{if(o.v===v[0])o.l=String(v[1])}))}break;
+   case'inputList':this.ids=v.filter(x=>typeof x==='number');this.ids.forEach(x=>this.askName(x));this.refreshNames();this.lists.inputList=this.listFrom(this.ids.filter(x=>!/multi/i.test(this.nameOf(x))));break;
+   case'shortName':if(v.length>=2){(this.shorts=this.shorts||{})[v[0]]=String(v[1]);this.refreshNames();Object.keys(this.lists).forEach(k=>this.lists[k].forEach(o=>{if(o.v===v[0])o.l=this.nameOf(v[0])}))}break;
+   case'longName':if(v.length>=2){this.names[v[0]]=String(v[1]);this.refreshNames();Object.keys(this.lists).forEach(k=>this.lists[k].forEach(o=>{if(o.v===v[0])o.l=this.nameOf(v[0])}))}break;
    case'pgmIndex':s.pgm=this.ids.indexOf(v[0]);break;
    case'pvwIndex':s.pvw=this.ids.indexOf(v[0]);break;
    case'transitionStyle':s.trans=Math.max(0,['Mix','Dip','Wipe'].indexOf(v[0]));s.rate=this.rates[['Mix','Dip','Wipe'][s.trans]];break;
@@ -533,7 +538,7 @@ class RealSwitcher{
    case'recordDuration':if(s.rec)s.r0=Date.now()-(+v[0]||0)*1000;ev='meters';break;
    case'isoRecordSupport':this.m.iso=!!v[0];break;
    case'liveStreamOutputStatus':if(v.length>=2){const was=s.live;this.liveOut[v[0]]=+v[1];s.live=this.liveOut.some(x=>x===1||x===2);if(s.live&&!was)s.t0=Date.now()}break;
-   case'audioMixerInputSourceList':this.audioIds=v.filter(x=>typeof x==='number');this.audioIds.forEach(a=>{this.ask('audioMixerFader',[a]);this.ask('audioMixerEnable',[a]);this.ask('longName',[a])});
+   case'audioMixerInputSourceList':this.audioIds=v.filter(x=>typeof x==='number');this.audioIds.forEach(a=>{this.ask('audioMixerFader',[a]);this.ask('audioMixerEnable',[a]);this.askName(a)});
     this.refreshNames();s.audio=this.audioIds.map((_,k)=>s.audio[k]||{level:75,mute:false,afv:false});s.meters=this.audioIds.map(()=>0);break;
    case'audioMixerFader':{const k=this.audioIds.indexOf(v[0]);if(k>=0)s.audio[k].level=dbToLevel(+v[1]);break}
    case'audioMixerEnable':{const k=this.audioIds.indexOf(v[0]);if(k>=0){s.audio[k].mute=+v[1]===0;s.audio[k].afv=+v[1]===2}break}
@@ -543,12 +548,12 @@ class RealSwitcher{
    case'multiViewWindowsSize':this.counts.mvSize=+v[0]||0;for(let w=0;w<this.counts.mvSize;w++)this.ask('multiViewWindowsSourceList',[w]);this.mvSync();break;
    case'multiViewWindows':this.mvRaw=v.slice();this.mvSync();break;
    case'multiViewWindow':if(v.length>=2){this.mvRaw[v[0]]=Array.isArray(v[1])?v[1][0]:v[1];this.mvSync()}break;
-   case'multiViewWindowsSourceList':if(v.length>=2){this.mvLists[v[0]]=Array.isArray(v[1])?v[1]:v.slice(1);this.mvLists[v[0]].forEach(x=>typeof x==='number'&&this.ask('longName',[x]))}break;
+   case'multiViewWindowsSourceList':if(v.length>=2){this.mvLists[v[0]]=Array.isArray(v[1])?v[1]:v.slice(1);this.mvLists[v[0]].forEach(x=>typeof x==='number'&&this.askName(x))}break;
    case'metersEnable':this.metersRaw=v.slice();this.mvSync();break;
    case'markers':this.markersRaw=v.slice();this.mvSync();break;
    case'multiSourceWindowCount':this.askWindows(+v[0]||4);break;
-   case'multiSourceWindowSourceList':this.msSrcIds=v.filter(x=>typeof x==='number');this.msSrcIds.forEach(x=>this.ask('longName',[x]));this.msRemap();break;
-   case'multiSourceFillSourceList':this.fillIds=v.filter(x=>typeof x==='number');this.fillIds.forEach(x=>this.ask('longName',[x]));this.ask('multiSourceFillSource');break;
+   case'multiSourceWindowSourceList':this.msSrcIds=v.filter(x=>typeof x==='number');this.msSrcIds.forEach(x=>this.askName(x));this.msRemap();break;
+   case'multiSourceFillSourceList':this.fillIds=v.filter(x=>typeof x==='number');this.fillIds.forEach(x=>this.askName(x));this.ask('multiSourceFillSource');break;
    case'multiSourceFillSource':s.ms[0].fill=Math.max(0,this.fillIds.indexOf(v[0]));this.fillRaw=v[0];break;
    case'multiSourcePlaceIn':s.ms[0].placeIn=String(v[0]);break;
    case'multiSourceControlStyle':s.ms[0].style=+v[0]||0;break;
@@ -727,14 +732,14 @@ const clock=t=>{const x=Math.floor((Date.now()-t)/1000);return[x/3600|0,(x/60|0)
 
 function srcRow(kind){const s=sw.s,isP=kind==='pgm';
  return sw.m.src.map((n,i)=>{const on=isP?s.pgm===i:s.pvw===i;
-  return `<button class="src ${on?(isP?'on-red':'on-green'):''} ${editNames?'renaming':''}" data-act="${editNames?'rename':kind}" data-i="${i}" aria-pressed="${on}"><small>${esc(n)}</small><span>${esc(srcName(i))}</span></button>`}).join('')}
+  return `<button class="src ${on?(isP?'on-red':'on-green'):''} ${editNames?'renaming':''}" data-act="${editNames?'rename':kind}" data-i="${i}" aria-pressed="${on}"><small>${esc(sw.m.port&&sw.m.port[i]||n)}</small><span>${esc(srcName(i))}</span></button>`}).join('')}
 
 const msOnBus=()=>{const s=sw.s,ms=msIdx();return (s.pvw===ms||s.pgm===ms)?`<div class="row" style="background:var(--btn);border-radius:10px;padding:8px 10px"><span style="flex:1;font-size:14px">Multi Source is on ${s.pgm===ms?'Program':'Preview'}: ${esc(s.ms[s.msTpl].name)}</span><button data-act="editms" class="on-white">Edit layout</button></div>`:''};
 // Vertical: one panel, Program down the left and Preview down the right, one row per input
 function pSwitchVert(){const s=sw.s,two=L.bus==='two';
  const rows=sw.m.src.map((n,i)=>{const p=s.pgm===i,v=s.pvw===i;
-  return (two?`<button class="src ${p?'on-red':''}" data-act="pgm" data-i="${i}" aria-pressed="${p}" aria-label="Program: ${esc(srcName(i))}"><small>${esc(n)}</small><span>${esc(srcName(i))}</span></button>`:'')+
-   `<button class="src ${v?'on-green':''} ${!two&&p?'livemark':''}" data-act="pvw" data-i="${i}" aria-pressed="${v}" aria-label="Preview: ${esc(srcName(i))}"><small>${esc(n)}${!two&&p?' · LIVE':''}</small><span>${esc(srcName(i))}</span></button>`}).join('');
+  return (two?`<button class="src ${p?'on-red':''}" data-act="pgm" data-i="${i}" aria-pressed="${p}" aria-label="Program: ${esc(srcName(i))}"><small>${esc(sw.m.port&&sw.m.port[i]||n)}</small><span>${esc(srcName(i))}</span></button>`:'')+
+   `<button class="src ${v?'on-green':''} ${!two&&p?'livemark':''}" data-act="pvw" data-i="${i}" aria-pressed="${v}" aria-label="Preview: ${esc(srcName(i))}"><small>${esc(sw.m.port&&sw.m.port[i]||n)}${!two&&p?' · LIVE':''}</small><span>${esc(srcName(i))}</span></button>`}).join('');
  return `<section class="panel vswitch"><div class="ph"><h2>SWITCHING</h2><span class="now">Live: <b>${esc(srcName(s.pgm))}</b></span><button data-act="names" title="Rename the inputs">Rename</button><button data-act="swvert" title="Show Program and Preview as rows across">Horizontal</button></div>
  <div class="vcols ${two?'':'one'}">${two?'<b class="red-t vhead">PROGRAM · LIVE</b>':''}<b class="green-t vhead">${two?'PREVIEW · NEXT':'TAP TO CUE UP NEXT'}</b>${rows}</div>${msOnBus()}</section>`}
 let sideSlot=false;
