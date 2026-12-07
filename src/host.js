@@ -29,6 +29,7 @@ const gsp = require('./gsp');
 const { createLayouts } = require('./layouts');
 const { createRecordings } = require('./recordings');
 const { createPeople } = require('./people');
+const { createStills } = require('./stills');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -167,6 +168,9 @@ function createHost(opts) {
     ? createRecordings({ settingsFile: opts.recSettingsFile, defaultDest: opts.downloadsDir || '', broadcast: (e, d) => broadcast(e, d), switcherBusy, makeClient: opts.makeFtpClient })
     : null;
 
+  // Stills: add pictures to the switcher's picture folder (FTP, new files only)
+  const stills = recordings ? createStills({ login: () => recordings.login(), makeClient: opts.makeStillsClient }) : null;
+
   // People: each person's own preset, with PINs only the admin sets (event 'people')
   const people = opts.peopleFile ? createPeople({ file: opts.peopleFile, broadcast: (e, d) => broadcast(e, d) }) : null;
 
@@ -282,6 +286,16 @@ function createHost(opts) {
 
   async function runCommand(cmd, local, who) {
     if (/^rec[A-Z]/.test(cmd.type)) return recCommand(cmd, local);
+    if (cmd.type === 'stillsLocate') {
+      if (!stills) return { ok: false, error: 'Pictures can only be added from the booth computer.' };
+      const ip = String(cmd.ip || switcher.status().ip || '').trim();
+      if (!/^[a-zA-Z0-9.\-:]{1,100}$/.test(ip)) return { ok: false, error: 'Connect to a switcher first.' };
+      try {
+        return await stills.locate(ip);
+      } catch (e) {
+        return { ok: false, error: e.message || String(e) };
+      }
+    }
     if (cmd.type === 'people') return people ? people.command(cmd, who || 'local') : { ok: false, error: 'Presets are kept on the booth computer.' };
     switch (cmd.type) {
       case 'gsp': {
@@ -474,6 +488,23 @@ function createHost(opts) {
           pushFrame(buf);
         }
         send(res, 200, { ok: true, viewers: videoClients.size });
+      });
+      return;
+    }
+    if (req.method === 'POST' && p === '/api/still') {
+      if (req.headers['x-gsr'] !== '1') return send(res, 403, { error: 'forbidden' });
+      if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
+      if (!stills) return send(res, 200, { ok: false, error: 'Pictures can only be added from the booth computer.' });
+      const parts = [];
+      let size = 0;
+      req.on('data', (c) => {
+        size += c.length;
+        if (size > 12 * 1024 * 1024) return req.destroy();
+        parts.push(c);
+      });
+      req.on('end', async () => {
+        const ip = String(url.searchParams.get('ip') || switcher.status().ip || '');
+        send(res, 200, await stills.upload(ip, String(url.searchParams.get('dir') || ''), String(url.searchParams.get('name') || ''), Buffer.concat(parts)).catch((e) => ({ ok: false, error: e.message })));
       });
       return;
     }

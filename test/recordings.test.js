@@ -173,3 +173,23 @@ test('MP4 structure check', () => {
   fs.writeFileSync(cut, fakeMp4(1000).subarray(0, 900));
   assert.strictEqual(checkIsoBoxes(cut).ok, false);
 });
+
+test('stills: finds the picture folder and only ADDS new pictures', async () => {
+  const { createStills } = require('../src/stills');
+  const files = { '/UNTITLED/images/Welcome.png': Buffer.from([0x89, 0x50, 1, 2]), '/UNTITLED/videos 1/CC_PGM.mp4': fakeMp4(1000) };
+  const srv = await createFakeFtp(files);
+  const st = createStills({ login: () => ({ port: srv.port }) });
+  assert.strictEqual((await st.upload('127.0.0.1', '/UNTITLED/videos 1', 'x.png', Buffer.from([0x89, 0x50, 0, 0]))).ok, false, 'not before the folder is found');
+  const loc = await st.locate('127.0.0.1');
+  assert.deepStrictEqual(loc.folders.map((f) => [f.dir, f.files.map((x) => x.name)]), [['/UNTITLED/images', ['Welcome.png']]]);
+  assert.strictEqual((await st.upload('127.0.0.1', '/UNTITLED/videos 1', 'x.png', Buffer.from([0x89, 0x50, 0, 0]))).ok, false, 'only into the picture folder');
+  assert.strictEqual((await st.upload('127.0.0.1', '/UNTITLED/images', 'x.png', Buffer.from('not a picture'))).ok, false, 'only PNG/JPEG');
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(5000, 1)]);
+  const r = await st.upload('127.0.0.1', '/UNTITLED/images', 'Welcome.png', png);
+  assert.strictEqual(r.ok, true, r.error);
+  assert.strictEqual(r.path, '/UNTITLED/images/Welcome (2).png', 'an existing picture is never replaced');
+  assert.ok(files['/UNTITLED/images/Welcome (2).png'].equals(png));
+  assert.ok(files['/UNTITLED/images/Welcome.png'].length === 4, 'the old picture is untouched');
+  assert.ok(!srv.log.some((l) => /^(DELE|RNFR|RNTO|RMD|MKD|APPE)\b/.test(l)));
+  await srv.close();
+});

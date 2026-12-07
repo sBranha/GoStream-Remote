@@ -131,6 +131,7 @@ body.pdragging,body.pdragging *{cursor:grabbing!important;user-select:none}secti
 .pnum{width:58px;min-height:36px;text-align:center}.pinpop{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}
 .pinpop form{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;width:min(340px,92vw)}.pinpop input{min-height:44px;font-size:22px;text-align:center;letter-spacing:.3em}
 .people .prow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid var(--line)}.people .prow span{flex:1 1 120px}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;max-height:60vh;overflow:auto}.scard{border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}.scard.onmp{border-color:var(--pvw)}.scard .hint{word-break:break-all;margin:0}.scard button{min-height:32px;font-size:12px}
 .recdlg{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto}
 .recdlg .rbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(1100px,100%);padding:16px;display:flex;flex-direction:column;gap:12px}
 .recdlg h2{margin:0;font-size:18px}.recdlg .rrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.recdlg input[type=text],.recdlg input[type=search]{min-height:38px;flex:1 1 180px}
@@ -257,7 +258,7 @@ const $=id=>document.getElementById(id);
 /* ---------- Demo switcher: stands in for the real GoStream protocol (JSON id/type/value over TCP) ---------- */
 class DemoSwitcher{
  constructor(dev){const m=MODELS[dev.model];this.dev=dev;this.m=m;this.listeners=[];
-  this.s={pgm:0,pvw:1,trans:0,rate:1,pos:0,busy:false,usk:Array(m.usk).fill(false),dsk:Array(m.dsk).fill(false),ftb:false,live:false,rec:0,t0:0,r0:0,web:{url:'',mp:[{type:'Still',idx:0},{type:'Still',idx:0}]},
+  this.s={pgm:0,pvw:1,trans:0,rate:1,pos:0,busy:false,usk:Array(m.usk).fill(false),dsk:Array(m.dsk).fill(false),ftb:false,live:false,rec:0,t0:0,r0:0,stills:['/sdcard/images/Welcome.png','/sdcard/images/Offering.png','/sdcard/images/Announcements.jpg',...Array(29).fill('')],web:{url:'',mp:[{type:'Still',idx:0},{type:'Still',idx:0}]},
    mvLayout:0,mv:MV_LAYOUTS.map(l=>l.w.map((_,i)=>i===0?'pvw':i===1&&l.w.length!==13?'pgm':(i===4&&l.w.length===13?'pgm':Math.max(0,(l.w.length===13?i-(i>4?1:0):i-2))%(m.src.length-1)))),meter:{},marker:{},
    msTpl:0,ms:MS_TEMPLATES.map((t,ti)=>msFresh(ti,m.src.length-1)),
    cam:1,audio:m.audio.map((n,i)=>({level:i<2?75:60,mute:false,afv:i>1})),meters:m.audio.map(()=>0)};
@@ -287,6 +288,7 @@ class DemoSwitcher{
    case'ptzCamera':s.cam=v[0];break;
    case'browser':s.web.url=String(v[1]||'');break;
    case'mediaPlayer':s.web.mp[v[0]]={type:v[1],idx:v[2]||0};break;
+   case'still':if(v.length>=2)s.stills[v[0]]=String(v[1]||'');break;
    case'multiViewLayout':s.mvLayout=v[0];break;
    case'multiViewWindow':s.mv[s.mvLayout][v[0]]=v[1];break;
    case'meterEnable':s.meter[s.mvLayout+':'+v[0]]=!!v[1];break;
@@ -487,7 +489,7 @@ class RealSwitcher{
  constructor(d){this.real=true;this.dev=d;this.listeners=[];this.devType=10;this.lists={};this.counts={};this.names={};this.seen=new Set();this.link=boothStatus.connected;this.asked=new Set();
   this.ids=[];this.audioIds=[];this.msSrcIds=[];this.fillIds=[];this.rates={Mix:1,Dip:1,Wipe:1};this.liveOut=[0,0,0];this.mvLists={};this.mvRaw=[];this.metersRaw=[];this.markersRaw=[];
   this.m={label:'GoStream',src:[],usk:0,dsk:0,ptz:0,iso:false,audio:[]};
-  this.s={pgm:-1,pvw:-1,trans:0,rate:1,pos:0,busy:false,usk:[],dsk:[],ftb:false,live:false,rec:0,t0:Date.now(),r0:Date.now(),web:{url:'',mp:[{type:'',idx:0},{type:'',idx:0}]},cam:1,audio:[],meters:[],
+  this.s={pgm:-1,pvw:-1,trans:0,rate:1,pos:0,busy:false,usk:[],dsk:[],ftb:false,live:false,rec:0,t0:Date.now(),r0:Date.now(),stills:Array(32).fill(''),web:{url:'',mp:[{type:'',idx:0},{type:'',idx:0}]},cam:1,audio:[],meters:[],
    mvLayout:0,mv:[[]],meter:{},marker:{},msTpl:0,ms:[{name:'Current layout',fill:0,placeIn:'Background',style:0,wins:[0,1,2,3].map(i=>({x:0,y:0,size:30,on:false,src:0,crop:{l:0,r:0,t:0,b:0},radius:0,bw:0,bh:0,bs:0,bb:90}))}]};
   this.meterT=setInterval(()=>{if(this.link&&document.visibilityState!=='hidden'&&$('m0'))this.raw('audioMeter','get')},200);
   this.durT=setInterval(()=>{if(this.link&&this.s.rec)this.raw('recordDuration','get')},5000);
@@ -502,7 +504,7 @@ class RealSwitcher{
   ['deviceType','deviceName','version','inputList','keyCount','dskCount','pgmIndex','pvwIndex','transitionStyle','transitionMixRate','transitionDipRate','transitionWipeRate','transitionStatus',
    'ftbStatus','recordStatus','isoRecordSupport','audioMixerInputSourceList','multiViewLayout','multiViewWindowsSize','multiViewWindows','metersEnable','markers',
    'multiSourceWindowCount','multiSourceWindowSourceList','multiSourceFillSourceList','multiSourceFillSource','multiSourcePlaceIn','multiSourceControlStyle','multiSourceTemplate'].forEach(id=>this.ask(id));
-  [0,1,2].forEach(i=>this.ask('liveStreamOutputStatus',[i]));[0,1].forEach(i=>this.ask('mediaPlayer',[i]));this.ask('browser',[0]);this.askWindows(4)}
+  [0,1,2].forEach(i=>this.ask('liveStreamOutputStatus',[i]));[0,1].forEach(i=>this.ask('mediaPlayer',[i]));this.ask('browser',[0]);for(let i=0;i<32;i++)this.ask('still',[i]);this.askWindows(4)}
  askWindows(n){for(let i=0;i<n;i++)['Enable','Source','XPosition','YPosition','Size','CropLeft','CropRight','CropTop','CropBottom','CornerRadius','BorderWidth','BorderHue','BorderSaturation','BorderBrightness'].forEach(f=>this.ask('multiSourceWindow'+f,[i]))}
  nameOf(id){return this.names[id]||(+id===-1?'Audio meters':'Source '+id)}
  refreshNames(){this.m.src=this.ids.map(id=>this.nameOf(id));this.m.audio=this.audioIds.map((id,k)=>this.names[id]||(id>=1000&&!this.ids.includes(id)?'Mic '+(k+1):this.nameOf(id)))}
@@ -552,6 +554,7 @@ class RealSwitcher{
    case'multiSourceName':break;
    case'browser':if(v.length>=2)s.web.url=String(v[1]||'');break;
    case'mediaPlayer':if(v.length>=2)s.web.mp[v[0]]={type:String(v[1]||''),idx:+v[2]||0};break;
+   case'still':if(v.length>=2&&+v[0]>=0&&+v[0]<64){s.stills[+v[0]]=String(v[1]||'');if(typeof stillsOpen!=='undefined'&&stillsOpen)stillsRender()}break;
    default:{
     if(id.startsWith('multiSourceWindow')&&v.length>=2){const w=s.ms[0].wins[v[0]];if(!w)break;const val=v[1];
      if(typeof msBusy==='function'&&msBusy(v[0],id))break;
@@ -718,7 +721,7 @@ function topbar(){const s=sw.s;
   <button data-act="recpgm" class="${s.rec===1?'on-red':''}" aria-pressed="${s.rec===1}" ${s.rec===2?'disabled':''}>● Program recording</button>
   <button data-act="recstop" class="stop" ${s.rec?'':'disabled'} aria-label="Stop recording">■ Stop${s.rec?' <span id="rt">'+clock(s.r0)+'</span>':''}</button>
   ${sw.m.iso?`<button data-act="reciso" class="${s.rec===2?'on-red':''}" aria-pressed="${s.rec===2}" ${s.rec===1?'disabled':''} title="Records every input as its own file, plus program">● ISO recording</button>`:''}</div>
- ${window.gsapp&&window.gsapp.openSetup?'<button data-act="setup">Setup</button>':''}<button data-act="menu">Switcher menu</button>${HOSTED&&recInfo?'<button data-act="recopen">Recordings</button>':''}<button data-act="layout">${me?'Layout · '+esc(me.name):'Layout'}</button><button data-act="disconnect">Switchers</button>`}
+ ${window.gsapp&&window.gsapp.openSetup?'<button data-act="setup">Setup</button>':''}<button data-act="menu">Switcher menu</button>${HOSTED&&recInfo?'<button data-act="recopen">Recordings</button>':''}<button data-act="stillsopen">Stills</button><button data-act="layout">${me?'Layout · '+esc(me.name):'Layout'}</button><button data-act="disconnect">Switchers</button>`}
 const clock=t=>{const x=Math.floor((Date.now()-t)/1000);return[x/3600|0,(x/60|0)%60,x%60].map(n=>String(n).padStart(2,'0')).join(':')};
 
 function srcRow(kind){const s=sw.s,isP=kind==='pgm';
@@ -1266,7 +1269,7 @@ function recClick(e){const b=e.target.closest('button,input[type=checkbox]');if(
   case'pick':apiCmd({type:'recPickFolder'});break;case'openf':apiCmd({type:'recOpenFolder'}).then(r=>{if(r&&!r.ok&&r.error)alert(r.error)});break;
   case'dlsel':recQueue([...recSel]);break;case'selnone':recSel.clear();recRender();break;case'clear':apiCmd({type:'recClear'});break}}
 function recChange(e){const t=e.target;if(t.id==='recsort'){recSort=t.value;recRender()}if(t.id==='recorg')apiCmd({type:'recSettings',organize:t.checked}).then(r=>{if(r&&!r.ok&&r.error)alert(r.error)})}
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&recOpen){recOpen=false;recRender()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&recOpen){recOpen=false;recRender()}if(e.key==='Escape'&&stillsOpen){stillsOpen=false;stillsRender()}});
 
 /* ---------- People: each person has their own preset of how the screen looks ----------
    Kept on the booth computer, so anyone can load their preset on any screen. Only the admin sets PINs. */
@@ -1333,6 +1336,52 @@ const pdragEnd=()=>{if(!pdrag)return;clearInterval(pdScroll);const d=pdrag;pdrag
   if(T.on&&(ka||kb)){if(ka)T[ka]=b;if(kb)T[kb]=a;L.top=T}
   const o=L.order.slice(),i=o.indexOf(a),j=o.indexOf(b);if(i>=0&&j>=0){o[i]=b;o[j]=a;L.order=o}keep()}render()};
 document.addEventListener('pointerup',pdragEnd);document.addEventListener('pointercancel',pdragEnd);
+
+/* ---------- Stills: the switcher's still pictures, which media player shows which, and adding new pictures ----------
+   Adding a picture: the booth computer copies it into the switcher's picture folder (FTP, new files only),
+   then the still slot is pointed at it with the switcher's `still` command. */
+let stillsOpen=false,stillsInfo=null,stillsBusy='',stillsMsg='',stillsDir='';
+const baseName=p=>String(p||'').split(/[\\/]/).pop();
+async function stillsFind(){if(!HOSTED||!sw||!sw.real){stillsInfo=null;return}stillsBusy='Looking for the switcher\'s picture folder…';stillsRender();
+ const r=await apiCmd({type:'stillsLocate',ip:dev&&dev.ip});stillsBusy='';
+ if(!r||!r.ok){stillsInfo={error:(r&&r.error)||'No answer from the booth computer.',folders:[]}}else{stillsInfo=r;
+  const used=new Set(sw.s.stills.filter(Boolean).map(baseName));const best=r.folders.find(f=>f.files.some(x=>used.has(x.name)))||r.folders[0];stillsDir=best?best.dir:''}
+ stillsRender()}
+// The path the switcher uses for a new picture: same style as the stills it already has, else the folder path
+function stillsPathFor(ftpPath){const name=baseName(ftpPath),f=stillsInfo&&stillsInfo.folders.find(x=>x.dir===stillsDir);
+ const same=sw.s.stills.find(p=>p&&f&&f.files.some(x=>x.name===baseName(p)));return same?same.slice(0,same.length-baseName(same).length)+name:ftpPath}
+async function stillsAdd(slot,file){if(!file)return;if(!stillsDir){alert('The switcher\'s picture folder wasn\'t found, so pictures can\'t be added from here.');return}
+ stillsBusy='Getting “'+file.name+'” ready…';stillsMsg='';stillsRender();
+ try{const bmp=await createImageBitmap(file),W=1920,H=1080,cv=document.createElement('canvas');cv.width=W;cv.height=H;const k=Math.min(W/bmp.width,H/bmp.height),w=Math.round(bmp.width*k),h=Math.round(bmp.height*k);
+  cv.getContext('2d').drawImage(bmp,Math.round((W-w)/2),Math.round((H-h)/2),w,h);
+  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));stillsBusy='Sending “'+file.name+'” to the switcher…';stillsRender();
+  const q=new URLSearchParams({ip:dev.ip,dir:stillsDir,name:file.name});if(boothPin)q.set('pin',boothPin);
+  const r=await (await fetch('/api/still?'+q,{method:'POST',headers:{'X-GSR':'1','Content-Type':'image/png'},body:blob})).json();
+  if(!r.ok)throw new Error(r.error||'The switcher did not take the picture.');
+  const p=stillsPathFor(r.path);sw.send('still','set',[slot,p]);stillsBusy='Checking…';stillsRender();
+  await new Promise(x=>setTimeout(x,1200));if(sw.raw)sw.raw('still','get',[slot]);await new Promise(x=>setTimeout(x,800));
+  stillsMsg=baseName(sw.s.stills[slot])===r.name?'Added “'+r.name+'” as Still '+(slot+1)+'.':'The picture “'+r.name+'” was copied to the switcher, but Still '+(slot+1)+' still shows “'+(baseName(sw.s.stills[slot])||'nothing')+'”. The switcher may need the picture loaded from its own menu.';
+  stillsFind()}
+ catch(e){stillsMsg='Could not add the picture: '+(e.message||e)}stillsBusy='';stillsRender()}
+function stillsRender(){let d=$('stillsdlg');if(!stillsOpen||!sw){if(d)d.remove();return}
+ if(!d){d=document.createElement('div');d.id='stillsdlg';d.className='recdlg';d.setAttribute('role','dialog');d.setAttribute('aria-label','Stills');document.body.appendChild(d);
+  d.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const ds=b.dataset;
+   if(ds.sclose!==undefined){stillsOpen=false;stillsRender();return}
+   if(ds.splay!==undefined){sw.send('mediaPlayer','set',[+ds.splay,'Still',+ds.slot]);setTimeout(stillsRender,300);return}
+   if(ds.sadd!==undefined){const inp=document.createElement('input');inp.type='file';inp.accept='image/png,image/jpeg,image/bmp,image/webp';inp.onchange=()=>stillsAdd(+ds.sadd,inp.files[0]);inp.click();return}
+   if(ds.sfind!==undefined)stillsFind()});
+  d.addEventListener('change',e=>{if(e.target.id==='stillsdir'){stillsDir=e.target.value;stillsRender()}})}
+ const s=sw.s,canAdd=HOSTED&&sw.real,mp=s.web.mp||[];
+ const slots=s.stills.map((p,i)=>`<div class="scard ${mp.some(m=>m&&m.type==='Still'&&m.idx===i)?'onmp':''}"><b>Still ${i+1}</b><span class="hint" title="${esc(p)}">${p?esc(baseName(p)):'(empty)'}</span>
+  <div class="row" style="gap:4px;flex-wrap:wrap">${[0,1].map(k=>`<button data-splay="${k}" data-slot="${i}" class="${mp[k]&&mp[k].type==='Still'&&mp[k].idx===i?'on-green':''}" ${p?'':'disabled'}>Player ${k+1}</button>`).join('')}${canAdd?`<button data-sadd="${i}" ${stillsBusy?'disabled':''}>${p?'Replace…':'Add picture…'}</button>`:''}</div></div>`).join('');
+ const fi=stillsInfo;
+ d.innerHTML=`<div class="rbox"><div class="rrow"><h2 style="flex:1">Stills</h2><button data-sclose>Close</button></div>
+  <p class="hint" style="margin:0">Media player 1: <b>${esc(mp[0]&&mp[0].type==='Still'?'Still '+(mp[0].idx+1):(mp[0]&&mp[0].type)||'—')}</b> · Media player 2: <b>${esc(mp[1]&&mp[1].type==='Still'?'Still '+(mp[1].idx+1):(mp[1]&&mp[1].type)||'—')}</b>. Press Player 1 or 2 on a still to show it there.</p>
+  ${canAdd?`<div class="rrow"><span class="hint">Picture folder on the switcher:</span>${fi&&fi.folders&&fi.folders.length?`<select id="stillsdir">${fi.folders.map(f=>`<option value="${esc(f.dir)}" ${f.dir===stillsDir?'selected':''}>${esc(f.dir)} (${f.files.length} pictures)</option>`).join('')}</select>`:`<b>${fi?(fi.error?esc(fi.error):'none found'):'…'}</b>`}<button data-sfind>Look again</button></div>
+   <p class="hint" style="margin:0">Pictures are fitted to 1920×1080 (transparent edges stay transparent) and added as new files; nothing on the switcher is deleted or replaced. “Replace…” points that still at the new picture.</p>`
+  :`<p class="hint" style="margin:0">${sw.real?'Adding pictures works from the booth computer (or a screen connected to it).':'In the demo you can choose stills; adding pictures needs a real switcher.'}</p>`}
+  ${stillsBusy?`<p class="warn" style="margin:0">${esc(stillsBusy)}</p>`:''}${stillsMsg?`<p class="hint" style="margin:0">${esc(stillsMsg)}</p>`:''}
+  <div class="sgrid">${slots}</div></div>`}
 
 function render(){if((typeof msHeld!=='undefined'&&msHeld>=0)||(typeof tbDrag!=='undefined'&&tbDrag)){render.later=true;return}render.later=false;keepTyping(renderNow);liveAttach();mvvAttach()}
 function renderNow(){if(!sw){renderConnectNow();return}
@@ -1570,6 +1619,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'addcam':{const id=Math.max(0,...cams.map(c=>c.id))+1;cams.push({id,name:'Camera '+id,ip:'192.168.1.'+(59+id),proto:'ptzo_udp'});camSel=id;keepCams();render();const f=$('cn'+id);if(f){f.focus();f.select()}break}
   case'delcam':cams=cams.filter(c=>c.id!==i);delete camPresets[i];if(camSel===i)camSel=(cams[0]||{}).id;keepCams();render();break;
   case'menu':menuOpen=!menuOpen;menuQ='';renderMenu();break;
+  case'stillsopen':stillsOpen=true;stillsFind();stillsRender();break;
   case'recopen':recOpen=true;recIp='';recRender();if(recInfo&&!recInfo.catalog.at&&!recInfo.catalog.scanning&&boothStatus&&boothStatus.ip)apiCmd({type:'recScan',ip:boothStatus.ip});break;
   case'layout':drawerMode='layout';drawerOpen=!drawerOpen;if(!drawerOpen)editNames=false;render();break;
   case'names':editNames=!editNames;drawerOpen=false;render();break;
@@ -1670,7 +1720,7 @@ document.addEventListener('pointerdown',e=>{const w=e.target.closest('.float');i
  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);keep()};addEventListener('pointermove',mv);addEventListener('pointerup',up)});
 addEventListener('pointerup',()=>{if(!sw)return;document.querySelectorAll('.float').forEach(el=>{const f=L.float[el.dataset.float];if(f&&(Math.abs(el.offsetWidth-f.w)>2||Math.abs(el.offsetHeight-(f.h||0))>2)){f.w=el.offsetWidth;f.h=el.offsetHeight;keep()}})});
 let rsT=null;addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(sw)render()},120)});
-addEventListener('keydown',e=>{if(!sw||menuOpen||recOpen||e.target.matches('input,select,button'))return;
+addEventListener('keydown',e=>{if(!sw||menuOpen||recOpen||stillsOpen||e.target.matches('input,select,button'))return;
  if(e.key===' '){e.preventDefault();sw.send('cutTransition','set',[])}else if(e.key==='Enter')sw.send('autoTransition','set',[]);
  else if(/^[1-9]$/.test(e.key)&&+e.key<=sw.m.src.length)sw.send('pvwIndex','set',[+e.key-1])});
 

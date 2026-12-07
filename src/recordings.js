@@ -481,6 +481,7 @@ function createRecordings(opts) {
   }
 
   return {
+    login: () => ({ port: settings.port || 21, user: settings.user || '', pass: settings.pass || '' }),
     state,
     scan,
     queue,

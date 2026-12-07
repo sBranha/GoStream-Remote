@@ -48,6 +48,8 @@ function createFake(opts) {
   };
   const idx = new Map(); // "id|index" -> value array (without the index)
   const setIdx = (id, i, v) => idx.set(id + '|' + JSON.stringify(i), v);
+  // still slots point at pictures on the switcher's storage (path style differs from the FTP path on purpose)
+  setIdx('still', 0, ['/mnt/disk/UNTITLED/images/Welcome.png']);
   for (let k = 0; k < 1; k++) setIdx('keyOnAir', k, [false]);
   for (let k = 0; k < 2; k++) setIdx('dskOnAir', k, [false]);
   for (let k = 0; k < 3; k++) setIdx('liveStreamOutputStatus', k, [0]);

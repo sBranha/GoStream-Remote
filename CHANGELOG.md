@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.18 (test build)
+- Stills window: the 32 still slots (read with `still` get, as the Companion module does) and which one each media player shows (`mediaPlayer` set [player,'Still',slot]).
+- Add picture / Replace: the browser fits the image to 1920×1080 PNG; the booth computer finds the switcher's picture folder over FTP (images/stills/pictures, up to 2 levels deep) and adds it as a NEW file (ftp.js STOR only when allowUpload; never replaces: "name (2)"); then `still` set [slot, path] using the same path style as the switcher's existing stills. Not yet verified on hardware: whether the switcher accepts `still` set, and its path style.
+
 ## 1.5.17 (test build)
 - Rename button on the Switching panel (both views), not only at the bottom of Layout. Rename mode has "Use the switcher's names" to forget names typed in the app, so the names set in the switcher (longName) show again.
 

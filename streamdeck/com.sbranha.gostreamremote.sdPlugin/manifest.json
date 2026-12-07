@@ -4,7 +4,7 @@
   "Description": "Control any OSEE GoStream switcher and PTZOptics cameras through the GoStream Remote booth computer.",
   "Author": "sBranha",
   "UUID": "com.sbranha.gostreamremote",
-  "Version": "1.5.17.0",
+  "Version": "1.5.18.0",
   "Icon": "imgs/plugin/icon",
   "Category": "GoStream Remote",
   "CategoryIcon": "imgs/plugin/category",

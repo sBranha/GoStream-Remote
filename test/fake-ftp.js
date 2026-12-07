@@ -152,6 +152,21 @@ function createFakeFtp(files, opts = {}) {
             });
             break;
           }
+          case 'STOR': {
+            // used only by the Stills uploader test
+            const p = pasv;
+            pasv = null;
+            reply('150 Ok to send data');
+            const s = await p.get();
+            const parts = [];
+            s.on('data', (b) => parts.push(b));
+            s.on('end', () => {
+              files[arg] = Buffer.concat(parts);
+              p.close();
+              reply('226 Transfer complete');
+            });
+            break;
+          }
           case 'QUIT':
             reply('221 Bye');
             c.end();

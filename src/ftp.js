@@ -22,6 +22,8 @@ class FtpError extends Error {
 class FtpClient extends EventEmitter {
   constructor(opts = {}) {
     super();
+    // Off by default: only the Stills uploader turns this on, and it can only ADD new image files (STOR), never delete or replace
+    this.allowUpload = !!opts.allowUpload;
     this.timeout = opts.timeout || 15000;
     this.sock = null;
     this.buf = '';
@@ -100,7 +102,7 @@ class FtpClient extends EventEmitter {
   /** Send one command and wait for its reply. Only read-only commands are allowed. */
   cmd(line) {
     const verb = String(line).split(' ')[0].toUpperCase();
-    if (!READ_ONLY.has(verb)) return Promise.reject(new FtpError('Blocked: GoStream Remote only reads from the switcher (' + verb + ').', 'EREADONLY'));
+    if (!READ_ONLY.has(verb) && !(verb === 'STOR' && this.allowUpload)) return Promise.reject(new FtpError('Blocked: GoStream Remote only reads from the switcher (' + verb + ').', 'EREADONLY'));
     if (/[\r\n]/.test(line)) return Promise.reject(new FtpError('Bad file name.', 'EBADNAME'));
     if (!this.sock || this.closed) return Promise.reject(new FtpError('Not connected.', 'ECLOSED'));
     const p = this._reply();
@@ -223,6 +225,27 @@ class FtpClient extends EventEmitter {
     const fin = await this._reply();
     if (fin.code !== 226 && fin.code !== 250) throw new FtpError('The switcher reported a problem finishing the transfer: ' + fin.text, fin.code);
     return { bytes, resumed, code: fin.code };
+  }
+
+  /** Add a NEW file (Stills uploader only). Refuses if a file with that name is already there. */
+  async upload(file, buf) {
+    if (!this.allowUpload) throw new FtpError('Blocked: uploads are off.', 'EREADONLY');
+    if ((await this.size(file).catch(() => null)) !== null) throw new FtpError('A file with that name is already on the switcher.', 'EEXIST');
+    const d = await this._data();
+    const r = await this.cmd('STOR ' + file);
+    if (r.code !== 150 && r.code !== 125) {
+      d.destroy();
+      throw new FtpError(r.text.replace(/^\d{3}[ -]/, ''), r.code);
+    }
+    await new Promise((resolve, reject) => {
+      d.on('error', reject);
+      d.end(buf, resolve);
+    });
+    const fin = await this._reply();
+    if (fin.code !== 226 && fin.code !== 250) throw new FtpError('The switcher reported a problem saving the picture: ' + fin.text, fin.code);
+    const got = await this.size(file).catch(() => null);
+    if (got !== null && got !== buf.length) throw new FtpError('The picture did not arrive complete (' + got + ' of ' + buf.length + ' bytes).', 'ESHORT');
+    return { bytes: buf.length };
   }
 
   close() {
