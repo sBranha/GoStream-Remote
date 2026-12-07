@@ -24,16 +24,23 @@ function createStills(opts) {
     return c;
   }
 
-  /** Find the picture folders and the pictures in them. */
+  /** Find the pictures: walk the switcher's storage (bounded) and note every picture file, wherever it is.
+   *  The switcher reports a still by file name only (e.g. "1.png"), so the screen matches names to these. */
   async function locate(ip) {
     const c = await connect(ip, false);
     try {
-      const found = [];
+      const byDir = new Map();
+      const seen = [];
       const queue = [{ dir: '', depth: 0 }];
-      let seen = 0;
-      while (queue.length && seen < 60) {
+      let dirs = 0;
+      let truncated = false;
+      while (queue.length) {
+        if (++dirs > 400) {
+          truncated = true;
+          break;
+        }
         const { dir, depth } = queue.shift();
-        seen++;
+        seen.push(dir || '/');
         let list;
         try {
           list = await c.list(dir || '/');
@@ -42,16 +49,23 @@ function createStills(opts) {
           continue;
         }
         for (const e of list) {
-          if (e.type !== 'dir' || /^\./.test(e.name)) continue;
           const p = dir + '/' + e.name;
-          if (DIRS.test(e.name)) {
-            const files = (await c.list(p).catch(() => [])).filter((f) => f.type === 'file' && IMG.test(f.name)).map((f) => ({ name: f.name, size: f.size }));
-            found.push({ dir: p, files });
-          } else if (depth < 2) queue.push({ dir: p, depth: depth + 1 });
+          if (e.type === 'dir') {
+            if (/^\./.test(e.name)) continue;
+            // Recording folders hold video, not pictures: don't spend time in them
+            if (/iso[_ -]?rec|^videos?\b|^record/i.test(e.name) && !DIRS.test(e.name)) continue;
+            if (DIRS.test(e.name) && !byDir.has(p)) byDir.set(p, []);
+            if (depth < 5) queue.push({ dir: p, depth: depth + 1 });
+          } else if (IMG.test(e.name)) {
+            if (!byDir.has(dir || '/')) byDir.set(dir || '/', []);
+            byDir.get(dir || '/').push({ name: e.name, size: e.size });
+          }
         }
       }
+      // Picture folders first (most pictures first), so the upload folder defaults sensibly
+      const found = [...byDir.entries()].map(([dir, files]) => ({ dir, files })).sort((a, b) => (DIRS.test(b.dir.split('/').pop()) - DIRS.test(a.dir.split('/').pop())) || b.files.length - a.files.length);
       known.set(ip, new Set(found.map((f) => f.dir)));
-      return { ok: true, folders: found };
+      return { ok: true, folders: found, looked: seen.slice(0, 60), lookedCount: seen.length, truncated };
     } finally {
       c.close();
     }

@@ -268,3 +268,59 @@ test('another controller on the same switcher (e.g. Companion): GoStream Remote 
     await fake.close();
   }
 });
+
+test('stills inside the switcher: read over the control connection (big picture in pieces) and stored into a slot', async () => {
+  const big = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(100000, 7)]);
+  const fake = createFake({ still0: big });
+  const fport = await fake.listen(0);
+  const host = createHost({ uiDir: path.join(__dirname, '..', 'ui'), autoScan: false, autoConnect: false });
+  const port = await host.listen(0, '127.0.0.1');
+  const getBin = (p) =>
+    new Promise((resolve, reject) => {
+      http.get({ host: '127.0.0.1', port, path: p }, (res) => {
+        const parts = [];
+        res.on('data', (c) => parts.push(c));
+        res.on('end', () => resolve({ status: res.statusCode, type: res.headers['content-type'], body: Buffer.concat(parts) }));
+      }).on('error', reject);
+    });
+  try {
+    host.switcher.connect('127.0.0.1', fport, 'Test');
+    assert.ok(await until(() => host.switcher.connected));
+    const r = await getBin('/api/stillimg?ip=127.0.0.1&slot=0&name=1.png');
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.type, 'image/png');
+    assert.ok(r.body.equals(big), 'the whole picture arrives, in order');
+    // a slot with nothing in it, or the wrong name: no picture, no hang
+    assert.strictEqual((await getBin('/api/stillimg?ip=127.0.0.1&slot=5&name=x.png')).status, 404);
+
+    // store a new picture in slot 3
+    const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(70000, 3)]);
+    const up = await new Promise((resolve, reject) => {
+      const req = http.request({ host: '127.0.0.1', port, method: 'POST', path: '/api/still?ip=127.0.0.1&slot=3&name=Welcome.png', headers: { 'X-GSR': '1', 'Content-Type': 'image/png' } }, (res) => {
+        let out = '';
+        res.on('data', (c) => (out += c));
+        res.on('end', () => resolve(JSON.parse(out)));
+      });
+      req.on('error', reject);
+      req.end(png);
+    });
+    assert.strictEqual(up.ok, true, JSON.stringify(up));
+    assert.ok(fake.pics.get(3).data.equals(png), 'the switcher got every byte');
+    assert.strictEqual(fake.pics.get(3).name, 'Welcome.png');
+    // and it can be read back
+    assert.ok((await getBin('/api/stillimg?ip=127.0.0.1&slot=3&name=Welcome.png')).body.equals(png));
+    // only PNG is stored
+    const bad = await new Promise((resolve) => {
+      const req = http.request({ host: '127.0.0.1', port, method: 'POST', path: '/api/still?ip=127.0.0.1&slot=4&name=a.jpg', headers: { 'X-GSR': '1' } }, (res) => {
+        let out = '';
+        res.on('data', (c) => (out += c));
+        res.on('end', () => resolve(JSON.parse(out)));
+      });
+      req.end(Buffer.from([0xff, 0xd8, 0xff, 0, 0, 0, 0, 0, 0, 0]));
+    });
+    assert.strictEqual(bad.ok, false);
+  } finally {
+    await host.close();
+    await fake.close();
+  }
+});

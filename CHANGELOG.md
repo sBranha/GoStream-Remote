@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.25 (test build)
+- Stills: pictures are read from the switcher's own still memory over the control connection, the way OSEE's GoStream software does it (get stillData [slot, name] -> stillBegin, raw kind-3 packets, stillEnd). The Stills window shows the real picture for every slot; no FTP or SD card needed.
+- Add picture… / Replace… store the picture in the still slot itself (set stillBegin [slot, name, size], 30 KB pieces every 20 ms, set stillEnd). PNG only, fitted to 1920×1080; Replace asks first.
+- Protocol: packets with a kind other than 0 (raw file data) are now understood instead of dropped.
+
 ## 1.5.24 (test build)
 - Demo multiview picture follows Monitor multiview: the chosen layout (2 large + 8, quad + large + 8, 2 large + 16), each box's source, red/green tally, the safe-area marker and per-box audio meters. The last box is always the audio screen (only "Audio meters" can be picked there).
 

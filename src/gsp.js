@@ -2,7 +2,9 @@
 /*
  * GoStream protocol (GSP) used by OSEE GoStream switchers (Deck, Duet, Duet 8 ISO, Omni 12 ISO).
  * TCP, default port 19010. Each packet:
- *   0xEB 0xA6 | protocol id (0) | length (uint16 LE = JSON bytes + 2) | JSON {id, type, value} | CRC-16/Modbus (uint16 LE)
+ *   0xEB 0xA6 | kind | length (uint16 LE = payload bytes + 2) | payload | CRC-16/Modbus (uint16 LE)
+ * kind 0 = JSON {id, type, value}. Other kinds carry raw file bytes (as OSEE's own software does):
+ * 1 = streaming settings, 2 = profile, 3 = still picture (sent between stillBegin and stillEnd).
  * The CRC covers every byte before it. type is 'get', 'set' or 'pus' (a push from the switcher).
  * Several packets can arrive in one TCP chunk and a packet can be split across chunks.
  */
@@ -30,6 +32,18 @@ function encode(id, type, value) {
   pkt[2] = 0;
   pkt.writeUInt16LE(json.length + 2, 3);
   json.copy(pkt, HEADER);
+  pkt.writeUInt16LE(crc16modbus(pkt.subarray(0, pkt.length - 2)), pkt.length - 2);
+  return pkt;
+}
+
+/** A raw-data packet (kind 1-3), e.g. one piece of a still picture. */
+function encodeRaw(kind, data) {
+  const pkt = Buffer.alloc(HEADER + data.length + 2);
+  pkt[0] = HEAD1;
+  pkt[1] = HEAD2;
+  pkt[2] = kind;
+  pkt.writeUInt16LE(data.length + 2, 3);
+  Buffer.from(data).copy(pkt, HEADER);
   pkt.writeUInt16LE(crc16modbus(pkt.subarray(0, pkt.length - 2)), pkt.length - 2);
   return pkt;
 }
@@ -66,6 +80,11 @@ function createParser() {
         buf = buf.subarray(HEADER + len);
         const crc = pkt.readUInt16LE(pkt.length - 2);
         if (crc !== crc16modbus(pkt.subarray(0, pkt.length - 2))) continue;
+        if (pkt[2] !== 0) {
+          // raw file bytes (still picture, profile...): handed on as they are
+          out.push({ bin: pkt[2], data: Buffer.from(pkt.subarray(HEADER, pkt.length - 2)) });
+          continue;
+        }
         try {
           const m = JSON.parse(pkt.subarray(HEADER, pkt.length - 2).toString('utf8'));
           if (m && typeof m.id === 'string') {
@@ -134,4 +153,4 @@ function cacheKey(m) {
   return m.id;
 }
 
-module.exports = { DEFAULT_PORT, crc16modbus, encode, createParser, cacheKey, INDEXED };
+module.exports = { DEFAULT_PORT, crc16modbus, encode, encodeRaw, createParser, cacheKey, INDEXED };

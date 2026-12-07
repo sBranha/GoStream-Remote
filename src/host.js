@@ -30,6 +30,7 @@ const { createLayouts } = require('./layouts');
 const { createRecordings } = require('./recordings');
 const { createPeople } = require('./people');
 const { createStills } = require('./stills');
+const { createStillTransfer } = require('./stilltransfer');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -169,6 +170,8 @@ function createHost(opts) {
     : null;
 
   // Stills: add pictures to the switcher's picture folder (FTP, new files only)
+  // Stills kept inside the switcher: read and stored over the control connection (as OSEE's software does)
+  const stillX = createStillTransfer({ switcher });
   const stills = recordings ? createStills({ login: () => recordings.login(), makeClient: opts.makeStillsClient }) : null;
 
   // People: each person's own preset, with PINs only the admin sets (event 'people')
@@ -493,10 +496,19 @@ function createHost(opts) {
     }
     if (req.method === 'GET' && p === '/api/stillimg') {
       if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
-      if (!stills) return send(res, 404, { error: 'not here' });
       const ip = String(url.searchParams.get('ip') || switcher.status().ip || '');
       const name = String(url.searchParams.get('name') || '');
-      stills.picture(ip, String(url.searchParams.get('dir') || ''), name).then((buf) => {
+      const slot = url.searchParams.get('slot');
+      const dir = String(url.searchParams.get('dir') || '');
+      // From the switcher's own memory first; from its SD/USB storage (FTP) if a folder is given and that fails
+      const get = async () => {
+        if (slot !== null && slot !== '' && ip === switcher.status().ip) {
+          const b = await stillX.fetch(+slot, name).catch(() => null);
+          if (b) return b;
+        }
+        return dir && stills ? stills.picture(ip, dir, name) : null;
+      };
+      get().then((buf) => {
         if (!buf) return send(res, 404, { error: 'not found' });
         const type = /\.png$/i.test(name) ? 'image/png' : /\.bmp$/i.test(name) ? 'image/bmp' : 'image/jpeg';
         res.writeHead(200, { 'Content-Type': type, 'Content-Length': buf.length, 'Cache-Control': 'private, max-age=600' });
@@ -507,7 +519,6 @@ function createHost(opts) {
     if (req.method === 'POST' && p === '/api/still') {
       if (req.headers['x-gsr'] !== '1') return send(res, 403, { error: 'forbidden' });
       if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
-      if (!stills) return send(res, 200, { ok: false, error: 'Pictures can only be added from the booth computer.' });
       const parts = [];
       let size = 0;
       req.on('data', (c) => {
@@ -517,6 +528,13 @@ function createHost(opts) {
       });
       req.on('end', async () => {
         const ip = String(url.searchParams.get('ip') || switcher.status().ip || '');
+        const slot = url.searchParams.get('slot');
+        if (slot !== null && slot !== '') {
+          // Into the switcher's own still memory (replaces what that still slot held)
+          if (ip !== switcher.status().ip) return send(res, 200, { ok: false, error: 'Not connected to that switcher.' });
+          return send(res, 200, await stillX.upload(+slot, String(url.searchParams.get('name') || 'picture.png'), Buffer.concat(parts)).catch((e) => ({ ok: false, error: e.message })));
+        }
+        if (!stills) return send(res, 200, { ok: false, error: 'Pictures can only be added from the booth computer.' });
         send(res, 200, await stills.upload(ip, String(url.searchParams.get('dir') || ''), String(url.searchParams.get('name') || ''), Buffer.concat(parts)).catch((e) => ({ ok: false, error: e.message })));
       });
       return;

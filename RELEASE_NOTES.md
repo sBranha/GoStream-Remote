@@ -1,5 +1,8 @@
-GoStream Remote 1.5.24 (test build)
+GoStream Remote 1.5.25 (test build)
 
+**New in 1.5.25:** the Stills window shows the actual pictures stored inside the switcher (read the same way OSEE's software reads them), and Add picture… / Replace… store a picture straight into that still slot.
+
+**1.5.24:**
 **New in 1.5.24:** the demo multiview changes with **Monitor multiview**: pick a layout or put a source in a box and the picture follows, with the audio screen always in the last box.
 
 **1.5.23:**

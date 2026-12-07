@@ -10,6 +10,9 @@ const net = require('net');
 const { EventEmitter } = require('events');
 const gsp = require('./gsp');
 
+// Still picture transfers: passing messages, not settings to remember
+const NO_CACHE = new Set(['stillBegin', 'stillEnd', 'stillData', 'stillDataProgress']);
+
 class Switcher extends EventEmitter {
   constructor() {
     super();
@@ -79,7 +82,11 @@ class Switcher extends EventEmitter {
     sock.on('data', (chunk) => {
       this.lastRx = Date.now();
       for (const m of parser.push(chunk)) {
-        if (m.type !== 'set') this.cache.set(gsp.cacheKey(m), m);
+        if (m.bin) {
+          this.emit('binary', m);
+          continue;
+        }
+        if (m.type !== 'set' && !NO_CACHE.has(m.id)) this.cache.set(gsp.cacheKey(m), m);
         this.emit('message', m);
       }
     });
@@ -99,6 +106,12 @@ class Switcher extends EventEmitter {
     if (!this.sock || !this.connected) return false;
     this.sock.write(gsp.encode(id, type, value));
     return true;
+  }
+
+  /** Send raw bytes (kind 3 = a piece of a still picture). */
+  sendRaw(kind, data) {
+    if (!this.sock || !this.connected) return false;
+    return this.sock.write(gsp.encodeRaw(kind, data));
   }
 
   snapshot() {

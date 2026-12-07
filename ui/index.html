@@ -1347,12 +1347,12 @@ function demoPic(path){if(demoPics[path])return demoPics[path];const n=baseName(
  const hue=[...n].reduce((a,ch)=>a+ch.charCodeAt(0),0)%360,g=c.createLinearGradient(0,0,480,270);g.addColorStop(0,`hsl(${hue},55%,35%)`);g.addColorStop(1,`hsl(${(hue+40)%360},60%,18%)`);
  c.fillStyle=g;c.fillRect(0,0,480,270);c.fillStyle='#fff';c.font='bold 44px Inter,Arial,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(n,240,135);
  return demoPics[path]=cv.toDataURL('image/png')}
-let stillsOpen=false,stillsInfo=null,stillsBusy='',stillsMsg='',stillsDir='';
+let stillsOpen=false,stillsInfo=null,stillsBusy='',stillsMsg='',stillsDir='';const stillsVer={};
 const baseName=p=>String(p||'').split(/[\\/]/).pop();
 async function stillsFind(){if(!HOSTED||!sw||!sw.real){stillsInfo=null;return}stillsBusy='Looking for the switcher\'s picture folder…';stillsRender();
  const r=await apiCmd({type:'stillsLocate',ip:dev&&dev.ip});stillsBusy='';
  if(!r||!r.ok){stillsInfo={error:(r&&r.error)||'No answer from the booth computer.',folders:[]}}else{stillsInfo=r;
-  const used=new Set(sw.s.stills.filter(Boolean).map(baseName));const best=r.folders.find(f=>f.files.some(x=>used.has(x.name)))||r.folders[0];stillsDir=best?best.dir:''}
+  const used=new Set(sw.s.stills.filter(Boolean).map(baseName));const best=r.folders.find(f=>f.files.some(x=>used.has(x.name)))||r.folders.find(f=>/(^|\/)(images?|stills?|pictures?|pics?)$/i.test(f.dir))||r.folders[0];stillsDir=best?best.dir:''}
  stillsRender()}
 // The path the switcher uses for a new picture: same style as the stills it already has, else the folder path
 function stillsPathFor(ftpPath){const name=baseName(ftpPath),f=stillsInfo&&stillsInfo.folders.find(x=>x.dir===stillsDir);
@@ -1365,18 +1365,18 @@ async function stillsAddDemo(slot,file){stillsBusy='Getting “'+file.name+'” 
   demoPics[path]=cv.toDataURL('image/png');sw.send('still','set',[slot,path]);await new Promise(r=>setTimeout(r,120));
   stillsMsg='Added “'+baseName(path)+'” as Still '+(slot+1)+'. (Demo: the picture is kept on this screen until you close the app.)'}
  catch(e){stillsMsg='Could not read that picture: '+(e.message||e)}stillsBusy='';stillsRender()}
-async function stillsAdd(slot,file){if(!file)return;if(!sw.real)return stillsAddDemo(slot,file);if(!stillsDir){alert('The switcher\'s picture folder wasn\'t found, so pictures can\'t be added from here.');return}
+async function stillsAdd(slot,file){if(!file)return;if(!sw.real)return stillsAddDemo(slot,file);
+ const old=sw.s.stills[slot];if(old&&!confirm('Replace Still '+(slot+1)+' (“'+baseName(old)+'”) in the switcher with “'+file.name+'”?'))return;
  stillsBusy='Getting “'+file.name+'” ready…';stillsMsg='';stillsRender();
  try{const bmp=await createImageBitmap(file),W=1920,H=1080,cv=document.createElement('canvas');cv.width=W;cv.height=H;const k=Math.min(W/bmp.width,H/bmp.height),w=Math.round(bmp.width*k),h=Math.round(bmp.height*k);
   cv.getContext('2d').drawImage(bmp,Math.round((W-w)/2),Math.round((H-h)/2),w,h);
   const blob=await new Promise(r=>cv.toBlob(r,'image/png'));stillsBusy='Sending “'+file.name+'” to the switcher…';stillsRender();
-  const q=new URLSearchParams({ip:dev.ip,dir:stillsDir,name:file.name});if(boothPin)q.set('pin',boothPin);
+  const name=file.name.replace(/\.[^.]*$/,'').replace(/[^\w\- ]+/g,'_').slice(0,40)+'.png';
+  const q=new URLSearchParams({ip:dev.ip,slot,name});if(boothPin)q.set('pin',boothPin);
   const r=await (await fetch('/api/still?'+q,{method:'POST',headers:{'X-GSR':'1','Content-Type':'image/png'},body:blob})).json();
   if(!r.ok)throw new Error(r.error||'The switcher did not take the picture.');
-  const p=stillsPathFor(r.path);sw.send('still','set',[slot,p]);stillsBusy='Checking…';stillsRender();
-  await new Promise(x=>setTimeout(x,1200));if(sw.raw)sw.raw('still','get',[slot]);await new Promise(x=>setTimeout(x,800));
-  stillsMsg=baseName(sw.s.stills[slot])===r.name?'Added “'+r.name+'” as Still '+(slot+1)+'.':'The picture “'+r.name+'” was copied to the switcher, but Still '+(slot+1)+' still shows “'+(baseName(sw.s.stills[slot])||'nothing')+'”. The switcher may need the picture loaded from its own menu.';
-  stillsFind()}
+  stillsVer[slot]=(stillsVer[slot]||0)+1;if(sw.raw)sw.raw('still','get',[slot]);await new Promise(x=>setTimeout(x,800));
+  stillsMsg='Stored “'+r.name+'” as Still '+(slot+1)+'.'}
  catch(e){stillsMsg='Could not add the picture: '+(e.message||e)}stillsBusy='';stillsRender()}
 function stillsRender(){let d=$('stillsdlg');if(!stillsOpen||!sw){if(d)d.remove();return}
  if(!d){d=document.createElement('div');d.id='stillsdlg';d.className='recdlg';d.setAttribute('role','dialog');d.setAttribute('aria-label','Stills');document.body.appendChild(d);
@@ -1387,17 +1387,15 @@ function stillsRender(){let d=$('stillsdlg');if(!stillsOpen||!sw){if(d)d.remove(
    if(ds.sfind!==undefined)stillsFind()});
   d.addEventListener('change',e=>{if(e.target.id==='stillsdir'){stillsDir=e.target.value;stillsRender()}})}
  const s=sw.s,canAdd=!sw.real||HOSTED,mp=s.web.mp||[],fi=stillsInfo;
- // The picture itself, read from the switcher's picture folder by the booth computer
- const thumb=p=>{if(!p)return '<div class="sthumb empty">(empty)</div>';if(!sw.real)return `<div class="sthumb"><img alt="${esc(baseName(p))}" src="${demoPic(p)}"></div>`;const n=baseName(p),f=fi&&fi.folders&&fi.folders.find(x=>x.files.some(y=>y.name===n));
-  if(!f||!HOSTED)return `<div class="sthumb empty">${esc(n)}</div>`;const q=new URLSearchParams({ip:dev.ip,dir:f.dir,name:n});if(boothPin)q.set('pin',boothPin);
+ // The picture itself, read from the switcher's own still memory by the booth computer
+ const thumb=(p,i)=>{if(!p)return '<div class="sthumb empty">(empty)</div>';if(!sw.real)return `<div class="sthumb"><img alt="${esc(baseName(p))}" src="${demoPic(p)}"></div>`;const n=baseName(p);
+  if(!HOSTED)return `<div class="sthumb empty">${esc(n)}</div>`;const q=new URLSearchParams({ip:dev.ip,slot:i,name:p,v:stillsVer[i]||0});if(boothPin)q.set('pin',boothPin);
   return `<div class="sthumb"><img loading="lazy" alt="${esc(n)}" src="/api/stillimg?${q}" onerror="this.parentNode.classList.add('empty');this.parentNode.textContent=${esc(JSON.stringify(n))}"></div>`};
- const slots=s.stills.map((p,i)=>`<div class="scard ${mp.some(m=>m&&m.type==='Still'&&m.idx===i)?'onmp':''}"><b>Still ${i+1}</b>${thumb(p)}<span class="hint" title="${esc(p)}">${p?esc(baseName(p)):''}</span>
+ const slots=s.stills.map((p,i)=>`<div class="scard ${mp.some(m=>m&&m.type==='Still'&&m.idx===i)?'onmp':''}"><b>Still ${i+1}</b>${thumb(p,i)}<span class="hint" title="${esc(p)}">${p?esc(baseName(p)):''}</span>
   <div class="row" style="gap:4px;flex-wrap:wrap">${[0,1].map(k=>`<button data-splay="${k}" data-slot="${i}" class="${mp[k]&&mp[k].type==='Still'&&mp[k].idx===i?'on-green':''}" ${p?'':'disabled'}>Player ${k+1}</button>`).join('')}${canAdd?`<button data-sadd="${i}" ${stillsBusy?'disabled':''}>${p?'Replace…':'Add picture…'}</button>`:''}</div></div>`).join('');
  d.innerHTML=`<div class="rbox"><div class="rrow"><h2 style="flex:1">Stills</h2><button data-sclose>Close</button></div>
   <p class="hint" style="margin:0">Media player 1: <b>${esc(mp[0]&&mp[0].type==='Still'?'Still '+(mp[0].idx+1):(mp[0]&&mp[0].type)||'—')}</b> · Media player 2: <b>${esc(mp[1]&&mp[1].type==='Still'?'Still '+(mp[1].idx+1):(mp[1]&&mp[1].type)||'—')}</b>. Press Player 1 or 2 on a still to show it there.</p>
-  ${canAdd&&!sw.real?'<p class="hint" style="margin:0">Demo: press Add picture… to pick a picture from this computer. It\'s fitted to 1920×1080 like on the real switcher, but only kept on this screen.</p>':''}${canAdd&&sw.real?`<div class="rrow"><span class="hint">Picture folder on the switcher:</span>${fi&&fi.folders&&fi.folders.length?`<select id="stillsdir">${fi.folders.map(f=>`<option value="${esc(f.dir)}" ${f.dir===stillsDir?'selected':''}>${esc(f.dir)} (${f.files.length} pictures)</option>`).join('')}</select>`:`<b>${fi?(fi.error?esc(fi.error):'none found'):'…'}</b>`}<button data-sfind>Look again</button></div>
-   <p class="hint" style="margin:0">Pictures are fitted to 1920×1080 (transparent edges stay transparent) and added as new files; nothing on the switcher is deleted or replaced. “Replace…” points that still at the new picture.</p>`
-  :''}${!canAdd?'<p class="hint" style="margin:0">Adding pictures works from the booth computer (or a screen connected to it).</p>':''}
+  ${canAdd&&!sw.real?'<p class="hint" style="margin:0">Demo: press Add picture… to pick a picture from this computer. It\'s fitted to 1920×1080 like on the real switcher, but only kept on this screen.</p>':''}${canAdd&&sw.real?`<p class="hint" style="margin:0">The pictures shown are read from the switcher's own still memory. Add picture… / Replace… fits a picture to 1920×1080 (transparent edges stay transparent) and stores it in that still slot; Replace asks first.</p>`:''}${!canAdd?'<p class="hint" style="margin:0">Adding pictures works from the booth computer (or a screen connected to it).</p>':''}
   ${stillsBusy?`<p class="warn" style="margin:0">${esc(stillsBusy)}</p>`:''}${stillsMsg?`<p class="hint" style="margin:0">${esc(stillsMsg)}</p>`:''}
   <div class="sgrid">${slots}</div></div>`}
 
@@ -1737,7 +1735,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'addcam':{const id=Math.max(0,...cams.map(c=>c.id))+1;cams.push({id,name:'Camera '+id,ip:'192.168.1.'+(59+id),proto:'ptzo_udp'});camSel=id;keepCams();render();const f=$('cn'+id);if(f){f.focus();f.select()}break}
   case'delcam':cams=cams.filter(c=>c.id!==i);delete camPresets[i];if(camSel===i)camSel=(cams[0]||{}).id;keepCams();render();break;
   case'menu':menuOpen=!menuOpen;menuQ='';renderMenu();break;
-  case'stillsopen':stillsOpen=true;stillsFind();stillsRender();break;
+  case'stillsopen':stillsOpen=true;stillsRender();break;
   case'recopen':recOpen=true;recIp='';recRender();if(recInfo&&!recInfo.catalog.at&&!recInfo.catalog.scanning&&boothStatus&&boothStatus.ip)apiCmd({type:'recScan',ip:boothStatus.ip});break;
   case'layout':drawerMode='layout';drawerOpen=!drawerOpen;if(!drawerOpen)editNames=false;render();break;
   case'names':editNames=!editNames;drawerOpen=false;render();break;

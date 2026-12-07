@@ -49,7 +49,10 @@ function createFake(opts) {
   const idx = new Map(); // "id|index" -> value array (without the index)
   const setIdx = (id, i, v) => idx.set(id + '|' + JSON.stringify(i), v);
   // still slots point at pictures on the switcher's storage (path style differs from the FTP path on purpose)
-  setIdx('still', 0, ['/mnt/disk/UNTITLED/images/Welcome.png']);
+  setIdx('still', 0, ['1.png']);
+  // the pictures themselves, kept in the switcher's own memory (slot -> {name, data})
+  const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
+  const pics = new Map([[0, { name: '1.png', data: opts.still0 || tinyPng }]]);
   for (let k = 0; k < 1; k++) setIdx('keyOnAir', k, [false]);
   for (let k = 0; k < 2; k++) setIdx('dskOnAir', k, [false]);
   for (let k = 0; k < 3; k++) setIdx('liveStreamOutputStatus', k, [0]);
@@ -82,7 +85,12 @@ function createFake(opts) {
   let liveOn = false;
   const t0 = Date.now();
 
+  let upIn = null; // picture being stored: {slot, name, size, parts}
   function handle(sock, m) {
+    if (m.bin) {
+      if (m.bin === 3 && upIn) upIn.parts.push(m.data);
+      return;
+    }
     received.push(m);
     const v = m.value || [];
     const reply = (id, value) => sock.write(gsp.encode(id, m.type === 'get' ? 'get' : 'pus', value));
@@ -97,12 +105,35 @@ function createFake(opts) {
         AUDIO.forEach((a) => out.push(a, -20 - Math.round(Math.random() * 20), -30, -22, -30));
         return reply('audioMeter', out);
       }
+      if (m.id === 'stillData') {
+        // send a still picture back the way the real switcher does: stillBegin, raw kind-3 pieces, stillEnd
+        const pic = pics.get(+v[0]);
+        if (!pic || pic.name !== String(v[1])) return;
+        sock.write(gsp.encode('stillBegin', 'set', [+v[0], pic.name, pic.data.length]));
+        for (let o = 0; o < pic.data.length; o += 30720) sock.write(gsp.encodeRaw(3, pic.data.subarray(o, o + 30720)));
+        return sock.write(gsp.encode('stillEnd', 'set'));
+      }
       if (m.id === 'recordDuration') return reply(m.id, [st.recordStatus[0] ? Math.round((Date.now() - t0) / 1000) : 0]);
       if (st[m.id]) return reply(m.id, st[m.id]);
       return reply(m.id, [0]);
     }
     // set
     switch (m.id) {
+      case 'stillBegin':
+        upIn = { slot: +v[0], name: String(v[1]), size: +v[2], parts: [] };
+        return;
+      case 'stillEnd': {
+        if (!upIn) return;
+        const data = Buffer.concat(upIn.parts);
+        if (data.length === upIn.size) {
+          pics.set(upIn.slot, { name: upIn.name, data });
+          setIdx('still', upIn.slot, [upIn.name]);
+          sock.write(gsp.encode('stillDataProgress', 'set', [upIn.slot, 100, 100]));
+          pushAll('still', [upIn.slot, upIn.name]);
+        }
+        upIn = null;
+        return;
+      }
       case 'cutTransition': {
         const p = st.pgmIndex[0];
         st.pgmIndex = st.pvwIndex;
@@ -171,6 +202,7 @@ function createFake(opts) {
 
   return {
     received,
+    pics,
     state: st,
     listen(port) {
       return new Promise((r) => server.listen(port || 0, '127.0.0.1', () => r(server.address().port)));
