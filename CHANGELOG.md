@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.22 (test build)
+- Demo multiview: box 8 is always the audio meters (one bar per audio channel, grayed when muted), boxes 1–7 are inputs, like the switcher's own multiview. Pop-outs get the meters too.
+
 ## 1.5.21 (test build)
 - Demo in pop-out windows: the main window shares its demo switcher with pop-outs on the same computer (BroadcastChannel 'gsr-demo': state ~30/s, demo pictures once; pop-out buttons send back to the main window). A pop-out showing the demo doesn't jump to the booth's real switcher; leaving the demo for a real switcher resets the pop-outs.
 

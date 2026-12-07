@@ -1,5 +1,8 @@
-GoStream Remote 1.5.21 (test build)
+GoStream Remote 1.5.22 (test build)
 
+**New in 1.5.22:** in the demo multiview, box 8 is always the **audio meters**, like on the real switcher.
+
+**1.5.21:**
 **New in 1.5.21:** **Pop out** works in the demo: the Multiview (or any panel) in its own window shows the same demo and follows every switch, T-bar move and overlay.
 
 **1.5.20:**

@@ -711,7 +711,7 @@ function renderDemoConnect(){
   manual.push({model:$('ipmodel').value,name:'Added by IP',ip});renderConnect()};
 }
 function connect(d){if(sw)sw.close();dev=d;sw=new DemoSwitcher(d);prefs();
- sw.on((id,s)=>{if(id==='meters')updMeters();else if(id==='pos')updPos();else render();if(id!=='meters')demoPost()});demoPost(true);
+ sw.on((id,s)=>{if(id==='meters')updMeters();else if(id==='pos')updPos();else render();demoPost()});demoPost(true);
  logCmd('connect','tcp',[d.ip]);render()}
 
 /* ---------- Control screen ---------- */
@@ -1443,9 +1443,17 @@ function demoMultiview(){const cv=$('demomv');if(!cv||!sw||sw.real){DEMO_V.raf=0
  c.drawImage(demoSource(s.pvw,640,360,t),0,0,hw,hh);
  const pc=demoCanvas('pgmout',640,360),px=pc.getContext('2d');demoProgram(px,640,360,t);c.drawImage(pc,hw,0,hw,hh);
  c.lineWidth=4;c.strokeStyle='#3ecf6e';c.strokeRect(2,2,hw-4,hh-4);c.strokeStyle='#e5484d';c.strokeRect(hw+2,2,hw-4,hh-4);lab('PREVIEW',hw/2,hh,'#7ee2a0');lab('PROGRAM',hw+hw/2,hh,'#ff8a8e');
- const n=Math.min(8,sw.m.src.length-1),cols=4,rows=2,tw=W/cols,th=hh/rows;
+ // Boxes 1–7: inputs. Box 8 is always the audio meters, like the switcher's own multiview.
+ const cols=4,rows=2,tw=W/cols,th=hh/rows,n=Math.min(7,sw.m.src.length-1);
  for(let i=0;i<n;i++){const x=(i%cols)*tw,y=hh+Math.floor(i/cols)*th;c.drawImage(demoSource(i,320,180,t),x,y,tw,th);
-  const on=i===s.pgm?'#e5484d':i===s.pvw?'#3ecf6e':'#333';c.lineWidth=on==='#333'?1:4;c.strokeStyle=on;c.strokeRect(x+2,y+2,tw-4,th-4);lab(srcName(i),x+tw/2,y+th)}}
+  const on=i===s.pgm?'#e5484d':i===s.pvw?'#3ecf6e':'#333';c.lineWidth=on==='#333'?1:4;c.strokeStyle=on;c.strokeRect(x+2,y+2,tw-4,th-4);lab(srcName(i),x+tw/2,y+th)}
+ {const x=3*tw,y=hh+th,names=sw.m.audio||[],m=s.meters||[],k=Math.max(1,names.length),gap=4,bw=Math.max(4,(tw-16-gap*(k-1))/k),top=y+10,bh=th-48;
+  c.fillStyle='#0b0d10';c.fillRect(x,y,tw,th);c.lineWidth=1;c.strokeStyle='#333';c.strokeRect(x+2,y+2,tw-4,th-4);
+  names.forEach((nm,j)=>{const bx=x+8+j*(bw+gap),lv=Math.max(0,Math.min(100,m[j]||0))/100,mute=s.audio[j]&&s.audio[j].mute;
+   c.fillStyle='#1d2126';c.fillRect(bx,top,bw,bh);const h=bh*lv,g=c.createLinearGradient(0,top+bh,0,top);g.addColorStop(0,'#3ecf6e');g.addColorStop(.7,'#f2c94c');g.addColorStop(1,'#e5484d');
+   c.fillStyle=mute?'#555':g;c.fillRect(bx,top+bh-h,bw,h);
+   if(bw>=14){c.save();c.fillStyle='#bbb';c.font='600 9px Inter,Arial';c.textAlign='center';c.textBaseline='top';c.fillText(String(nm).replace(/^In /,'').slice(0,4),bx+bw/2,top+bh+2);c.restore()}});
+  lab('AUDIO',x+tw/2,y+th)}}
 function pMvvDemo(){setTimeout(()=>{if(!DEMO_V.raf)demoMultiview()},0);
  return `<section class="panel wide"><div class="ph"><h2>MULTIVIEW</h2><span class="mvvbadge idle">Demo picture</span><span style="flex:1"></span><button data-act="mvvfull">Full screen</button></div>
   <div id="mvvbox"><canvas id="demomv" width="1280" height="720" style="width:100%;height:auto;display:block;border-radius:8px;background:#000" aria-label="Demo multiview: Preview, Program and the inputs"></canvas></div>
