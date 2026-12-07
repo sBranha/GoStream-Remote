@@ -469,7 +469,7 @@ function openEvents(){if(es)es.close();
  es.addEventListener('rec',e=>{const had=!!recInfo;recInfo=JSON.parse(e.data);if(!had&&sw)render();recRender()});
  es.addEventListener('video',e=>{const was=mvvStat.live;mvvStat=JSON.parse(e.data);mvvSync();if(was!==mvvStat.live||isBooth())render()});
  es.addEventListener('status',e=>{const st=JSON.parse(e.data),was=boothStatus.connected;boothStatus=st;
-  if(st.connected&&(!sw||!sw.real||sw.dev.ip!==st.ip)&&!userOnPicker){openReal({ip:st.ip,port:st.port,name:st.name})}
+  if(st.connected&&(!sw||!sw.real||sw.dev.ip!==st.ip)&&!userOnPicker&&!demoMirror){openReal({ip:st.ip,port:st.port,name:st.name})}
   else if(sw&&sw.real){sw.setLink(st.connected);if(st.connected&&!was)sw.sync()}
   if(!sw)renderConnect()});
  es.addEventListener('gsp',e=>{if(sw&&sw.real)sw.onMsg(JSON.parse(e.data))});
@@ -479,7 +479,7 @@ function openEvents(){if(es)es.close();
   if(sw&&sw.real)sw.setLink(false)}}
 let userOnPicker=false,renderT=null;
 function scheduleRender(){if(renderT)return;renderT=setTimeout(()=>{renderT=null;if(sw)render()},60)}
-function openReal(d){if(sw)sw.close();dev={ip:d.ip,port:d.port||19010,name:d.name||'GoStream',model:'real'};sw=new RealSwitcher(dev);prefs();userOnPicker=false;
+function openReal(d){if(sw)sw.close();if(DEMO_CH&&!PANEL_ONLY)try{DEMO_CH.postMessage({type:'bye'})}catch(e){}dev={ip:d.ip,port:d.port||19010,name:d.name||'GoStream',model:'real'};sw=new RealSwitcher(dev);prefs();userOnPicker=false;
  sw.on((id)=>{if(id==='meters')updMeters();else if(id==='pos')updPos();else scheduleRender()});render()}
 
 /* ---------- Real switcher driver: same shape as DemoSwitcher, speaks the GoStream protocol through the booth ---------- */
@@ -711,7 +711,7 @@ function renderDemoConnect(){
   manual.push({model:$('ipmodel').value,name:'Added by IP',ip});renderConnect()};
 }
 function connect(d){if(sw)sw.close();dev=d;sw=new DemoSwitcher(d);prefs();
- sw.on((id,s)=>{if(id==='meters')updMeters();else if(id==='pos')updPos();else render()});
+ sw.on((id,s)=>{if(id==='meters')updMeters();else if(id==='pos')updPos();else render();if(id!=='meters')demoPost()});demoPost(true);
  logCmd('connect','tcp',[d.ip]);render()}
 
 /* ---------- Control screen ---------- */
@@ -1450,6 +1450,27 @@ function pMvvDemo(){setTimeout(()=>{if(!DEMO_V.raf)demoMultiview()},0);
  return `<section class="panel wide"><div class="ph"><h2>MULTIVIEW</h2><span class="mvvbadge idle">Demo picture</span><span style="flex:1"></span><button data-act="mvvfull">Full screen</button></div>
   <div id="mvvbox"><canvas id="demomv" width="1280" height="720" style="width:100%;height:auto;display:block;border-radius:8px;background:#000" aria-label="Demo multiview: Preview, Program and the inputs"></canvas></div>
   <p class="hint" style="margin:8px 0 0">Pretend cameras (10-second loops) so you can try everything: CUT, AUTO (Mix/Dip/Wipe at your rate), the T-bar (stop halfway to see both), keys, DSKs (they show the media player's still), Fade to black and Multi Source. Add your own pictures in <b>Stills</b>.</p></section>`}
+
+/* ---------- Demo in pop-out windows: the main window runs the demo and shares it with its pop-outs ----------
+   (same computer only; BroadcastChannel). The pop-out shows the same pretend switcher and its buttons work. */
+let demoMirror=false;const DEMO_CH=('BroadcastChannel' in window)?new BroadcastChannel('gsr-demo'):null;
+const demoSent=new Set();let demoPostT=0,demoPostTimer=null;
+function demoPost(full){if(!DEMO_CH||PANEL_ONLY||!sw||sw.real)return;const now=Date.now();
+ if(!full&&now-demoPostT<33){if(!demoPostTimer)demoPostTimer=setTimeout(()=>{demoPostTimer=null;demoPost()},34);return}demoPostT=now;
+ const pics={};Object.keys(demoPics).forEach(k=>{if(full||!demoSent.has(k)){pics[k]=demoPics[k];demoSent.add(k)}});
+ try{DEMO_CH.postMessage({type:'state',dev,m:sw.m,s:sw.s,names:L.names,pics})}catch(e){}}
+class DemoMirror{constructor(d){this.real=false;this.dev=d.dev;this.m=d.m;this.s=d.s;this.listeners=[]}
+ on(f){this.listeners.push(f)}emit(id){this.listeners.forEach(f=>f(id,this.s))}close(){}
+ send(id,type,value){try{DEMO_CH.postMessage({type:'send',id,t:type,v:value})}catch(e){}}}
+if(DEMO_CH){DEMO_CH.onmessage=e=>{const d=e.data||{};
+ if(!PANEL_ONLY){if(!sw||sw.real)return;if(d.type==='hello')demoPost(true);else if(d.type==='send')sw.send(d.id,d.t,d.v);return}
+ if(d.type==='bye'&&demoMirror){demoMirror=false;sw=null;location.reload();return}
+ if(d.type!=='state')return;Object.assign(demoPics,d.pics||{});
+ // The main window is running a demo: this pop-out shows that demo (not the booth's switcher)
+ if(!demoMirror||!sw){if(sw&&sw.close)sw.close();demoMirror=true;dev=d.dev;sw=new DemoMirror(d);prefs();sw.on(id=>{if(id==='pos')updPos();else render()});if(d.names)L.names=d.names;render();return}
+ const structural=JSON.stringify([sw.s.pgm,sw.s.pvw,sw.s.usk,sw.s.dsk,sw.s.ftb,sw.s.trans,sw.s.msTpl,sw.s.web,sw.s.stills])!==JSON.stringify([d.s.pgm,d.s.pvw,d.s.usk,d.s.dsk,d.s.ftb,d.s.trans,d.s.msTpl,d.s.web,d.s.stills]);
+ sw.s=d.s;sw.m=d.m;if(d.names)L.names=d.names;if(structural)render();else updPos()};
+ if(PANEL_ONLY)setTimeout(()=>{try{DEMO_CH.postMessage({type:'hello'})}catch(e){}},300)}
 
 function render(){if((typeof msHeld!=='undefined'&&msHeld>=0)||(typeof tbDrag!=='undefined'&&tbDrag)){render.later=true;return}render.later=false;keepTyping(renderNow);liveAttach();mvvAttach()}
 function renderNow(){if(!sw){renderConnectNow();return}

@@ -1,5 +1,8 @@
-GoStream Remote 1.5.20 (test build)
+GoStream Remote 1.5.21 (test build)
 
+**New in 1.5.21:** **Pop out** works in the demo: the Multiview (or any panel) in its own window shows the same demo and follows every switch, T-bar move and overlay.
+
+**1.5.20:**
 **New in 1.5.20: a demo you can really try.** The demos now have moving pretend cameras and a working multiview: CUT, AUTO, the T-bar, keys, DSKs, media players, Multi Source and Fade to black all show on the picture. You can also add your own pictures in **Stills** in the demo.
 
 **1.5.19:**

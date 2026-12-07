@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.21 (test build)
+- Demo in pop-out windows: the main window shares its demo switcher with pop-outs on the same computer (BroadcastChannel 'gsr-demo': state ~30/s, demo pictures once; pop-out buttons send back to the main window). A pop-out showing the demo doesn't jump to the booth's real switcher; leaving the demo for a real switcher resets the pop-outs.
+
 ## 1.5.20 (test build)
 - Demo picture: pretend cameras (10-second loops, numbered, own colors, running clock), a live multiview (Preview | Program on top, In 1–8 below, red/green tally). Program output shows Mix/Dip/Wipe while AUTO runs or the T-bar is dragged, keys (lower third), DSKs (the media player's still), Fade to black, media players and Multi Source windows with crops.
 - Demo Stills: Add picture / Replace work in the demo (kept in memory on that screen), with made-up starter pictures.
