@@ -1,5 +1,8 @@
-GoStream Remote 1.5.16 (test build)
+GoStream Remote 1.5.17 (test build)
 
+**New in 1.5.17:** a **Rename** button on the Switching panel. Names start as the ones set in the switcher; **Use the switcher's names** clears names typed in the app.
+
+**1.5.16:**
 **New in 1.5.16:** each demo looks like its real switcher: the **Duet 8 ISO** demo has inputs 1–8, the **Omni 12 ISO** inputs 1–8 plus Aux 1–4, and the **Duet** and **Deck** inputs 1–4, each with the media players and Multi Source. There's a new Duet demo too.
 
 **1.5.15:**

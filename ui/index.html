@@ -731,18 +731,18 @@ function pSwitchVert(){const s=sw.s,two=L.bus==='two';
  const rows=sw.m.src.map((n,i)=>{const p=s.pgm===i,v=s.pvw===i;
   return (two?`<button class="src ${p?'on-red':''}" data-act="pgm" data-i="${i}" aria-pressed="${p}" aria-label="Program: ${esc(srcName(i))}"><small>${esc(n)}</small><span>${esc(srcName(i))}</span></button>`:'')+
    `<button class="src ${v?'on-green':''} ${!two&&p?'livemark':''}" data-act="pvw" data-i="${i}" aria-pressed="${v}" aria-label="Preview: ${esc(srcName(i))}"><small>${esc(n)}${!two&&p?' · LIVE':''}</small><span>${esc(srcName(i))}</span></button>`}).join('');
- return `<section class="panel vswitch"><div class="ph"><h2>SWITCHING</h2><span class="now">Live: <b>${esc(srcName(s.pgm))}</b></span><button data-act="swvert" title="Show Program and Preview as rows across">Horizontal</button></div>
+ return `<section class="panel vswitch"><div class="ph"><h2>SWITCHING</h2><span class="now">Live: <b>${esc(srcName(s.pgm))}</b></span><button data-act="names" title="Rename the inputs">Rename</button><button data-act="swvert" title="Show Program and Preview as rows across">Horizontal</button></div>
  <div class="vcols ${two?'':'one'}">${two?'<b class="red-t vhead">PROGRAM · LIVE</b>':''}<b class="green-t vhead">${two?'PREVIEW · NEXT':'TAP TO CUE UP NEXT'}</b>${rows}</div>${msOnBus()}</section>`}
 let sideSlot=false;
 const swVert=()=>L.vert===undefined?sideSlot:!!L.vert;
 function pSwitch(){const s=sw.s,two=L.bus==='two';if(swVert()&&!editNames)return pSwitchVert();
- const vb='<button data-act="swvert" title="Program and Preview side by side, inputs top to bottom">Vertical</button>';
+ const vb='<button data-act="names" title="Rename the inputs">'+(editNames?'Done':'Rename')+'</button><button data-act="swvert" title="Program and Preview side by side, inputs top to bottom">Vertical</button>';
  const pgm=`<div class="ph"><h2 class="red-t">${two?'PROGRAM · LIVE ON THE TVS':'LIVE NOW'}</h2><span class="now">Live: <b>${esc(srcName(s.pgm))}</b></span>${L.pvwTop?'':vb}</div>
   ${two?`<div class="srcs">${srcRow('pgm')}</div>`:''}`;
  const pvw=`<div class="ph"><h2 class="green-t">${two?'PREVIEW · UP NEXT':'TAP TO CUE UP NEXT'}</h2><span class="now">Next: <b>${esc(srcName(s.pvw))}</b></span>${L.pvwTop?vb:''}</div><div class="srcs">${srcRow('pvw')}</div>`;
  return `<section class="panel wide">${L.pvwTop?pvw+pgm:pgm+pvw}
  ${(()=>{const ms=msIdx();return (s.pvw===ms||s.pgm===ms)?`<div class="row" style="background:var(--btn);border-radius:10px;padding:8px 10px"><span style="flex:1;font-size:14px">Multi Source is on ${s.pgm===ms?'Program':'Preview'}: ${esc(s.ms[s.msTpl].name)}</span><button data-act="editms" class="on-white">Edit layout</button></div>`:''})()}
- ${editNames?'<div class="row"><p class="hint" style="flex:1">Tap a button to type a new name, then press Enter.</p><button class="on-green" data-act="names">Done renaming</button></div>':''}</section>`}
+ ${editNames?`<div class="row" style="flex-wrap:wrap"><p class="hint" style="flex:1 1 200px">Tap a button to type a new name, then press Enter. ${sw.real?'Names start as the ones set in the switcher; the small name above each button is the switcher\'s.':''}</p>${Object.keys(L.names).length?`<button data-act="namesreset" title="Forget the names typed here and show the names set in the switcher">${sw.real?'Use the switcher\'s names':'Reset names'}</button>`:''}<button class="on-green" data-act="names">Done renaming</button></div>`:''}</section>`}
 
 const barBtn=()=>`<button data-act="barsize" title="${L.bars===false?'Put Transition and Overlays together in one bar across the screen':'Show Transition and Overlays as separate boxes'}">${L.bars===false?'Bar':'Boxes'}</button>`;
 // A T-bar like the switcher's: drag the handle down and the picture mixes as you go; all the way down finishes the transition
@@ -1573,6 +1573,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'recopen':recOpen=true;recIp='';recRender();if(recInfo&&!recInfo.catalog.at&&!recInfo.catalog.scanning&&boothStatus&&boothStatus.ip)apiCmd({type:'recScan',ip:boothStatus.ip});break;
   case'layout':drawerMode='layout';drawerOpen=!drawerOpen;if(!drawerOpen)editNames=false;render();break;
   case'names':editNames=!editNames;drawerOpen=false;render();break;
+  case'namesreset':if(confirm('Forget the names typed in GoStream Remote'+(sw.real?' and show the names set in the switcher?':'?'))){L.names={};keep();render()}break;
   case'swvert':{const sec=b.closest('.tcell');sideSlot=!!(sec&&sec.classList.contains('side'));L.vert=!swVert();sideSlot=false;keep();render();break}
   case'barsize':L.bars=L.bars===false;keep();render();break;
   case'audiosize':L.audio=L.audio==='large'?'compact':'large';keep();render();break;

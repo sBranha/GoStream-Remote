@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.17 (test build)
+- Rename button on the Switching panel (both views), not only at the bottom of Layout. Rename mode has "Use the switcher's names" to forget names typed in the app, so the names set in the switcher (longName) show again.
+
 ## 1.5.16 (test build)
 - Demo switchers match the real front panels: Omni 12 ISO In 1–8, Aux 1–4, MP 1–2, Multi Source, 4 keys, 15 audio channels; Duet 8 ISO In 1–8, MP 1–2, Multi Source, 10 audio channels; Duet and Deck In 1–4, MP 1–2, Multi Source. New "Lounge" GoStream Duet demo. Buttons per row auto = 8 when there are more than 10 sources. Demo lower-third player DSK buttons point at MP 1/MP 2.
 
