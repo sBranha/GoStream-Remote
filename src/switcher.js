@@ -82,6 +82,7 @@ class Switcher extends EventEmitter {
     sock.on('data', (chunk) => {
       this.lastRx = Date.now();
       for (const m of parser.push(chunk)) {
+        sock.gsp = true;
         if (m.bin) {
           this.emit('binary', m);
           continue;
@@ -98,6 +99,12 @@ class Switcher extends EventEmitter {
       const was = this.connected;
       this.connected = false;
       if (was) this.emit('status', this.status());
+      // Never answered on a port other than the control port (e.g. 2000 from the switcher's
+      // network announcement): try the control port instead
+      if (!sock.gsp && this.target && this.target.port !== gsp.DEFAULT_PORT) {
+        this.target.port = gsp.DEFAULT_PORT;
+        this.emit('status', this.status());
+      }
       if (this.target) this.retryTimer = setTimeout(() => this._open(), was ? 1000 : 3000);
     });
   }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.27 (test build)
+- Pick a switcher: each switcher is listed once. The switcher's network announcement names port 2000, which doesn't take control commands; the finder now uses the control port 19010 when that answers, and drops the duplicate.
+- A saved connection on another port that never answers moves to port 19010 by itself.
+
 ## 1.5.26 (test build)
 - Capture: Rescan no longer asks Windows for "any camera" when the devices are already listed with names (that request could hang 9 seconds when one device is busy). The status line now says to pick the device from the Capture device list.
 

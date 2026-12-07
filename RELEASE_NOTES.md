@@ -1,5 +1,8 @@
-GoStream Remote 1.5.26 (test build)
+GoStream Remote 1.5.27 (test build)
 
+**New in 1.5.27:** each switcher shows once in Pick a switcher (no more “:2000” entries that do nothing).
+
+**1.5.26:**
 **New in 1.5.26:** Rescan for capture devices is quicker and no longer shows a scary timeout when the devices are found.
 
 **1.5.25:**

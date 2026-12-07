@@ -225,14 +225,25 @@ function identify(ip, port, ms) {
 async function findSwitchers(onUpdate, opts) {
   const list = new Map();
   const push = () => onUpdate && onUpdate(Array.from(list.values()));
+  // One entry per switcher. Its network announcement can name another port (e.g. 2000) that
+  // doesn't take control commands: then use the control port (19010) when that one answers.
   const addAll = async (items) => {
     for (const it of items) {
-      const key = it.ip + ':' + it.port;
-      if (list.has(key)) continue;
-      const id = await identify(it.ip, it.port, 1500);
-      list.set(key, {
+      const prev = list.get(it.ip);
+      if (prev && prev.type !== null) continue;
+      let port = it.port;
+      let id = await identify(it.ip, port, 1500);
+      if (!id && port !== gsp.DEFAULT_PORT) {
+        const id2 = await identify(it.ip, gsp.DEFAULT_PORT, 1500);
+        if (id2) {
+          id = id2;
+          port = gsp.DEFAULT_PORT;
+        }
+      }
+      if (prev && !id) continue;
+      list.set(it.ip, {
         ip: it.ip,
-        port: it.port,
+        port,
         name: (id && id.name) || it.name || 'GoStream',
         model: (id && id.model) || 'GoStream',
         type: id && id.type !== undefined ? id.type : null,
