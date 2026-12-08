@@ -1,6 +1,8 @@
-GoStream Remote 1.6.4 (test build)
+GoStream Remote 1.6.5 (test build)
 
-**New in 1.6.4:** buttons and controls stay inside their own panel when the screen is squeezed.
+**New in 1.6.5:** FTB fades sound works: Fade to black pulls the sound down, and coming back brings it back up.
+
+**1.6.4:** buttons and controls stay inside their own panel when the screen is squeezed.
 
 **1.6.3:** FTB fades sound fixed (1.6.2 had on and off reversed).
 

@@ -785,12 +785,29 @@ function pTransBar(){const s=sw.s;
  ${tbarHtml(s)}
  <div class="tgrp grow"><span class="glab">OVERLAYS ON AIR <small>· Keys sit on the next picture · DSKs sit on top of everything</small></span><div class="keyrow">${keyBtns(s)}</div></div>
  <div class="ftbrow"><button class="ftb ${s.ftb?'on-red':''}" data-act="ftb">${s.ftb?'Black is ON – tap to come back':'Fade to black'}</button>${ftbAfvBtn()}</div></div></section>`}
-// "Audio follows fade to black" (the switcher's FTB AFV setting): when on, FTB fades the sound out too
-const ftbAfvItem=()=>mItems().find(x=>x.id==='ftbAfv');
-// 1 = on, 0 = off (like every other on/off setting on the switcher)
-function ftbAfvOn(){const it=ftbAfvItem();if(!it)return null;return !!+mGetVals(it)[0]}
-function ftbAfvSet(on){const it=ftbAfvItem();if(!it)return;mSet(it,null,0,on?1:0)}
-function ftbAfvBtn(){const on=ftbAfvOn();if(on===null)return '';return `<button class="ftbafv ${on?'on-green':''}" data-act="ftbafv" aria-pressed="${on}" title="When on, Fade to black also fades the sound (the switcher's FTB AFV setting)">🔊 FTB fades sound: ${on?'On':'Off'}</button>`}
+// "FTB fades sound": the switcher doesn't fade its sound on FTB by itself, so the app does it. When the program
+// goes to black (from any screen, the Stream Deck or the switcher's own button) the booth computer slides the main
+// sound down over the FTB time, and back to where it was when the picture comes back. Only the booth computer does
+// it, so screens never fight over the faders. Main sound = the channel named PGM / Program / Master if the switcher
+// lists one, otherwise every channel in the audio mixer (each goes back to its own level).
+const ftbSoundOn=()=>{const sh=load(lkey(),{});return !!(sh.ftbSound!==undefined?sh.ftbSound:L.ftbSound)};
+function ftbAfvBtn(){const on=ftbSoundOn();return `<button class="ftbafv ${on?'on-green':''}" data-act="ftbafv" aria-pressed="${on}" title="When on, Fade to black also fades the sound down, and coming back brings it back up">🔊 FTB fades sound: ${on?'On':'Off'}</button>`}
+function ftbRateSec(){if(!sw)return 1;const it=mItems().find(x=>x.id==='ftbRate');const v=it?+mGetVals(it)[0]:NaN;return v>=0.2&&v<=10?v:1}
+function ftbSoundChans(){if(!sw||!sw.s.audio)return [];const names=sw.m.audio||[],all=sw.s.audio.map((_,k)=>k);
+ const main=all.filter(k=>/^(pgm|program|master|main)$/i.test(String(names[k]||'').trim()));return main.length?main:all}
+const FS={was:null,saved:null,timer:null};
+try{FS.saved=JSON.parse(localStorage.getItem('gsr-ftbsound')||'null')}catch(e){}
+function ftbSoundRamp(to,sec){clearInterval(FS.timer);const chans=Object.keys(to).map(Number).filter(k=>sw.s.audio[k]);if(!chans.length)return;
+ const from={};chans.forEach(k=>from[k]=sw.s.audio[k].level);const steps=Math.max(4,Math.round(sec*12)),t0=Date.now(),ms=sec*1000;
+ FS.timer=setInterval(()=>{const f=Math.min(1,(Date.now()-t0)/ms);chans.forEach(k=>{const lv=Math.round((from[k]+(to[k]-from[k])*f)*10)/10;sw.send('audioFader','set',[k,lv]);if(sw.s.audio[k])sw.s.audio[k].level=lv});
+  if(f>=1){clearInterval(FS.timer);FS.timer=null}},Math.max(40,ms/steps))}
+function ftbSoundWatch(){if(!sw||!sw.s)return;const isB=!sw.real||isBooth(),now=!!sw.s.ftb;
+ if(FS.was===null){FS.was=now;return}if(now===FS.was)return;FS.was=now;if(!isB)return;
+ if(now&&ftbSoundOn()){const sv={};ftbSoundChans().forEach(k=>sv[k]=sw.s.audio[k].level);if(!Object.keys(sv).length)return;
+  FS.saved=sv;try{localStorage.setItem('gsr-ftbsound',JSON.stringify(sv))}catch(e){}
+  const to={};Object.keys(sv).forEach(k=>to[k]=0);ftbSoundRamp(to,ftbRateSec())}
+ else if(!now&&FS.saved){const to=FS.saved;FS.saved=null;try{localStorage.removeItem('gsr-ftbsound')}catch(e){}ftbSoundRamp(to,ftbRateSec())}}
+setInterval(ftbSoundWatch,100);
 function pTrans(){const s=sw.s;if(L.bars!==false)return pTransBar();
  return `<section class="panel"><div class="ph"><h2>TRANSITION</h2>${barBtn()}</div>
  <div class="torow"><div class="tgrp grow"><div class="cutauto"><button class="big cut" data-act="cut">CUT</button><button class="big auto" data-act="auto">AUTO</button></div>${transCtl(s)}</div>${tbarHtml(s)}</div>
@@ -1823,7 +1840,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'addcam':{const id=Math.max(0,...cams.map(c=>c.id))+1;cams.push({id,name:'Camera '+id,ip:'192.168.1.'+(59+id),proto:'ptzo_udp'});camSel=id;keepCams();render();const f=$('cn'+id);if(f){f.focus();f.select()}break}
   case'delcam':cams=cams.filter(c=>c.id!==i);delete camPresets[i];if(camSel===i)camSel=(cams[0]||{}).id;keepCams();render();break;
   case'menu':menuOpen=!menuOpen;menuQ='';renderMenu();break;
-  case'ftbafv':ftbAfvSet(!ftbAfvOn());render();break;
+  case'ftbafv':L.ftbSound=!ftbSoundOn();keep();render();break;
   case'stillsopen':stillsOpen=true;stillsRender();break;
   case'isoopen':isoOpen=true;isoRender();break;
   case'recopen':recOpen=true;recIp='';recRender();if(recInfo&&!recInfo.catalog.at&&!recInfo.catalog.scanning&&boothStatus&&boothStatus.ip)apiCmd({type:'recScan',ip:boothStatus.ip});break;
