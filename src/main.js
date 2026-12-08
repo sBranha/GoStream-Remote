@@ -253,6 +253,20 @@ async function startHost() {
       });
       return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
     },
+    // Graphics: pick pictures, videos or fonts on this computer to use where they are (not copied)
+    pickFiles: async (kind) => {
+      const filters =
+        kind === 'video' ? [{ name: 'Videos', extensions: ['mp4', 'webm', 'mov'] }]
+        : kind === 'font' ? [{ name: 'Fonts', extensions: ['ttf', 'otf', 'woff', 'woff2'] }]
+        : kind === 'image' ? [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }]
+        : [{ name: 'Pictures, videos and fonts', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'mp4', 'webm', 'mov', 'ttf', 'otf', 'woff', 'woff2'] }];
+      const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, {
+        title: 'Pick a file to use in Graphics',
+        properties: ['openFile', 'multiSelections'],
+        filters,
+      });
+      return r.canceled ? [] : r.filePaths.slice(0, 20);
+    },
     getName: () => settings.hostName,
     getPin: () => settings.pin,
     getAddresses: () => discovery.localAddresses(),

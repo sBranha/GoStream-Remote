@@ -20,6 +20,9 @@
  *  Recording Manager (event 'rec'): FTP runs here on the booth computer only; FTP passwords never leave it.
  */
 const http = require('http');
+const https = require('https');
+const os = require('os');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { Switcher } = require('./switcher');
@@ -42,6 +45,9 @@ const TYPES = {
   '.ico': 'image/x-icon',
   '.json': 'application/json',
   '.webmanifest': 'application/manifest+json',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.txt': 'text/plain; charset=utf-8',
 };
 const STORE_KEY = /^[a-zA-Z0-9_.:-]{1,80}$/;
 
@@ -142,7 +148,14 @@ function createHost(opts) {
       res.write(msg);
     });
   }
-  switcher.on('message', (m) => broadcast('gsp', m));
+  switcher.on('message', (m) => {
+    broadcast('gsp', m);
+    // graphics that follow the switcher: hide on fade to black, a name when a camera goes live
+    if (graphics && m && Array.isArray(m.value)) {
+      if (m.id === 'ftbStatus') graphics.switcherEvent({ type: 'ftb', on: Number(m.value[0]) !== 0 });
+      if (m.id === 'pgmIndex') graphics.switcherEvent({ type: 'program', input: Number(m.value[0]) });
+    }
+  });
   switcher.on('status', (s) => {
     broadcast('status', s);
     if (opts.onStatus) opts.onStatus(s);
@@ -177,15 +190,48 @@ function createHost(opts) {
 
   // Graphics (lower thirds, clock, countdowns, logos, full-screen pages) for the switcher's web page input.
   // Screens get 'gfx' events with the rest; the graphics page itself listens on /api/gfx-events (no PIN: it only shows).
-  const gfxClients = new Set();
+  const gfxClients = new Map(); // response -> which page ('main' | 'second')
+  /** A web page or feed over HTTPS (Google Sheet as CSV, weather): text, at most 2 MB, 10 s */
+  function fetchText(u, depth = 0) {
+    return new Promise((resolve, reject) => {
+      if (!/^https:\/\//.test(u)) return reject(new Error('https only'));
+      const r = https.get(u, { timeout: 10000, headers: { 'User-Agent': 'GoStream-Remote' } }, (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && depth < 4) {
+          res.resume();
+          return resolve(fetchText(new URL(res.headers.location, u).toString(), depth + 1));
+        }
+        if (res.statusCode !== 200) {
+          res.resume();
+          return reject(new Error('HTTP ' + res.statusCode));
+        }
+        let size = 0;
+        const parts = [];
+        res.on('data', (c) => {
+          size += c.length;
+          if (size > 2 * 1024 * 1024) return r.destroy();
+          parts.push(c);
+        });
+        res.on('end', () => resolve(Buffer.concat(parts).toString('utf8')));
+      });
+      r.on('timeout', () => r.destroy(new Error('timeout')));
+      r.on('error', reject);
+    });
+  }
+  const gfxCount = () => {
+    const c = { main: 0, second: 0 };
+    gfxClients.forEach((out) => (c[out] = (c[out] || 0) + 1));
+    return c;
+  };
   const graphics = opts.graphicsFile
     ? createGraphics({
         file: opts.graphicsFile,
         dir: opts.graphicsDir,
+        fetchText: opts.gfxFetch === undefined ? fetchText : opts.gfxFetch,
+        clients: gfxCount,
         broadcast: (e, d) => {
           broadcast(e, d);
           const msg = 'event: gfx\ndata: ' + JSON.stringify(d) + '\n\n';
-          gfxClients.forEach((r) => {
+          gfxClients.forEach((out, r) => {
             if (r.writableLength > 2 * 1024 * 1024) {
               gfxClients.delete(r);
               r.destroy();
@@ -311,6 +357,12 @@ function createHost(opts) {
     if (!file.startsWith(uiDir + path.sep)) return send(res, 404, { error: 'not found' });
     const type = TYPES[path.extname(file).toLowerCase()];
     if (!type) return send(res, 404, { error: 'not found' });
+    if (/\.(ttf|otf)$/i.test(file))
+      return fs.readFile(file, (err, data) => {
+        if (err) return send(res, 404, { error: 'not found' });
+        res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=604800' });
+        res.end(data);
+      });
     fs.readFile(file, (err, data) => (err ? send(res, 404, { error: 'not found' }) : send(res, 200, data, type)));
   }
 
@@ -326,7 +378,34 @@ function createHost(opts) {
         return { ok: false, error: e.message || String(e) };
       }
     }
-    if (cmd.type === 'gfx') return graphics ? graphics.command(cmd) : { ok: false, error: 'Graphics are kept on the booth computer.' };
+    if (cmd.type === 'gfx') {
+      if (!graphics) return { ok: false, error: 'Graphics are kept on the booth computer.' };
+      if (cmd.op === 'geocode') {
+        // a town name -> places to pick from (Open-Meteo, no key)
+        const q = String(cmd.q || '').trim().slice(0, 80);
+        if (!q) return { ok: false, error: 'Type a town or city.' };
+        try {
+          const j = JSON.parse(await (opts.gfxFetch || fetchText)('https://geocoding-api.open-meteo.com/v1/search?count=6&name=' + encodeURIComponent(q)));
+          return { ok: true, places: (j.results || []).map((r) => ({ name: [r.name, r.admin1, r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude })) };
+        } catch (e) {
+          return { ok: false, error: 'Could not look that up (is this computer on the internet?).' };
+        }
+      }
+      if (cmd.op === 'missing') return { ok: true, ids: graphics.missing() };
+      if (cmd.op === 'pickLocal') {
+        // only the booth computer's own screen can browse its files
+        if (!local || !opts.pickFiles) return { ok: false, error: 'Browse for files on the booth computer itself, or upload the file here.' };
+        const paths = await opts.pickFiles(String(cmd.kind || ''));
+        const added = paths.map((fp) => graphics.addLink(fp));
+        const bad = added.find((a) => !a.ok);
+        return { ok: added.some((a) => a.ok) || !paths.length, files: added.filter((a) => a.ok), error: bad && !added.some((a) => a.ok) ? bad.error : undefined, canceled: !paths.length };
+      }
+      if (cmd.op === 'autoNamesReset') {
+        graphics.resetAutoNames();
+        return { ok: true };
+      }
+      return graphics.command(cmd);
+    }
     if (cmd.type === 'people') return people ? people.command(cmd, who || 'local') : { ok: false, error: 'Presets are kept on the booth computer.' };
     switch (cmd.type) {
       case 'gsp': {
@@ -633,21 +712,87 @@ function createHost(opts) {
       res.write('retry: 2000\n\n');
       res.write('event: ver\ndata: ' + JSON.stringify(String(opts.version || '')) + '\n\n');
       res.write('event: gfx\ndata: ' + JSON.stringify(graphics.view()) + '\n\n');
-      gfxClients.add(res);
+      // count only real graphics pages (not the app's own previews), so the app can show "connected"
+      const out = url.searchParams.get('out') === '2' ? 'second' : 'main';
+      const counted = url.searchParams.get('watch') !== '1';
+      if (counted) gfxClients.set(res, out);
+      else gfxClients.set(res, 'watch');
+      if (counted) graphics.notify();
       const ping = setInterval(() => res.write(': ping\n\n'), 15000);
       req.on('close', () => {
         clearInterval(ping);
         gfxClients.delete(res);
+        if (counted) graphics.notify();
       });
       return;
     }
     if (req.method === 'GET' && p.startsWith('/api/gfx-file/')) {
-      const f = graphics && graphics.fileOf(p.slice('/api/gfx-file/'.length));
+      // pictures, videos and fonts for the graphics page; videos are sent in pieces (Range) so they can loop
+      const f = graphics && graphics.fileOf(decodeURIComponent(p.slice('/api/gfx-file/'.length)));
       if (!f) return send(res, 404, { error: 'not found' });
-      res.writeHead(200, { 'Content-Type': f.type, 'Content-Length': f.buf.length, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
-      return res.end(f.buf);
+      const head = { 'Content-Type': f.type, 'Accept-Ranges': 'bytes', 'Cache-Control': f.linked ? 'no-cache' : 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' };
+      const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+      if (m && f.size) {
+        let start = m[1] === '' ? Math.max(0, f.size - Number(m[2])) : Number(m[1]);
+        let end = m[1] !== '' && m[2] !== '' ? Number(m[2]) : f.size - 1;
+        end = Math.min(end, f.size - 1);
+        if (start > end || start >= f.size) {
+          res.writeHead(416, { 'Content-Range': 'bytes */' + f.size });
+          return res.end();
+        }
+        res.writeHead(206, { ...head, 'Content-Range': `bytes ${start}-${end}/${f.size}`, 'Content-Length': end - start + 1 });
+        return fs.createReadStream(f.path, { start, end }).on('error', () => res.destroy()).pipe(res);
+      }
+      res.writeHead(200, { ...head, 'Content-Length': f.size });
+      return fs.createReadStream(f.path).on('error', () => res.destroy()).pipe(res);
     }
     if (req.method === 'POST' && p === '/api/gfx-file') {
+      // an upload from any screen: written to a temporary file as it arrives (videos up to 1 GB)
+      if (req.headers['x-gsr'] !== '1') return send(res, 403, { error: 'forbidden' });
+      if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
+      if (!graphics || !opts.graphicsDir) return send(res, 200, { ok: false, error: 'Graphics are kept on the booth computer.' });
+      const tmp = path.join(opts.graphicsDir, '.up-' + crypto.randomBytes(6).toString('hex'));
+      const hash = crypto.createHash('sha256');
+      const ws = fs.createWriteStream(tmp);
+      let size = 0;
+      let failed = false;
+      req.on('data', (c) => {
+        size += c.length;
+        if (size > 1024 * 1024 * 1024) {
+          failed = true;
+          req.destroy();
+          ws.destroy();
+          fs.rm(tmp, { force: true }, () => {});
+          return;
+        }
+        hash.update(c);
+        ws.write(c);
+      });
+      req.on('end', () => {
+        if (failed) return;
+        ws.end(() => {
+          try {
+            if (size < 12) {
+              fs.rmSync(tmp, { force: true });
+              return send(res, 200, { ok: false, error: 'That file is empty.' });
+            }
+            send(res, 200, graphics.addFileFrom(String(url.searchParams.get('name') || ''), tmp, hash.digest('hex'), size));
+          } catch (e) {
+            fs.rm(tmp, { force: true }, () => {});
+            send(res, 200, { ok: false, error: e.message });
+          }
+        });
+      });
+      req.on('error', () => fs.rm(tmp, { force: true }, () => {}));
+      return;
+    }
+    if (req.method === 'GET' && p === '/api/gfx-export') {
+      if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
+      if (!graphics) return send(res, 404, { error: 'not here' });
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="GoStream-Remote-graphics.gsrgfx"', 'Cache-Control': 'no-store' });
+      return res.end(JSON.stringify(graphics.exportPackage()));
+    }
+    if (req.method === 'POST' && p === '/api/gfx-import') {
       if (req.headers['x-gsr'] !== '1') return send(res, 403, { error: 'forbidden' });
       if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
       if (!graphics) return send(res, 200, { ok: false, error: 'Graphics are kept on the booth computer.' });
@@ -655,14 +800,14 @@ function createHost(opts) {
       let size = 0;
       req.on('data', (c) => {
         size += c.length;
-        if (size > 20 * 1024 * 1024) return req.destroy();
+        if (size > 300 * 1024 * 1024) return req.destroy();
         parts.push(c);
       });
       req.on('end', () => {
         try {
-          send(res, 200, graphics.addFile(String(url.searchParams.get('name') || ''), Buffer.concat(parts)));
+          send(res, 200, graphics.importPackage(JSON.parse(Buffer.concat(parts).toString('utf8')), url.searchParams.get('mode') === 'replace' ? 'replace' : 'add'));
         } catch (e) {
-          send(res, 200, { ok: false, error: e.message });
+          send(res, 200, { ok: false, error: 'That is not a GoStream Remote graphics file.' });
         }
       });
       return;
@@ -696,6 +841,9 @@ function createHost(opts) {
       if (p === '/' || p === '/index.html') return serveFile(res, 'index.html');
       if (p === '/program' || p === '/program/') return serveFile(res, 'program.html');
       if (p === '/graphics' || p === '/graphics/') return serveFile(res, 'graphics.html');
+      if (p === '/quick' || p === '/quick/') return serveFile(res, 'quick.html');
+      if (p === '/host' || p === '/host/') return serveFile(res, 'hostview.html');
+      if (/^\/fonts\/[A-Za-z0-9_-]+\.(ttf|otf|txt)$/.test(p)) return serveFile(res, p.slice(1));
       const name = p.replace(/^\/+/, '');
       if (/^[a-z0-9_-]+\.(js|css|svg|png|ico|json|webmanifest)$/i.test(name)) return serveFile(res, name);
     }
@@ -720,9 +868,11 @@ function createHost(opts) {
       });
     },
     clientCount: () => clients.size,
+    graphics,
     videoStatus,
     close() {
       clearInterval(videoWatch);
+      if (graphics) graphics.stop();
       if (recordings) recordings.stop();
       videoClients.forEach((res) => res.end());
       videoClients.clear();

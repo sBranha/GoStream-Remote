@@ -4,7 +4,7 @@
   "Description": "Control any OSEE GoStream switcher and PTZOptics cameras through the GoStream Remote booth computer.",
   "Author": "sBranha",
   "UUID": "com.sbranha.gostreamremote",
-  "Version": "1.7.8.0",
+  "Version": "1.8.0.0",
   "Icon": "imgs/plugin/icon",
   "Category": "GoStream Remote",
   "CategoryIcon": "imgs/plugin/category",
@@ -237,6 +237,91 @@
       "Name": "Multi Source layout",
       "Tooltip": "Arranges the Multi Source windows (quick or saved layout).",
       "Icon": "imgs/actions/mslayout",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": true
+        }
+      ],
+      "SupportedInMultiActions": true
+    },
+    {
+      "UUID": "com.sbranha.gostreamremote.gfxgroup",
+      "Name": "Graphics group",
+      "Tooltip": "Press once to show a group of graphics, press again to hide it. Lights up while it is on.",
+      "Icon": "imgs/actions/gfxgroup",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": true
+        }
+      ],
+      "SupportedInMultiActions": true
+    },
+    {
+      "UUID": "com.sbranha.gostreamremote.gfxtoggle",
+      "Name": "Graphic",
+      "Tooltip": "Press once to show a graphic, press again to hide it. Lights up while it is on.",
+      "Icon": "imgs/actions/gfxtoggle",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": true
+        }
+      ],
+      "SupportedInMultiActions": true
+    },
+    {
+      "UUID": "com.sbranha.gostreamremote.gfxcd",
+      "Name": "Countdown",
+      "Tooltip": "Starts, pauses or resets a countdown; shows the time left.",
+      "Icon": "imgs/actions/gfxcd",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": true
+        }
+      ],
+      "SupportedInMultiActions": true
+    },
+    {
+      "UUID": "com.sbranha.gostreamremote.gfxseq",
+      "Name": "Graphics sequence",
+      "Tooltip": "Runs a sequence made in Graphics (show, wait, hide…).",
+      "Icon": "imgs/actions/gfxseq",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "States": [
+        {
+          "Image": "imgs/key",
+          "ShowTitle": true
+        }
+      ],
+      "SupportedInMultiActions": true
+    },
+    {
+      "UUID": "com.sbranha.gostreamremote.gfxnext",
+      "Name": "Next (rundown / list)",
+      "Tooltip": "Next or previous in the rundown, or in a names list, sermon points or lyrics.",
+      "Icon": "imgs/actions/gfxnext",
       "Controllers": [
         "Keypad"
       ],

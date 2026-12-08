@@ -126,6 +126,7 @@ const booth = {
   store: {}, // shared settings: cameras, saved layouts, web pages...
   req: null,
   found: new Map(),
+  gfx: null, // Graphics: groups, graphics, countdowns, sequences, rundown
 };
 const INDEXED_HINT = /^(keyOnAir|dskOnAir|longName|liveStreamOutputStatus|browser|mediaPlayer|multiSourceWindow\w+|audioMixer\w+|multiViewWindowsSourceList)$/;
 const keyOf = (m) => (INDEXED_HINT.test(m.id) && Array.isArray(m.value) && m.value.length >= 2 ? m.id + '|' + JSON.stringify(m.value[0]) : m.id);
@@ -150,6 +151,20 @@ function post(cmd) {
   req.end(body);
 }
 const gsp = (id, t, value) => post({ type: 'gsp', id, t, value });
+const gfx = (c) => post(Object.assign({ type: 'gfx' }, c));
+const gfxLayers = () => (booth.gfx && booth.gfx.layers) || [];
+const gfxGroups = () => [...new Set(gfxLayers().map((x) => x.group).filter(Boolean))];
+const gfxNow = () => Date.now() + ((booth.gfx && booth.gfx.now - booth.gfxAt) || 0);
+function gfxLeft(L) {
+  const c = L.cd;
+  if (c.mode === 'up') return c.running ? gfxNow() - c.startAt : c.left;
+  return c.running ? Math.max(0, c.endAt - gfxNow()) : c.left;
+}
+function fmtMs(ms, up) {
+  const t = Math.max(0, up ? Math.floor(ms / 1000) : Math.ceil(ms / 1000));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(s).padStart(2, '0');
+}
 const get = (id, value) => gsp(id, 'get', value);
 const setStore = (key, value) => {
   booth.store[key] = value;
@@ -305,6 +320,11 @@ function onBoothEvent(ev, d) {
     booth.switcherIp = d.ip || '';
     if (booth.switcher && !was) syncSwitcher();
     renderSoon();
+  } else if (ev === 'gfx') {
+    booth.gfx = d;
+    booth.gfxAt = Date.now();
+    renderSoon();
+    refreshInspector();
   } else if (ev === 'store') {
     if (d.all) booth.store = d.all;
     else if (d.value === null) delete booth.store[d.key];
@@ -512,7 +532,7 @@ function keySvg({ top, label, bg, fg, ring }) {
 function look(action, s) {
   s = s || {};
   if (!booth.online) return { top: 'GOSTREAM', label: 'Finding booth…', bg: COL.off, fg: '#C3C8CF' };
-  if (!booth.switcher && !/campreset|camfollow/.test(action)) return { top: 'SWITCHER', label: 'Not connected', bg: COL.off, fg: '#C3C8CF' };
+  if (!booth.switcher && !/campreset|camfollow|^gfx/.test(action)) return { top: 'SWITCHER', label: 'Not connected', bg: COL.off, fg: '#C3C8CF' };
   const list = ids();
   switch (action) {
     case 'preview':
@@ -572,6 +592,45 @@ function look(action, s) {
       if (!sc) return { top: 'SCENE', label: 'Make scenes in the app', bg: COL.off, fg: '#C3C8CF' };
       return { top: 'SCENE', label: s.label || sc.name, bg: '#2B2152', fg: '#ECE6FF', ring: '#8E7CFF' };
     }
+    // ----- Graphics (work without a switcher) -----
+    case 'gfxgroup': {
+      const g = s.group || gfxGroups()[0];
+      const ls = gfxLayers().filter((x) => g && x.group === g);
+      if (!ls.length) return { top: 'GROUP', label: 'Make groups in Graphics', bg: COL.off, fg: '#C3C8CF' };
+      const on = ls.every((x) => x.on);
+      return { top: on ? 'ON AIR' : 'GROUP', label: s.label || g, bg: on ? COL.pvw : COL.idle, fg: on ? '#06130C' : '#E8EAED', ring: on ? null : ls.some((x) => x.on) ? COL.amber : null };
+    }
+    case 'gfxtoggle': {
+      const L = gfxLayers().find((x) => x.id === s.gfx);
+      if (!L) return { top: 'GRAPHIC', label: 'Pick a graphic', bg: COL.off, fg: '#C3C8CF' };
+      return { top: L.on ? 'ON AIR' : 'GRAPHIC', label: s.label || L.name, bg: L.on ? COL.pvw : COL.idle, fg: L.on ? '#06130C' : '#E8EAED' };
+    }
+    case 'gfxcd': {
+      const L = gfxLayers().find((x) => x.id === s.gfx && (x.kind === 'countdown' || x.kind === 'score'));
+      if (!L) return { top: 'COUNTDOWN', label: 'Pick a countdown', bg: COL.off, fg: '#C3C8CF' };
+      const mode = s.mode || 'toggle';
+      const left = fmtMs(gfxLeft(L), L.cd.mode === 'up');
+      const top = { toggle: L.cd.running ? 'PAUSE' : 'START', start: 'START', pause: 'PAUSE', reset: 'RESET', add: '+1 MIN' }[mode] || 'COUNTDOWN';
+      return { top, label: left, bg: L.cd.running ? COL.pvw : COL.idle, fg: L.cd.running ? '#06130C' : '#E8EAED' };
+    }
+    case 'gfxseq': {
+      const q = ((booth.gfx && booth.gfx.seqs) || []).find((x) => x.id === s.seq);
+      if (!q) return { top: 'SEQUENCE', label: 'Make sequences in Graphics', bg: COL.off, fg: '#C3C8CF' };
+      return { top: 'SEQUENCE', label: s.label || q.name, bg: '#2B2152', fg: '#ECE6FF', ring: '#8E7CFF' };
+    }
+    case 'gfxnext': {
+      const dir = s.dir === 'prev' ? '◀' : '▶';
+      if (!s.target || s.target === 'rundown') {
+        const rd = (booth.gfx && booth.gfx.rundown) || { items: [], cur: -1 };
+        if (!rd.items.length) return { top: 'RUNDOWN', label: 'Make a rundown in Graphics', bg: COL.off, fg: '#C3C8CF' };
+        const nx = rd.items[s.dir === 'prev' ? rd.cur - 1 : rd.cur + 1];
+        return { top: 'RUNDOWN ' + dir, label: nx ? nx.name : 'End', bg: COL.idle, fg: '#E8EAED' };
+      }
+      const L = gfxLayers().find((x) => x.id === s.target);
+      if (!L || !L.items.length) return { top: 'LIST', label: 'Pick a list', bg: COL.off, fg: '#C3C8CF' };
+      const it = L.items[s.dir === 'prev' ? L.idx - 1 : L.idx + 1];
+      return { top: (L.name || 'LIST').slice(0, 10).toUpperCase() + ' ' + dir, label: it ? it.a : 'End', bg: COL.idle, fg: '#E8EAED' };
+    }
     case 'mslayout': {
       const sel = String(s.layout || 'q0');
       const name = sel.startsWith('q') ? (QUICK[+sel.slice(1)] || [])[0] : (savedLayouts()[+sel.slice(1)] || {}).name;
@@ -619,6 +678,11 @@ function listsFor() {
       ...savedLayouts().map((p, i) => ({ v: 's' + i, l: 'Saved: ' + p.name })),
       ...QUICK.map((q, i) => ({ v: 'q' + i, l: 'Quick: ' + q[0] })),
     ],
+    gfxGroups: gfxGroups().map((g) => ({ v: g, l: g })),
+    gfxLayers: gfxLayers().map((x) => ({ v: x.id, l: x.name })),
+    gfxCds: gfxLayers().filter((x) => x.kind === 'countdown' || x.kind === 'score').map((x) => ({ v: x.id, l: x.name })),
+    gfxSeqs: ((booth.gfx && booth.gfx.seqs) || []).map((x) => ({ v: x.id, l: x.name })),
+    gfxLists: [{ v: 'rundown', l: 'The rundown' }, ...gfxLayers().filter((x) => x.items.length && x.listMode !== 'cycle' && (x.kind === 'lower' || x.kind === 'text')).map((x) => ({ v: x.id, l: 'List: ' + x.name }))],
     global: { address: booth.manual, pin: booth.pin },
   };
 }
@@ -675,8 +739,37 @@ function press(ctx, action, s) {
       if (!c) return sd.send({ event: 'showAlert', context: ctx });
       return setTracking(c.id, !c.tracking);
     }
+    // ----- Graphics: press once to show, press again to hide -----
+    case 'gfxgroup': {
+      const g = s.group || gfxGroups()[0];
+      if (!g) return sd.send({ event: 'showAlert', context: ctx });
+      const ls = gfxLayers().filter((x) => x.group === g);
+      return gfx({ op: 'group', group: g, on: !ls.every((x) => x.on), start: true });
+    }
+    case 'gfxtoggle':
+      if (!gfxLayers().some((x) => x.id === s.gfx)) return sd.send({ event: 'showAlert', context: ctx });
+      return gfx({ op: 'toggle', id: s.gfx, start: true });
+    case 'gfxcd': {
+      const L = gfxLayers().find((x) => x.id === s.gfx);
+      if (!L) return sd.send({ event: 'showAlert', context: ctx });
+      const mode = s.mode || 'toggle';
+      const action = mode === 'toggle' ? (L.cd.running ? 'pause' : 'start') : mode;
+      return gfx({ op: 'cd', id: L.id, action, seconds: 60 });
+    }
+    case 'gfxseq':
+      if (!s.seq) return sd.send({ event: 'showAlert', context: ctx });
+      return gfx({ op: 'seqRun', id: s.seq });
+    case 'gfxnext':
+      if (!s.target || s.target === 'rundown') return gfx({ op: 'rd', action: s.dir === 'prev' ? 'prev' : 'next' });
+      return gfx({ op: 'item', id: s.target, action: s.dir === 'prev' ? 'prev' : 'next', show: true });
   }
 }
+// countdown keys show the time left
+setInterval(() => {
+  keys.forEach((k, ctx) => {
+    if (k.action === 'gfxcd') renderKey(ctx);
+  });
+}, 500);
 
 function onSd(m) {
   const action = actionName(m.action);

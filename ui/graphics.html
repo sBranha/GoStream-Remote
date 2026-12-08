@@ -13,11 +13,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#00b140}
 <!-- What the switcher's web page input shows: the graphics that are on, over a key colour (green by default).
      Nothing here can change anything; it only listens to the booth computer. -->
 <div id="wrap"><div id="stage"></div></div>
+<script src="qr.js"></script>
 <script src="gfx-render.js"></script>
 <script>
 (function () {
   const stage = document.getElementById('stage'), wrap = document.getElementById('wrap');
-  const g = GFX.mount(stage, {});
+  // ?out=2 is the second graphics page (a lobby screen or a second switcher input)
+  const out = new URLSearchParams(location.search).get('out') === '2' ? 'second' : 'main';
+  const g = GFX.mount(stage, { out });
   const KEY = { green: '#00b140', blue: '#0047bb', black: '#000000', transparent: 'transparent' };
   function fit() {
     const k = Math.min(innerWidth / GFX.W, innerHeight / GFX.H);
@@ -35,7 +38,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#00b140}
   }
   let ver = '';
   function connect() {
-    const es = new EventSource('/api/gfx-events');
+    const es = new EventSource('/api/gfx-events' + (out === 'second' ? '?out=2' : ''));
     // After the app updates, reload so this page runs the new graphics code (the switcher's web input keeps the page open for days).
     es.addEventListener('ver', (e) => {
       let v = '';

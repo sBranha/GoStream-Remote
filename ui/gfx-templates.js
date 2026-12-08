@@ -1,0 +1,99 @@
+/* Ready-made graphics for the Graphics window: templates (one graphic), show packages (a matching set) and looks
+ * (one click restyles everything). Values starting with $ come from the brand kit: $primary $secondary $dark
+ * $light $font $logo. All original designs. */
+(function () {
+  'use strict';
+  const T = [];
+  const add = (cat, id, name, kind, patch) => T.push({ cat, id, name, kind, patch });
+  const BRAND = { color: '$light', color2: '$primary', bg: '$dark', accent: '$primary', font: '$font' };
+
+  // ---------- lower thirds ----------
+  add('lower', 'l-classic', 'Classic bar', 'lower', { layout: 'classic', style: { ...BRAND, bgAlpha: 0.9, accentW: 10, accentSide: 'left' } });
+  add('lower', 'l-stacked', 'Stacked blocks', 'lower', { layout: 'stacked', style: { ...BRAND, bg: '$secondary', bgAlpha: 1, accentW: 0, tier2: 'below', tier2Bg: '$dark', color2: '$light', size2: 28 } });
+  add('lower', 'l-logo', 'Logo square', 'lower', { layout: 'logo', image: '$logo', style: { ...BRAND, logoTile: true, accentW: 0, bgAlpha: 0.92 } });
+  add('lower', 'l-news', 'Two-tier news', 'lower', { layout: 'news', x: 0, w: 1920, y: 830, style: { ...BRAND, bg: '#f2f2f2', bgAlpha: 1, color: '#10141a', tier2: 'below', tier2Bg: '$dark', color2: '$light', tab: 'GUEST', tabBg: '$secondary', accentW: 0, fill: true, pad: 26, size2: 28 }, text: { line1: 'Pastor John Smith', line2: 'Lead pastor · Compassion City Church' } });
+  add('lower', 'l-underline', 'Minimal underline', 'lower', { layout: 'underline', style: { ...BRAND, bgAlpha: 0, accentSide: 'under', accentW: 10, shadow: true, color2: '$light' } });
+  add('lower', 'l-capsule', 'Capsule with headshot', 'lower', { layout: 'capsule', image: '$logo', style: { ...BRAND, r: [90, 90, 90, 90], logoRound: true, accentW: 0, pad: 18, logoSize: 96 } });
+  add('lower', 'l-angled', 'Angled split', 'lower', { layout: 'angled', style: { ...BRAND, bg: '$primary', bgAlpha: 1, slant: 44, slantSide: 'right', tier2: 'beside', tier2Bg: '$dark', accentW: 0, color2: '$light', size2: 28 } });
+  add('lower', 'l-social', 'Social handles', 'lower', {
+    layout: 'social', listMode: 'cycle', cycleSec: 5, autoHide: 0,
+    items: [{ icon: 'play', a: '@yourchannel' }, { icon: 'photo', a: '@yourname' }, { icon: 'globe', a: 'yourchurch.org' }],
+    style: { ...BRAND, logoTile: true, accent: '$secondary', r: [12, 12, 12, 12], accentW: 0, size: 46 }, text: { line1: '@yourchannel', line2: '' },
+  });
+  add('lower', 'l-glass', 'Glass', 'lower', { layout: 'glass', style: { ...BRAND, glass: true, bg: '#ffffff', bgAlpha: 0.16, border: 2, borderColor: '#dfe6ee', r: [16, 16, 16, 16], accentW: 0, shadow: true, color2: '$light' } });
+  add('lower', 'l-outline', 'Outline', 'lower', { layout: 'outline', style: { ...BRAND, bgAlpha: 0, border: 4, borderColor: '$primary', r: [6, 6, 6, 6], accentW: 0, shadow: true } });
+  add('lower', 'l-strip', 'Side strip', 'lower', { layout: 'strip', anim: 'slide-left', autoHide: 0, x: 0, y: 0, w: 400, h: 1080, text: { line1: 'John\nSmith', line2: 'Host' }, style: { ...BRAND, fixed: true, valign: 'bottom', bg2: '#1b2a4a', gradAngle: 180, accentSide: 'right', accentW: 6, size: 60, fitText: false, pad: 40 } });
+  add('lower', 'l-comment', 'Comment card', 'lower', { layout: 'comment', image: '', autoHide: 10, w: 900, text: { line1: 'Sarah M. · YouTube', line2: 'Great message today, thank you!' }, style: { font: '$font', bg: '#f7f7f7', bgAlpha: 1, color: '#10141a', size: 26, color2: '#10141a', size2: 32, r: [16, 16, 16, 16], logoRound: true, logoSize: 64, accentW: 0, boxShadow: true, fitText: false } });
+
+  // ---------- clocks ----------
+  add('clock', 'c-box', 'Box', 'clock', { style: { ...BRAND } });
+  add('clock', 'c-date', 'Time + date', 'clock', { clock: { date: true }, style: { ...BRAND, bgAlpha: 0, shadow: true, align: 'right', size2: 20, upper: true, spacing: 8 } });
+  add('clock', 'c-analog', 'Analog dial', 'clock', { w: 150, h: 150, x: 1730, y: 40, clock: { layout: 'analog', seconds: true }, style: { font: '$font', bg: '#f3f3f3', bgAlpha: 1, color: '#111111', accent: '#d8452f', boxShadow: true } });
+  add('clock', 'c-news', 'News bug (ticker with clock)', 'ticker', { ticker: { clock: true, temp: true, label: 'LIVE' }, style: { font: '$font', bg: '$dark', bg2: '#1b2a4a', tier2Bg: '#1b2a4a', color: '$light', color2: '#9fdcff', accent: '$primary' } });
+
+  // ---------- countdowns ----------
+  add('cd', 'd-full', 'Full screen + video', 'countdown', { x: 0, y: 0, w: 1920, h: 1080, anim: 'fade', cd: { label: 'SERVICE STARTS IN', layout: 'plain' }, style: { ...BRAND, fixed: true, bg: '#14102a', bg2: '#0f2a45', gradAngle: 135, bgAlpha: 1, size: 260, size2: 40, spacing: 4, accentW: 0, align: 'center', textFx: 'glow', fxColor: '$primary', fxSize: 6, r: [0, 0, 0, 0], color2: '$light' } });
+  add('cd', 'd-ring', 'Progress ring', 'countdown', { w: 340, x: 1530, y: 40, cd: { layout: 'ring', label: 'MINUTES' }, style: { ...BRAND, bgAlpha: 0.9, accentW: 0 } });
+  add('cd', 'd-tiles', 'Flip tiles', 'countdown', { w: 700, x: 610, y: 400, cd: { layout: 'tiles', label: 'STARTING IN' }, style: { ...BRAND, size: 150, size2: 30, spacing: 0, boxShadow: true, accentW: 0 } });
+  add('cd', 'd-bar', 'Progress bar', 'countdown', { w: 760, x: 580, y: 920, cd: { layout: 'bar', label: 'Starting soon' }, style: { ...BRAND, size: 44, size2: 30, r: [14, 14, 14, 14], accentW: 0 } });
+  add('cd', 'd-to', 'Count down to a time', 'countdown', { cd: { mode: 'to', to: '10:30', label: 'Service starts in' }, style: { ...BRAND } });
+  add('cd', 'd-timer', 'Show timer (counts up)', 'countdown', { cd: { mode: 'up', label: 'ON AIR', hideAtZero: false, final: false }, x: 64, y: 40, w: 260, style: { ...BRAND, size: 44, size2: 20, accentW: 0 } });
+
+  // ---------- text and show screens ----------
+  add('text', 't-title', 'Title card', 'full', { text: { line1: 'The Big Question', line2: 'Episode 42 · with John Smith & guests' }, style: { ...BRAND, bg: '#14102a', bg2: '#0f2a45', gradAngle: 135, size: 120, size2: 40, color2: '$primary' } });
+  add('text', 't-scripture', 'Scripture / quote', 'text', { x: 310, y: 160, w: 1300, autoHide: 0, text: { line1: 'For God so loved the world, that he gave his only begotten Son…', line2: 'John 3:16 · KJV' }, style: { font: '$font', bg: '#f7f2e8', bgAlpha: 1, color: '#2a2117', italic: true, size: 46, bold: false, color2: '#2a2117', size2: 30, r: [18, 18, 18, 18], accentW: 0, boxShadow: true, pad: 34, fitText: false } });
+  add('text', 't-announce', 'Announcement banner', 'text', { x: 0, y: 0, w: 1920, text: { line1: 'Potluck after service in the fellowship hall', line2: '' }, style: { font: '$font', fill: true, bg: '$secondary', bg2: '$primary', gradAngle: 90, bgAlpha: 1, color: '#111111', size: 40, accentW: 0, pad: 18 } });
+  add('text', 't-cta', 'Call to action', 'lower', { layout: 'cta', autoHide: 8, x: 1400, y: 900, w: 480, items: [{ icon: 'play', a: 'SUBSCRIBE', b: '@yourchannel' }], fx: [{ t: 'pulse', speed: 4, size: 3 }], style: { font: '$font', bg: '#e0261d', bgAlpha: 1, color: '#ffffff', color2: '#ffe9d6', size: 40, size2: 24, r: [12, 12, 12, 12], accentW: 0, align: 'right', boxShadow: true } });
+  add('text', 't-points', 'Sermon points', 'text', { x: 96, y: 150, w: 720, listMode: 'build', items: [{ a: '1. Know who you are' }, { a: '2. Know whose you are' }, { a: '3. Live like it' }], text: { line1: "TODAY'S POINTS", line2: '' }, style: { ...BRAND, size: 26, size2: 40, upper: false, r: [14, 14, 14, 14], accentW: 0, color: '$primary' } });
+  add('text', 't-brb', 'Be right back', 'full', { text: { line1: 'BE RIGHT BACK', line2: "Grab a coffee, we'll be back in a few minutes" }, style: { ...BRAND, bg: '#1b0f3a', bg2: '#0f3a5a', gradAngle: 135, size: 130, size2: 40, color2: '#d3d1c7' } });
+  add('text', 't-ending', 'Thanks for watching', 'full', { text: { line1: 'Thanks for watching', line2: 'See you next week' }, style: { ...BRAND, bg: '#0c0f16', bg2: '#1b2a4a', gradAngle: 160, size: 120, size2: 44, color2: '$primary' } });
+  add('text', 't-live', 'Live badge', 'text', { x: 64, y: 48, w: 400, autoHide: 0, text: { line1: '● LIVE  Sunday Service', line2: '' }, style: { font: '$font', bg: '#d8452f', bgAlpha: 1, color: '#ffffff', size: 28, r: [8, 8, 8, 8], pad: 12, accentW: 0 } });
+  add('text', 't-lyrics', 'Lyrics / caption line', 'text', { x: 0, y: 960, w: 1920, listMode: 'one', items: [{ a: 'Type each line here' }, { a: 'Press Next for the next line' }], text: { line1: '', line2: '' }, style: { font: '$font', fill: true, bg: '#000000', bgAlpha: 0.7, color: '#ffffff', size: 44, align: 'center', accentW: 0, pad: 16, bold: false } });
+  add('text', 't-topic', 'Topic bar', 'lower', { layout: 'topic', autoHide: 0, x: 96, y: 960, w: 1300, text: { line1: 'NOW: Tonight’s main story', line2: '' }, style: { ...BRAND, size: 36, tab: 'TOPIC', tabBg: '$primary', tabColor: '$dark', accentW: 0 } });
+
+  // ---------- extras ----------
+  add('extra', 'x-ticker', 'News ticker', 'ticker', { style: { font: '$font', bg: '$dark', bgAlpha: 0.94, color: '$light', accent: '$primary' }, ticker: { labelBg: '$secondary' } });
+  add('extra', 'x-poll', 'Poll', 'poll', { style: { ...BRAND } });
+  add('extra', 'x-score', 'Scoreboard', 'score', { style: { font: '$font', bg: '$dark', bgAlpha: 0.95, color: '#ffffff', color2: '#cfd6df', upper: true }, score: { ca: '$secondary', cb: '#2f6fe0' } });
+  add('extra', 'x-weather', 'Weather', 'weather', { style: { ...BRAND } });
+  add('extra', 'x-qr', 'QR code', 'qr', { qr: { text: 'https://example.com/give' } });
+  add('extra', 'x-sponsor', 'Sponsor rotator', 'image', { name: 'Sponsors', x: 1600, y: 40, w: 280, h: 150, listMode: 'cycle', cycleSec: 8, items: [], style: { bg: '#ffffff', bgAlpha: 0.95, r: [12, 12, 12, 12], pad: 10 } });
+  add('extra', 'x-star', 'Spinning star', 'shape', { x: 1700, y: 60, w: 140, h: 140, shape: { t: 'icon', icon: 'star' }, fx: [{ t: 'spin', speed: 4, size: 5 }], style: { bg: '$primary', bgAlpha: 1 } });
+  add('extra', 'x-emoji', 'Emoji sticker', 'shape', { x: 1720, y: 860, w: 160, h: 160, shape: { t: 'emoji', emoji: '🙏' }, fx: [{ t: 'float', speed: 4, size: 4 }] });
+  add('extra', 'x-flag', 'Waving flag (add your picture)', 'image', { name: 'Flag', x: 1500, y: 60, w: 360, h: 220, warp: { t: 'wave', speed: 5, size: 5, pole: 'left', shade: 5 } });
+  add('extra', 'x-can', 'Logo on a spinning can', 'image', { name: 'Can', image: '$logo', x: 1650, y: 50, w: 200, h: 220, shape3d: { t: 'can', speed: 5, tilt: 8, wraps: 1 } });
+  add('extra', 'x-coin', 'Logo coin flip', 'image', { name: 'Coin', image: '$logo', x: 1700, y: 60, w: 170, h: 170, shape3d: { t: 'coin', speed: 5 } });
+
+  // ---------- show packages (a matching set, put in a group) ----------
+  const P = [
+    { id: 'church', name: 'Church Sunday', items: ['c-box', 'd-full', 'l-classic', 't-scripture', 't-announce', 't-live', 'l-social', 't-brb'] },
+    { id: 'podcast', name: 'Daily podcast', items: ['d-ring', 'l-capsule', 'l-social', 't-topic', 'l-comment', 't-cta', 't-brb', 't-ending', 'd-timer'] },
+    { id: 'news', name: 'News show', items: ['l-news', 'c-news', 't-live', 'x-weather'] },
+    { id: 'sports', name: 'Sports', items: ['x-score', 'l-angled', 'x-ticker', 't-title'] },
+  ];
+
+  // ---------- looks: restyle everything at once ----------
+  const LOOKS = {
+    clean: { name: 'Clean', style: { font: 'Inter, Segoe UI, Roboto, Arial, sans-serif', r: [10, 10, 10, 10], glass: false, textFx: 'none', upper: false, spacing: 0, slant: 0, border: 0, boxShadow: false, bold: true }, anim: 'fade' },
+    bold: { name: 'Bold', style: { font: 'Montserrat, sans-serif', r: [0, 0, 0, 0], glass: false, textFx: 'none', upper: true, spacing: 2, slant: 0, border: 0, boxShadow: true, bold: true }, anim: 'slide-left' },
+    neon: { name: 'Neon', style: { font: 'Poppins, sans-serif', bg: '#0a0a16', r: [14, 14, 14, 14], glass: false, textFx: 'glow', fxSize: 4, border: 2, upper: false, slant: 0, boxShadow: false, bold: true }, anim: 'pop', useBrandFx: true },
+    elegant: { name: 'Elegant', style: { font: 'Lora, Georgia, serif', r: [18, 18, 18, 18], glass: true, textFx: 'none', upper: false, spacing: 1, slant: 0, border: 0, boxShadow: true, bold: false }, anim: 'blur' },
+    sports: { name: 'Sports', style: { font: 'Archivo Black, sans-serif', r: [0, 0, 0, 0], glass: false, textFx: 'none', upper: true, spacing: 1, slant: 30, border: 0, boxShadow: true, bold: true }, anim: 'wipe' },
+  };
+
+  // swap $brand values for the brand kit's own
+  function fill(v, brand) {
+    if (typeof v === 'string' && v[0] === '$') {
+      const k = v.slice(1);
+      return k in brand ? brand[k] : '';
+    }
+    if (Array.isArray(v)) return v.map((x) => fill(x, brand));
+    if (v && typeof v === 'object') {
+      const o = {};
+      Object.keys(v).forEach((k) => (o[k] = fill(v[k], brand)));
+      return o;
+    }
+    return v;
+  }
+  window.GFXT = { templates: T, packages: P, looks: LOOKS, fill };
+})();

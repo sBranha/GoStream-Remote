@@ -154,3 +154,37 @@ test('Stream Deck plugin controls the switcher through the booth and lights keys
     await fake.close();
   }
 });
+
+test('Stream Deck graphics group key: press to show, press again to hide, lit while on', async () => {
+  const fs = require('fs');
+  const os = require('os');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'gsr-sdg-'));
+  const host = createHost({ uiDir: path.join(__dirname, '..', 'ui'), autoScan: false, autoConnect: false, graphicsFile: path.join(d, 'g.json'), graphicsDir: path.join(d, 'img'), gfxFetch: null });
+  const hport = await host.listen(0, '127.0.0.1');
+  const a = host.graphics.command({ op: 'add', kind: 'lower', patch: { group: 'Sunday', autoHide: 0 } }).id;
+  host.graphics.command({ op: 'add', kind: 'clock', patch: { group: 'Sunday' } });
+  const sd = fakeStreamDeck();
+  const sdPort = await sd.listen();
+  const plugin = spawn(process.execPath, [PLUGIN, '-port', String(sdPort), '-pluginUUID', 'PLUGIN2', '-registerEvent', 'registerPlugin', '-info', '{}'], { stdio: 'ignore' });
+  try {
+    assert.ok(await until(() => sd.got.find((m) => m.event === 'registerPlugin')));
+    sd.send({ event: 'didReceiveGlobalSettings', payload: { settings: { address: '127.0.0.1:' + hport } } });
+    sd.send({ event: 'willAppear', action: A('gfxgroup'), context: 'g1', payload: { settings: { group: 'Sunday' }, coordinates: { column: 0, row: 0 } } });
+    const latest = () => sd.got.filter((m) => m.event === 'setImage' && m.context === 'g1').pop();
+    assert.ok(await until(() => latest() && svgOf(latest()).includes('Sunday') && svgOf(latest()).includes('GROUP')), 'key shows the group (no switcher needed)');
+    sd.send({ event: 'keyDown', action: A('gfxgroup'), context: 'g1', payload: { settings: { group: 'Sunday' } } });
+    assert.ok(await until(() => host.graphics.view().layers.every((x) => x.on)), 'first press shows the group');
+    assert.ok(await until(() => svgOf(latest()).includes('ON AIR') && svgOf(latest()).includes('#2FB774')), 'key lights green');
+    sd.send({ event: 'keyDown', action: A('gfxgroup'), context: 'g1', payload: { settings: { group: 'Sunday' } } });
+    assert.ok(await until(() => host.graphics.view().layers.every((x) => !x.on)), 'second press hides it');
+    // a single graphic key, changed from the app: the key follows
+    sd.send({ event: 'willAppear', action: A('gfxtoggle'), context: 'g2', payload: { settings: { gfx: a }, coordinates: { column: 1, row: 0 } } });
+    host.graphics.command({ op: 'show', id: a });
+    const l2 = () => sd.got.filter((m) => m.event === 'setImage' && m.context === 'g2').pop();
+    assert.ok(await until(() => l2() && svgOf(l2()).includes('ON AIR')));
+  } finally {
+    plugin.kill();
+    await sd.close();
+    await host.close();
+  }
+});

@@ -39,6 +39,13 @@
     fill('page', L.pages.length ? L.pages : [{ v: '', l: 'No pages yet: save them in GoStream Remote' }], settings.page ?? 0);
     fill('layout', L.layouts, settings.layout ?? 'q0');
     fill('scene', L.scenes && L.scenes.length ? L.scenes : [{ v: '', l: 'No scenes yet: make them in GoStream Remote' }], settings.scene ?? 0);
+    const none = (l, msg) => (l && l.length ? l : [{ v: '', l: msg }]);
+    fill('gfxgroup', none(L.gfxGroups, 'No groups yet: make them in Graphics'), settings.group);
+    fill('gfx', none(action === 'gfxcd' ? L.gfxCds : L.gfxLayers, action === 'gfxcd' ? 'No countdowns yet' : 'No graphics yet'), settings.gfx);
+    fill('gfxseq', none(L.gfxSeqs, 'No sequences yet: make them in Graphics'), settings.seq);
+    fill('gfxtarget', L.gfxLists || [{ v: 'rundown', l: 'The rundown' }], settings.target || 'rundown');
+    $('gfxmode').value = settings.mode || 'toggle';
+    $('gfxdir').value = settings.dir || 'next';
     $('kind').value = kind;
     $('mode').value = settings.mode || 'pgm';
     $('label').value = settings.label || '';

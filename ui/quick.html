@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1016">
+<title>Graphics · Quick-fire</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1016;--card:#161a22;--line:#2a2f3a;--text:#e8eaed;--muted:#9aa3ad;--on:#1d9e75;--red:#d8452f}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.3 Inter,Segoe UI,Roboto,Arial,sans-serif}
+header{position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;background:rgba(13,16,22,.95);border-bottom:1px solid var(--line)}
+header h1{font-size:17px;margin:0 auto 0 0}
+button{font:inherit;color:var(--text);background:#1f242d;border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:48px;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.98)}
+button.on{background:var(--on);border-color:#3dbd95;color:#fff}
+button.red{background:var(--red);border-color:#f07a63;color:#fff}
+main{padding:12px;display:flex;flex-direction:column;gap:16px}
+h2{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.grid button{min-height:76px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;gap:4px;font-weight:600}
+.grid button small{font-weight:400;color:inherit;opacity:.8;font-size:12px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.card b{font-size:15px}.big{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+#msg{color:var(--muted);font-size:13px}
+#pin{display:none;padding:30px;text-align:center}#pin input{font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:#1f242d;color:var(--text);width:160px;text-align:center}
+</style>
+</head>
+<body>
+<header><h1>Graphics · Quick-fire</h1><span id="msg"></span><button id="retake" title="Bring back what was just taken off">Bring back</button><button id="hideall" class="red">Hide all</button></header>
+<div id="pin"><p>This booth computer has a PIN.</p><input id="pinin" inputmode="numeric" autocomplete="off" placeholder="PIN"> <button id="pingo">OK</button></div>
+<main id="main"></main>
+<script>
+(function () {
+  'use strict';
+  // big buttons for running graphics live: from a second screen, a tablet or a phone on the floor
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  let pin = '';
+  try { pin = new URLSearchParams(location.hash.slice(1)).get('pin') || sessionStorage.getItem('gsr-pin') || ''; } catch (e) {}
+  let S = null, offset = 0;
+  const cmd = (c) => fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-GSR': '1', 'X-PIN': pin }, body: JSON.stringify(Object.assign({ type: 'gfx' }, c)) }).then((r) => (r.status === 401 ? (askPin(), { ok: false }) : r.json())).then((r) => { if (r && r.ok === false && r.error) { $('msg').textContent = r.error; setTimeout(() => ($('msg').textContent = ''), 4000); } return r; }).catch(() => ({ ok: false }));
+  function askPin() { $('pin').style.display = 'block'; $('main').style.display = 'none'; }
+  $('pingo').onclick = () => { pin = $('pinin').value.trim(); try { sessionStorage.setItem('gsr-pin', pin); } catch (e) {} $('pin').style.display = 'none'; $('main').style.display = ''; connect(); };
+  $('hideall').onclick = () => cmd({ op: 'hideAll' });
+  $('retake').onclick = () => cmd({ op: 'retake' });
+  const two = (n) => String(n).padStart(2, '0');
+  const fmt = (ms) => { const t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60; return h ? h + ':' + two(m) + ':' + two(s) : m + ':' + two(s); };
+  const cdLeft = (c) => (c.mode === 'up' ? (c.running ? Date.now() + offset - c.startAt : c.left) : c.running ? Math.max(0, c.endAt - (Date.now() + offset)) : c.left);
+  function render() {
+    if (!S) return;
+    const L = S.layers.slice().reverse();
+    const groups = [...new Set(L.map((x) => x.group).filter(Boolean))];
+    let h = '';
+    if (groups.length) h += `<section><h2>Groups</h2><div class="grid">${groups.map((g) => { const on = L.filter((x) => x.group === g).every((x) => x.on); return `<button class="${on ? 'on' : ''}" data-grp="${esc(g)}">${esc(g)}<small>${on ? 'On — tap to hide' : 'Tap to show'}</small></button>`; }).join('')}</div></section>`;
+    h += `<section><h2>Graphics</h2><div class="grid">${L.map((x) => `<button class="${x.on ? 'on' : ''}" data-tog="${x.id}">${esc(x.name)}<small>${x.on ? 'On' : 'Off'}${x.group ? ' · ' + esc(x.group) : ''}${x.hotkey ? ' · ' + esc(x.hotkey) : ''}</small></button>`).join('') || '<p>No graphics yet.</p>'}</div></section>`;
+    const cds = L.filter((x) => x.kind === 'countdown' || (x.kind === 'score' && x.cd.seconds));
+    const lists = L.filter((x) => x.items.length && x.listMode !== 'cycle' && ['lower', 'text'].includes(x.kind));
+    const scores = L.filter((x) => x.kind === 'score');
+    if (cds.length || lists.length || scores.length || S.seqs.length || S.rundown.items.length) {
+      h += `<section><h2>Controls</h2><div class="cards">`;
+      if (S.rundown.items.length) { const rd = S.rundown; h += `<div class="card"><b>Rundown</b><span>Now: ${rd.cur >= 0 ? esc(rd.items[rd.cur].name) : '—'} · Next: ${rd.items[rd.cur + 1] ? esc(rd.items[rd.cur + 1].name) : '—'}</span><div class="row"><button data-rd="prev">◀ Previous</button><button class="on" data-rd="next">Next ▶</button></div></div>`; }
+      S.seqs.forEach((s) => (h += `<div class="card"><b>${esc(s.name)}</b><div class="row"><button class="on" data-seq="${s.id}">▶ Run</button></div></div>`));
+      cds.forEach((x) => (h += `<div class="card"><b>${esc(x.name)}</b><span class="big" data-cd="${x.id}">${fmt(cdLeft(x.cd))}</span><div class="row"><button class="on" data-cda="start" data-id="${x.id}">Start</button><button data-cda="pause" data-id="${x.id}">Pause</button><button data-cda="reset" data-id="${x.id}">Reset</button><button data-cda="add" data-s="60" data-id="${x.id}">+1 min</button></div></div>`));
+      lists.forEach((x) => { const it = x.items[x.idx] || {}; h += `<div class="card"><b>${esc(x.name)}</b><span>${x.idx + 1}/${x.items.length}: ${esc(it.a)}${it.b ? ' · ' + esc(it.b) : ''}</span><div class="row"><button data-it="prev" data-id="${x.id}">◀</button><button class="on" data-it="next" data-id="${x.id}">Next ▶</button></div></div>`; });
+      scores.forEach((x) => (h += `<div class="card"><b>${esc(x.score.a)} ${x.score.sa} – ${x.score.sb} ${esc(x.score.b)}</b><div class="row"><button data-sc="a" data-v="1" data-id="${x.id}">${esc(x.score.a)} +1</button><button data-sc="a" data-v="-1" data-id="${x.id}">−1</button><button data-sc="b" data-v="1" data-id="${x.id}">${esc(x.score.b)} +1</button><button data-sc="b" data-v="-1" data-id="${x.id}">−1</button></div></div>`));
+      h += `</div></section>`;
+    }
+    if (S.comments.length) h += `<section><h2>Comments waiting</h2><div class="cards">${S.comments.map((c) => `<div class="card"><b>${esc(c.name)}${c.from ? ' · ' + esc(c.from) : ''}</b><span>${esc(c.text)}</span><div class="row"><button class="on" data-cshow="${c.id}">Show</button><button data-cdel="${c.id}">Remove</button></div></div>`).join('')}</div></section>`;
+    $('main').innerHTML = h;
+  }
+  $('main').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const d = b.dataset;
+    if (d.grp) cmd({ op: 'group', group: d.grp, start: true });
+    else if (d.tog) cmd({ op: 'toggle', id: d.tog, start: true });
+    else if (d.rd) cmd({ op: 'rd', action: d.rd });
+    else if (d.seq) cmd({ op: 'seqRun', id: d.seq });
+    else if (d.cda) cmd({ op: 'cd', id: d.id, action: d.cda, seconds: +d.s || 0 });
+    else if (d.it) cmd({ op: 'item', id: d.id, action: d.it });
+    else if (d.sc) cmd({ op: 'score', id: d.id, team: d.sc, add: +d.v });
+    else if (d.cshow) cmd({ op: 'comment', action: 'show', cid: d.cshow });
+    else if (d.cdel) cmd({ op: 'comment', action: 'remove', cid: d.cdel });
+  });
+  setInterval(() => {
+    if (!S) return;
+    document.querySelectorAll('[data-cd]').forEach((el) => { const x = S.layers.find((l) => l.id === el.dataset.cd); if (x) el.textContent = fmt(cdLeft(x.cd)); });
+  }, 250);
+  let es = null;
+  function connect() {
+    if (es) es.close();
+    es = new EventSource('/api/events' + (pin ? '?pin=' + encodeURIComponent(pin) : ''));
+    es.addEventListener('gfx', (e) => { try { S = JSON.parse(e.data); offset = S.now - Date.now(); render(); } catch (x) {} });
+    es.onerror = () => { fetch('/api/check' + (pin ? '?pin=' + encodeURIComponent(pin) : '')).then((r) => { if (r.status === 401) { es.close(); askPin(); } }).catch(() => {}); };
+  }
+  connect();
+})();
+</script>
+</body>
+</html>

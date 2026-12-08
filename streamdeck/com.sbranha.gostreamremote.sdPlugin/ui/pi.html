@@ -23,7 +23,14 @@
   <p class="hint" data-for="scene">Runs a scene made in GoStream Remote (Scenes panel): layout, preview source, camera preset, follow, lower third, DSK and CUT/AUTO in one press.</p>
   <div class="row" data-for="mslayout"><label for="layout">Layout</label><select id="layout" data-setting="layout"></select></div>
   <p class="hint" data-for="mslayout">Arranges the Multi Source windows. Saved layouts come from GoStream Remote’s Multi Source panel.</p>
-  <div class="row" data-for="preview program key campreset mslayout scene"><label for="label">Key name</label><input type="text" id="label" data-setting="label" maxlength="20" placeholder="(automatic)"></div>
+  <div class="row" data-for="gfxgroup"><label for="gfxgroup">Group</label><select id="gfxgroup" data-setting="group"></select></div>
+  <p class="hint" data-for="gfxgroup">Press once to show every graphic in the group, press again to hide them. Make groups in GoStream Remote: Graphics, tick graphics, Put in group.</p>
+  <div class="row" data-for="gfxtoggle gfxcd"><label for="gfx">Graphic</label><select id="gfx" data-setting="gfx"></select></div>
+  <div class="row" data-for="gfxcd"><label for="gfxmode">Button</label><select id="gfxmode" data-setting="mode"><option value="toggle">Start / pause</option><option value="start">Start</option><option value="pause">Pause</option><option value="reset">Reset</option><option value="add">+1 minute</option></select></div>
+  <div class="row" data-for="gfxseq"><label for="gfxseq">Sequence</label><select id="gfxseq" data-setting="seq"></select></div>
+  <div class="row" data-for="gfxnext"><label for="gfxtarget">Next in</label><select id="gfxtarget" data-setting="target"></select></div>
+  <div class="row" data-for="gfxnext"><label for="gfxdir">Button</label><select id="gfxdir" data-setting="dir"><option value="next">Next</option><option value="prev">Previous</option></select></div>
+  <div class="row" data-for="preview program key campreset mslayout scene gfxgroup gfxtoggle gfxseq"><label for="label">Key name</label><input type="text" id="label" data-setting="label" maxlength="20" placeholder="(automatic)"></div>
 
   <details>
     <summary>Booth computer</summary>

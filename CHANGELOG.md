@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.8.0 (test build) — the big Graphics build
+- **Build your own:** separate rounded corners for each corner (or link all four), gradients, outline, frosted glass, slanted edges, label tabs, a second line in its own block, logo tiles and round headshots, text outline/glow/shadow, CAPITALS, letter spacing, long text that shrinks to fit; turn, flip, see-through, lock; copy and paste a style; pick several graphics and line them up; centre lines and snapping; Undo.
+- **New graphics:** news ticker (label box, speed, clock and temperature at the end, edit while it runs), shapes and icons, emoji stickers, QR codes, polls, scoreboard (+1 buttons, game clock), weather (Open-Meteo, no sign-up).
+- **Countdowns:** full screen with a picture or video behind, count down to a time of day, timer that counts up, layouts (numbers, progress ring, flip tiles, progress bar), last 10 seconds turn red and pulse, hold at 0:00 then leave with the transition.
+- **Clocks:** box, time with date, analog dial.
+- **Lists:** names list with Next / Previous on one lower third, sermon points that build up, lyrics / caption lines, social handles and sponsor logos that take turns; import from CSV or Excel, or read a Google Sheet.
+- **Moving pictures:** GIF, animated PNG/WebP and see-through WebM; video loops behind any box, full-screen page or countdown, used straight from the booth computer (Browse this computer…) or uploaded (up to 1 GB).
+- **Motion:** spin, pulse, bounce, float, wiggle, shimmer, glow, breathe, fly across (stack them); waving flag, ripple, heat shimmer; 3D: wrap around a can, globe, coin flip, card turn, cube, 3D tilt; new transitions (pop, blur, type in, slide down) and speed.
+- **Templates:** a Templates row under the preview (12 lower thirds, clocks, countdowns, text and show screens, extras), show packages (Church Sunday, Daily podcast, News show, Sports), looks (Clean, Bold, Neon, Elegant, Sports) and a brand kit (colours, font, logo — change one, every graphic follows). First-time setup.
+- **Running the show:** quick-fire panel (pop-out window or phone), host view for a tablet (show timer with wrap-up warning, rundown, comments), keys F1–F12 / 0–9, Edit off air (changes wait for Update), auto-hide (lower thirds leave after 6 s), Bring back, rundown with Next, sequences (show / wait / hide…), repeat every N minutes, show at a time of day, viewer comment queue, second graphics page, live view and a light that says the graphics page is connected.
+- **Stream Deck:** Graphics group (press to show, press again to hide, lit while on), single graphic, countdown, sequence, Next in the rundown or a list.
+- **Switcher:** take graphics off on fade to black; show a name the first time a camera goes to program.
+- **Save and share:** show files, export / import a graphics package.
+- Fonts that come with the app (SIL Open Font License): Inter, Montserrat, Poppins, Roboto, Open Sans, DM Sans, Source Sans 3, Fira Sans, Anton, Archivo Black, Bitter, Lora, Crimson Text, Comic Relief.
+
 ## 1.7.8 (test build)
 - Graphics: choose which corners are rounded (tick top left, top right, bottom left, bottom right, or press All / Right side only / Left side only / Top only), so the side with the accent bar can stay square.
 
