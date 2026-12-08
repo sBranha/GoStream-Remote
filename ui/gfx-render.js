@@ -97,6 +97,9 @@
         txt = row.querySelector('.gx-txt'),
         l1 = row.querySelector('.gx-l1'),
         l2 = row.querySelector('.gx-l2');
+      box.style.flex = S.fill ? '1 1 auto' : '';
+      box.style.width = S.fill ? '100%' : '';
+      txt.style.flex = S.fill ? '1 1 auto' : '';
       box.style.background = rgba(S.bg, S.bgAlpha);
       box.style.borderRadius = S.radius + 'px';
       bar.style.width = S.accentW + 'px';

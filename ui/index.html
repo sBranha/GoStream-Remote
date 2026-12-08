@@ -1552,6 +1552,10 @@ function gfxEditor(){const ed=$('gfxed');if(!ed||!gfxState)return;const L=gfxFin
  let h=`<div class="rrow"><button class="gbig ${L.on?'on-red':'on-green'}" data-gtog="${L.id}">${L.on?'Hide':'Show'}</button><button data-gdup="${L.id}">Duplicate</button><button data-gdel="${L.id}">Delete</button></div>`;
  h+=f('Name',`<input type="text" data-gk="name" value="${esc(L.name)}">`);
  if(k==='lower'||k==='text'||k==='full'){h+=f(k==='lower'?'Name / top line':'Top line',`<input type="text" data-gk="text.line1" value="${esc(L.text.line1)}">`)+f(k==='lower'?'Title / second line':'Second line',`<input type="text" data-gk="text.line2" value="${esc(L.text.line2)}">`)}
+ if(boxy||k==='full'){h+=`<div class="gsec">Colors</div><div class="g2">${txt?f(k==='countdown'?'Numbers':'Text',col('style.color',S.color)):''}${txt?f(k==='countdown'?'Label':'Line 2',col('style.color2',S.color2)):''}</div><div class="g2">${f(k==='full'?'Background':'Box',col('style.bg',S.bg))}${f('See-through',`<input type="range" data-gk="style.bgAlpha" min="0" max="1" step="0.05" value="${S.bgAlpha}">`)}</div>`;
+  if(k==='lower'||k==='text')h+=`<div class="g2">${f('Accent bar',col('style.accent',S.accent))}${f('Bar width',num('style.accentW',S.accentW,0,80))}</div>`;
+  if(k!=='full'&&k!=='image')h+=chk('style.fill',S.fill,'Box fills the whole width of its frame')+`<div class="rrow"><button data-gfull="1">Full width (edge to edge)</button></div>`;
+  h+=`<div class="g2">${f('Corners',num('style.radius',S.radius,0,200))}${f('Padding',num('style.pad',S.pad,0,300))}</div>`}
  if(k==='countdown'){h+=`<div class="gsec">Countdown</div>`+f('Counts',`<select data-gk="cd.mode">${gfxOpt([['down','Down to zero'],['up','Up (timer)']],L.cd.mode)}</select>`)+
   `<div class="rrow"><input type="number" id="gcdm" value="${Math.floor(L.cd.seconds/60)}" min="0" max="999" style="width:80px" aria-label="Minutes"> min <input type="number" id="gcds" value="${L.cd.seconds%60}" min="0" max="59" style="width:70px" aria-label="Seconds"> s <button data-gcd="set">Set</button></div>
   <div class="rrow"><button class="on-green" data-gcd="start">Start</button><button data-gcd="pause">Pause</button><button data-gcd="reset">Reset</button><button data-gcd="add" data-gsec="60">+1 min</button><button data-gcd="add" data-gsec="-60">−1 min</button></div><p class="hint" id="gcdleft" style="margin:0"><b id="gfxcdleft"></b></p>`+
@@ -1560,12 +1564,8 @@ function gfxEditor(){const ed=$('gfxed');if(!ed||!gfxState)return;const L=gfxFin
  if(k==='image'||k==='full'||k==='lower'){h+=`<div class="gsec">${k==='lower'?'Logo (optional)':k==='full'?'Background picture (optional)':'Picture'}</div>`+f('Picture',`<select data-gk="image">${gfxOpt(imgs,L.image)}</select>`)+`<div class="rrow"><button data-gimg="1">Upload picture…</button>${L.image?'<button data-gimgdel="'+esc(L.image)+'">Remove from library</button>':''}</div>`;
   if(k!=='lower')h+=f('Fit',`<select data-gk="fit">${gfxOpt([['contain','Whole picture'],['cover','Fill (crop edges)'],['fill','Stretch']],L.fit)}</select>`)}
  if(txt){h+=`<div class="gsec">Text</div>`+f('Font',`<select data-gk="style.font">${gfxOpt(fonts,S.font)}</select>`)+`<div class="rrow"><button data-gfont="1">Upload font…</button></div>`+
-  `<div class="g2">${f('Size',num('style.size',S.size,8,400))}${f('Color',col('style.color',S.color))}</div>`+
-  `<div class="g2">${f(k==='countdown'?'Label size':'Line 2 size',num('style.size2',S.size2,8,300))}${f(k==='countdown'?'Label color':'Line 2 color',col('style.color2',S.color2))}</div>`+
+  `<div class="g2">${f('Size',num('style.size',S.size,8,400))}${f(k==='countdown'?'Label size':'Line 2 size',num('style.size2',S.size2,8,300))}</div>`+
   f('Align',`<select data-gk="style.align">${gfxOpt([['left','Left'],['center','Center'],['right','Right']],S.align)}</select>`)+chk('style.bold',S.bold,'Bold')+chk('style.shadow',S.shadow,'Shadow')}
- if(boxy||k==='full'){h+=`<div class="gsec">${k==='full'?'Background':'Box'}</div><div class="g2">${f('Color',col('style.bg',S.bg))}${f('See-through',`<input type="range" data-gk="style.bgAlpha" min="0" max="1" step="0.05" value="${S.bgAlpha}">`)}</div>`;
-  if(k==='lower'||k==='text')h+=`<div class="g2">${f('Accent bar',col('style.accent',S.accent))}${f('Bar width',num('style.accentW',S.accentW,0,80))}</div>`;
-  h+=`<div class="g2">${f('Corners',num('style.radius',S.radius,0,200))}${f('Padding',num('style.pad',S.pad,0,300))}</div>`}
  h+=`<div class="gsec">Animation and place</div>`+f('Comes in',`<select data-gk="anim">${gfxOpt(GFX_ANIMS,L.anim)}</select>`)+
   `<div class="g2">${f('X',num('x',L.x,-1920,3840))}${f('Y',num('y',L.y,-1080,2160))}</div><div class="g2">${f('Width',num('w',L.w,10,7680))}${k==='image'||k==='full'?f('Height',num('h',L.h,10,4320)):''}</div><p class="hint" style="margin:0">Drag on the preview to move; drag the corner dot to resize (hold Shift for fine steps).</p>`;
  ed.innerHTML=h;gfxLive()}
@@ -1581,12 +1581,12 @@ function gfxRender(){let d=$('gfxdlg');if(!gfxOpen){if(d)d.remove();gfxView=null
   new ResizeObserver(gfxFit).observe($('gfxprev'))}
  const urls=gfxUrls(),bg=(gfxState&&gfxState.page&&gfxState.page.bg)||'green';
  $('gfxout').innerHTML=`<span class="hint">Switcher web page address:</span><b style="user-select:all">${esc(urls[0])}</b><button data-gsend="${esc(urls[0])}" ${sw&&sw.real?'':'title="Connect to the switcher first"'}>Send to switcher</button><a href="${esc(urls[0].replace(/^http:\/\/[^/]+/,location.origin))}" target="_blank" rel="noopener">Open in browser</a>
-  <span class="hint" style="margin-left:auto">Behind the graphics:</span><select data-gpage="bg">${gfxOpt([['green','Green (key it out)'],['blue','Blue (key it out)'],['black','Black'],['transparent','Transparent (OBS / vMix)']],bg)}</select>`;
+  <span class="hint" style="margin-left:auto">Behind the graphics:</span><select data-gpage="bg">${gfxOpt([['green','Green (key it out)'],['blue','Blue (key it out)'],['black','Black'],['transparent','Transparent (OBS / vMix)'],['custom','Pick a color…']],bg)}</select>${bg==='custom'?`<input type="color" data-gpage="key" value="${esc((gfxState&&gfxState.page&&gfxState.page.key)||'#00b140')}" title="Color behind the graphics">`:''}`;
  $('gfxmsg').textContent=gfxMsg;
  if(gfxState){gfxView.update(gfxDragApply(gfxState));if(gfxSel&&!gfxFind(gfxSel))gfxSel=null;gfxView.select(gfxSel)}
  gfxList();gfxEditor();gfxFit()}
 function gfxPath(L,key,val){const parts=key.split('.'),patch={};let o=patch;parts.forEach((p,i)=>{if(i===parts.length-1)o[p]=val;else o=o[p]={}});return patch}
-function gfxInput(e){const t=e.target;if(t.dataset.gpage){gfxCmd({op:'page',page:{bg:t.value}});return}
+function gfxInput(e){const t=e.target;if(t.dataset.gpage){if(e.type==='input')return;gfxCmd({op:'page',page:{[t.dataset.gpage]:t.value}});return}
  const key=t.dataset.gk;if(!key||!gfxSel)return;if(e.type==='input'&&(t.type==='checkbox'||t.tagName==='SELECT'))return;
  let v=t.type==='checkbox'?t.checked:t.type==='number'||t.type==='range'?+t.value:t.value;
  if(t.type==='number'&&!Number.isFinite(v))return;
@@ -1598,6 +1598,7 @@ function gfxClick(e){const b=e.target.closest('button,[data-gsel]');if(!b)return
  if(ds.gsel){gfxSel=ds.gsel;gfxView&&gfxView.select(gfxSel);gfxList();gfxEditor();gfxHandle();return}
  if(ds.gadd){gfxCmd({op:'add',kind:ds.gadd}).then(r=>{if(r&&r.ok){gfxSel=r.id;setTimeout(gfxRender,60)}});return}
  if(ds.gall){gfxCmd({op:'hideAll'});return}
+ if(ds.gfull&&gfxSel){gfxPatch(gfxSel,{x:0,w:1920,style:{fill:true}},true);setTimeout(gfxRender,60);return}
  if(ds.gdup){gfxCmd({op:'duplicate',id:ds.gdup}).then(r=>{if(r&&r.ok){gfxSel=r.id;setTimeout(gfxRender,60)}});return}
  if(ds.gdel){const L=gfxFind(ds.gdel);if(L&&confirm('Delete “'+L.name+'”?'))gfxCmd({op:'remove',id:ds.gdel});return}
  if(ds.gcd){const a=ds.gcd;if(a==='set'){const m=+($('gcdm')||{}).value||0,s=+($('gcds')||{}).value||0;gfxCmd({op:'cd',id:gfxSel,action:'set',seconds:m*60+s})}else gfxCmd({op:'cd',id:gfxSel,action:a,seconds:+ds.gsec||0});return}

@@ -1,3 +1,3 @@
-GoStream Remote 1.7.2 (test build)
+GoStream Remote 1.7.3 (test build)
 
-**New in 1.7.2:** Graphics: design lower thirds, text, a clock, countdowns, logos and full-screen pages, show and hide them live, and put them on the switcher through its web page input (http://<booth computer>:8733/graphics). Also includes 1.7.1 (recordings on the four-input Duet).
+**New in 1.7.3:** Graphics lower thirds can run edge to edge in any colour (Full width button), all colours are together in one Colors section, and you can pick any colour behind the graphics. Includes 1.7.2 (Graphics) and 1.7.1 (Duet recordings).

@@ -32,7 +32,7 @@ function defaults(kind) {
     kind,
     on: false,
     anim: kind === 'lower' ? 'slide-left' : 'fade',
-    style: { font: FONTS[0], size: 54, color: '#ffffff', size2: 32, color2: '#fac775', bg: '#0c0f16', bgAlpha: 0.88, accent: '#ef9f27', accentW: 10, radius: 0, pad: 22, align: 'left', bold: true, shadow: false },
+    style: { font: FONTS[0], size: 54, color: '#ffffff', size2: 32, color2: '#fac775', bg: '#0c0f16', bgAlpha: 0.88, accent: '#ef9f27', accentW: 10, radius: 0, pad: 22, align: 'left', bold: true, shadow: false, fill: false },
     text: { line1: '', line2: '' },
     image: '',
     fit: 'contain',
@@ -76,6 +76,7 @@ function clean(layer, patch) {
   if ('align' in s) S.align = pick(s.align, ['left', 'center', 'right'], S.align);
   if ('bold' in s) S.bold = !!s.bold;
   if ('shadow' in s) S.shadow = !!s.shadow;
+  if ('fill' in s) S.fill = !!s.fill;
   const t = p.text || {};
   if ('line1' in t) L.text.line1 = str(t.line1, 300);
   if ('line2' in t) L.text.line2 = str(t.line2, 300);

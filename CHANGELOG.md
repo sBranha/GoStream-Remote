@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.3 (test build)
+- Graphics: a lower third (or text, clock, countdown) can now run edge to edge. "Box fills the whole width of its frame" stretches the box to its frame, and "Full width (edge to edge)" does that and spans the whole screen in one click.
+- Graphics: a Colors section near the top of each graphic — text, second line, box, accent bar — so every colour is in one place.
+- Graphics: "Behind the graphics" can be any colour you pick.
+
 ## 1.7.2 (test build)
 - Graphics (new, top bar → Graphics): design and run your own graphics for the switcher's web page input. Lower thirds (two lines, accent bar, optional logo), text, clock (12/24 h, seconds, date), countdowns (down to zero or counting up; start, pause, reset, ±1 min, label, text at zero, hide at zero), logos/images and full-screen pages (colour or picture with title). Each graphic has its own Show/Hide and comes in with slide, fade or wipe; several can be on at once.
 - Designer: live preview of the 1920×1080 page; drag graphics to move, drag the corner dot to resize; font (or upload your own TTF/OTF/WOFF), sizes, colours, box colour and see-through, accent bar, corners, padding, alignment, shadow; upload PNG/JPEG/WebP/GIF pictures.
