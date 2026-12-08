@@ -391,3 +391,21 @@ test('1.8.1: graphics pages get only drawing data; linked files that change or v
   assert.strictEqual(g.view().problems.reports[0].msg, 'could not play the video');
   g.stop();
 });
+
+test('1.8.2: delete many graphics at once, keep locked ones, one Undo brings them back', () => {
+  const d = tmp();
+  const g = createGraphics({ file: path.join(d, 'g.json'), dir: path.join(d, 'img') });
+  const ids = Array.from({ length: 6 }, (_, i) => g.command({ op: 'add', kind: 'text', patch: { name: 'T' + i } }).id);
+  g.command({ op: 'update', id: ids[1], patch: { locked: true } });
+  g.command({ op: 'show', id: ids[2] });
+  const r = g.command({ op: 'removeMany', ids: [ids[0], ids[1], ids[2], ids[3], 'nope'] });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.removed, 3);
+  assert.deepStrictEqual(g.view().layers.map((x) => x.id), [ids[1], ids[4], ids[5]]);
+  assert.strictEqual(g.command({ op: 'removeMany', ids: [] }).ok, false);
+  g.command({ op: 'undo' });
+  assert.strictEqual(g.view().layers.length, 6);
+  g.stop();
+  const saved = JSON.parse(fs.readFileSync(path.join(d, 'g.json'), 'utf8'));
+  assert.strictEqual(saved.layers.length, 6);
+});

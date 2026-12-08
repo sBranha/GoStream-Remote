@@ -64,10 +64,19 @@ function saveSettings() {
 }
 
 // ---------- windows ----------
+// The app's own pages that may open in the computer's browser (only on this app's port, no other path).
+function ownPage(url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost') &&
+      String(u.port) === String(activePort || settings.port || DEFAULT_PORT) && ['/graphics', '/quick', '/host', '/program'].includes(u.pathname);
+  } catch { return false; }
+}
 function guardWindow(w) {
   w.on('page-title-updated', (e) => e.preventDefault());
   w.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url) && !/^http:\/\/(127\.0\.0\.1|localhost)/.test(url)) shell.openExternal(url);
+    else if (ownPage(url)) shell.openExternal(url); // "Open in browser" for the graphics page, second page, quick-fire, host view
     return { action: 'deny' };
   });
   w.webContents.on('will-navigate', (e, url) => {

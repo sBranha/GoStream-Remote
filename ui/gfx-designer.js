@@ -270,12 +270,15 @@ function gfxList() {
   const gk = gfxState.page.groupKeys || {};
   let h = groups.map((g) => {
     const ls = all.filter((L) => L.group === g), on = ls.every((L) => L.on);
-    return `<div class="gfxgrp"><div class="gfxgh"><span class="gname"><i class="ti ti-stack-2" aria-hidden="true"></i> ${esc(g)}${gk[g] ? ` <kbd>${esc(gk[g])}</kbd>` : ''}</span><button class="${on ? 'on-red' : 'on-green'}" data-ggrp="${esc(g)}" data-gon="${on ? 0 : 1}">${on ? 'Hide group' : 'Show group'}</button></div>${ls.map(row).join('')}</div>`;
+    const allT = ls.every((L) => gfxMsel.has(L.id));
+    return `<div class="gfxgrp"><div class="gfxgh"><input type="checkbox" class="gtick" data-gckgrp="${esc(g)}" ${allT ? 'checked' : ''} aria-label="Pick the whole ${esc(g)} group" title="Pick the whole group"><span class="gname"><i class="ti ti-stack-2" aria-hidden="true"></i> ${esc(g)}${gk[g] ? ` <kbd>${esc(gk[g])}</kbd>` : ''}</span><button class="${on ? 'on-red' : 'on-green'}" data-ggrp="${esc(g)}" data-gon="${on ? 0 : 1}">${on ? 'Hide group' : 'Show group'}</button></div>${ls.map(row).join('')}</div>`;
   }).join('');
   h += all.filter((L) => !L.group).map(row).join('');
   const n = gfxMsel.size;
-  const top = all.length ? (n ? `<div class="gfxgbar"><b>${n} picked</b><input type="text" id="gfxgname" list="gfxgroups2" placeholder="Group name" value="${esc(gfxGName != null ? gfxGName : groups[0] || '')}"><datalist id="gfxgroups2">${groups.map((g) => `<option value="${esc(g)}">`).join('')}</datalist><div class="rrow"><button class="on-green" data-a="groupit">Put in group</button><button data-a="ungroup">Take out of group</button><button data-a="untick">Clear</button></div></div>` : `<p class="hint" style="margin:0 0 6px">Tick graphics (or Ctrl-click them in the preview) to group them, line them up or paste a style.</p>`) : '';
-  ul.innerHTML = top + h || '<p class="hint">Add a graphic or pick a template to start.</p>';
+  const top = all.length ? (n ? `<div class="gfxgbar"><b>${n} picked</b><input type="text" id="gfxgname" list="gfxgroups2" placeholder="Group name" value="${esc(gfxGName != null ? gfxGName : groups[0] || '')}"><datalist id="gfxgroups2">${groups.map((g) => `<option value="${esc(g)}">`).join('')}</datalist><div class="rrow"><button class="on-green" data-a="groupit">Put in group</button><button data-a="ungroup">Take out of group</button><button data-a="untick">Clear</button><button class="on-red" data-a="delpicked">Delete ${n}</button></div></div>` : `<p class="hint" style="margin:0 0 6px">Tick graphics (or Ctrl-click them in the preview) to group them, line them up, paste a style or delete them.</p>`) : '';
+  const allOn = all.length && all.every((L) => gfxMsel.has(L.id));
+  const tickAll = all.length ? `<label class="gfxtickall"><input type="checkbox" data-a="tickall" ${allOn ? 'checked' : ''}> Tick all (${all.length})</label>` : '';
+  ul.innerHTML = (all.length ? `<div class="gfxsticky">${tickAll}${top}</div>` : '') + h || '<p class="hint">Add a graphic or pick a template to start.</p>';
 }
 
 /* ---------- the editor for the picked graphic ---------- */
@@ -828,6 +831,8 @@ async function gfxReadXlsx(buf) {
 function gfxClick(e) {
   const tgt = e.target;
   if (tgt.dataset && tgt.dataset.gck) { e.stopPropagation(); const id = tgt.dataset.gck; if (tgt.checked) gfxMsel.add(id); else gfxMsel.delete(id); if (gfxView) gfxView.select(gfxSel, gfxMsel); gfxList(); gfxTools(); return; }
+  if (tgt.dataset && tgt.dataset.gckgrp != null) { e.stopPropagation(); const ids = gfxState.layers.filter((x) => x.group === tgt.dataset.gckgrp).map((x) => x.id); ids.forEach((id) => tgt.checked ? gfxMsel.add(id) : gfxMsel.delete(id)); if (gfxView) gfxView.select(gfxSel, gfxMsel); gfxList(); gfxTools(); return; }
+  if (tgt.dataset && tgt.dataset.a === 'tickall') { e.stopPropagation(); const ids = gfxState.layers.map((x) => x.id); if (tgt.checked) ids.forEach((id) => gfxMsel.add(id)); else gfxMsel.clear(); if (gfxView) gfxView.select(gfxSel, gfxMsel); gfxList(); gfxTools(); return; }
   if (tgt.id === 'gfxgname' || (tgt.tagName === 'INPUT' && tgt.type !== 'checkbox' && tgt.type !== 'radio') || tgt.tagName === 'SELECT' || tgt.tagName === 'TEXTAREA') return;
   const b = tgt.closest('button,[data-gsel]');
   if (!b) return;
@@ -875,6 +880,20 @@ function gfxClick(e) {
       if (a === 'groupit' && !name) { gfxMsg = 'Type a group name first.'; gfxHead(); break; }
       gfxCmd({ op: 'updateMany', list: [...gfxMsel].map((id) => ({ id, patch: { group: name } })) });
       gfxMsel.clear(); gfxGName = null; gfxMsg = ''; break;
+    }
+    case 'delpicked': {
+      const picked = gfxState.layers.filter((x) => gfxMsel.has(x.id));
+      if (!picked.length) break;
+      const locked = picked.filter((x) => x.locked).length, live = picked.filter((x) => x.on).length;
+      const msg = 'Delete ' + picked.length + ' graphic' + (picked.length > 1 ? 's' : '') + '?' +
+        (live ? '\n\n' + live + ' of them ' + (live > 1 ? 'are' : 'is') + ' ON AIR and will disappear now.' : '') +
+        (locked ? '\n\n' + locked + ' locked one' + (locked > 1 ? 's are' : ' is') + ' kept.' : '') +
+        '\n\nUndo brings them back.';
+      if (!confirm(msg)) break;
+      gfxCmd({ op: 'removeMany', ids: picked.map((x) => x.id) });
+      picked.forEach((x) => { gfxMsel.delete(x.id); delete gfxDrafts[x.id]; });
+      if (picked.some((x) => x.id === gfxSel && !x.locked)) gfxSel = null;
+      gfxMsg = ''; break;
     }
     case 'untick': gfxMsel.clear(); gfxGName = null; gfxView && gfxView.select(gfxSel, gfxMsel); gfxList(); gfxTools(); break;
     case 'fullwidth': if (L) { gfxPatch(L.id, { x: 0, w: 1920, style: { fill: true } }, true); setTimeout(gfxRender, 60); } break;
@@ -959,7 +978,7 @@ document.addEventListener('keydown', (e) => {
 .gfxrow .gtick{width:20px;height:20px;flex:none;margin:0 2px 0 0;accent-color:#378add}
 .gfxrow kbd,.gfxgh kbd,.gitem kbd{font-size:10px;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--muted,#9aa3ae)}
 .gdraft{font-style:normal;font-size:11px;color:#f5b942}
-.gfxgbar{border:1px solid #378add;border-radius:12px;padding:8px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px}.gfxgbar input[type=text]{width:100%;box-sizing:border-box;flex:none;height:38px;min-height:38px}.gfxgbar .rrow{flex-wrap:wrap;gap:6px}
+.gfxsticky{position:sticky;top:0;z-index:5;background:var(--panel);padding-top:4px;box-shadow:0 -40px 0 var(--panel),0 6px 8px -6px rgba(0,0,0,.5)}.gfxtickall{display:flex;align-items:center;gap:8px;font-size:14px;margin:0 0 6px 4px;cursor:pointer}.gfxtickall input{width:20px;height:20px}.gfxgh .gtick{margin-right:6px}.gfxgbar{border:1px solid #378add;border-radius:12px;padding:8px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px}.gfxgbar input[type=text]{width:100%;box-sizing:border-box;flex:none;height:38px;min-height:38px}.gfxgbar .rrow{flex-wrap:wrap;gap:6px}
 .gfxgrp{border:1px solid var(--line);border-radius:12px;padding:6px;margin-bottom:8px;background:rgba(255,255,255,.02)}
 .gfxgh{display:flex;align-items:center;gap:8px;padding:2px 2px 6px}.gfxgh .gname{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gfxgh button{flex:none}
 #gfxprev{position:relative;width:100%;border-radius:10px;overflow:hidden;background:#1c1f26 repeating-conic-gradient(#20242c 0 25%,#181b21 0 50%) 0 0/40px 40px;border:1px solid var(--line)}

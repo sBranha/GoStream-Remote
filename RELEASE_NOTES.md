@@ -1,3 +1,3 @@
-GoStream Remote 1.8.1 (test build)
+GoStream Remote 1.8.2 (test build)
 
-**New in 1.8.1:** CLEAR ALL with paused automation (also on fade to black), sequence pause/resume/stop, auto-hide that survives a restart, ZIP export, sleeping hidden videos, a private-data-free graphics page feed, linked-file change detection, and problem reports from the graphics page. Includes 1.8.0.
+**New in 1.8.2:** delete many graphics at once (Tick all, tick a whole group, Delete with one Undo), the picked bar stays in view, and Open in browser / Second page / Quick-fire panel / Host view now open in your browser. Includes 1.8.1.

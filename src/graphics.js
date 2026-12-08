@@ -397,10 +397,9 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
   let saveTimer = null;
   let saveError = '';
   const reports = []; // problems the graphics pages told us about (a file that would not load…)
-  const save = () => {
-    if (!file) return;
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
+  let savePending = false;
+  const writeNow = () => {
+      savePending = false;
       try {
         const tmp = file + '.tmp';
         fs.writeFileSync(tmp, JSON.stringify(data, null, 1));
@@ -415,7 +414,12 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
         saveError = 'Could not save the graphics on the booth computer (' + (e.code || e.message) + '). Changes are kept until the app closes.';
         if (was !== saveError) broadcast('gfx', view());
       }
-    }, 300);
+  };
+  const save = () => {
+    if (!file) return;
+    clearTimeout(saveTimer);
+    savePending = true;
+    saveTimer = setTimeout(writeNow, 300);
     if (saveTimer.unref) saveTimer.unref();
   };
   // what the app's own screens get (behind the PIN): everything except where linked files are on disk
@@ -812,6 +816,15 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
         data.layers.splice(data.layers.indexOf(L), 1);
         changed();
         return { ok: true };
+      case 'removeMany': {
+        const ids = new Set((Array.isArray(cmd.ids) ? cmd.ids : []).map(String));
+        const gone = data.layers.filter((x) => ids.has(x.id) && !x.locked);
+        if (!gone.length) return { ok: false, error: ids.size ? 'Those graphics are locked or already gone.' : 'Nothing picked.' };
+        snap();
+        data.layers = data.layers.filter((x) => !gone.includes(x));
+        changed();
+        return { ok: true, removed: gone.length, kept: ids.size - gone.length };
+      }
       case 'show':
       case 'hide':
       case 'toggle': {
@@ -1284,6 +1297,8 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     namedOnce.clear();
   }
   function stop() {
+    // write anything still waiting, so a change made just before the app closes is kept
+    if (savePending) { clearTimeout(saveTimer); writeNow(); }
     clearInterval(tick);
     clearInterval(sheetTick);
     clearInterval(wTick);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.2 (test build) — clean-up and fixes
+- **Delete many graphics at once:** "Tick all" at the top of the Graphics list, a tick on each group to pick the whole group, and a red **Delete** button. It asks first, says if any are on air, keeps locked graphics, and one **Undo** brings them all back.
+- The picked bar (Put in group, Clear, Delete) stays at the top of the list while you scroll.
+- **Fixed:** Open in browser, Second page, Quick-fire panel and Host view did nothing in the desktop app. They now open in your web browser.
+- **Fixed:** a change made in the last moment before closing the app could be lost; it is now saved on close.
+
 ## 1.8.1 (test build) — reliability and live safety
 - **CLEAR ALL** (Graphics window, quick-fire panel, new Stream Deck key): every graphic off, running sequences stopped, and sequences, repeats, schedules and camera names paused until **Resume**. The operator can still show graphics by hand.
 - **Fade to black** (with "take graphics off" on) now does the same, so a running sequence can't bring a graphic back after you fade out.
