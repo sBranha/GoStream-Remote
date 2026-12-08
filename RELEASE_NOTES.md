@@ -1,11 +1,6 @@
-GoStream Remote 1.6.5 (test build)
+GoStream Remote 1.7.0
 
-**New in 1.6.5:** FTB fades sound works: Fade to black pulls the sound down, and coming back brings it back up.
+**What's new in 1.7.0**
 
-**1.6.4:** buttons and controls stay inside their own panel when the screen is squeezed.
-
-**1.6.3:** FTB fades sound fixed (1.6.2 had on and off reversed).
-
-**1.6.2:** "FTB fades sound" toggle next to Fade to black: fading to black also pulls the sound down.
-
-**1.6.1:** view-only Program page with sound for a phone on the church Wi-Fi: http://<booth computer>:8733/program
+- **Fade to black takes the sound down too:** turn on 🔊 FTB fades sound next to Fade to black, and the sound slides down with the picture and comes back up when you come back. It works no matter where FTB is pressed (the app, a phone, the Stream Deck or the switcher itself) while the app is open on the booth computer.
+- **Everything stays in its own box:** when the window or a column gets narrow, the buttons and sliders shrink and wrap to fit instead of spilling outside their panel.

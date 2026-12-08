@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.0
+Public release; includes the 1.6.1–1.6.5 test builds below.
+
+**What's new in 1.7.0**
+
+- **Fade to black takes the sound down too:** turn on 🔊 FTB fades sound next to Fade to black, and the sound slides down with the picture and comes back up when you come back. It works no matter where FTB is pressed (the app, a phone, the Stream Deck or the switcher itself) while the app is open on the booth computer.
+- **Everything stays in its own box:** when the window or a column gets narrow, the buttons and sliders shrink and wrap to fit instead of spilling outside their panel.
+
 ## 1.6.5 (test build)
 - FTB fades sound is done by the app now (the switcher's own FTB AFV setting didn't fade the sound): when the program goes to black, from any screen, the Stream Deck or the switcher's button, the booth computer slides the main sound down over the FTB time and brings each channel back to its own level when the picture comes back. Main sound = the PGM/Program/Master channel if the mixer lists one, otherwise every mixer channel. The On/Off setting is shared by all screens.
 
