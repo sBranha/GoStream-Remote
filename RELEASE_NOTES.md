@@ -1,3 +1,3 @@
-GoStream Remote 1.7.3 (test build)
+GoStream Remote 1.7.4 (test build)
 
-**New in 1.7.3:** Graphics lower thirds can run edge to edge in any colour (Full width button), all colours are together in one Colors section, and you can pick any colour behind the graphics. Includes 1.7.2 (Graphics) and 1.7.1 (Duet recordings).
+**New in 1.7.4:** Graphics can have a picture behind a lower third (a guest church's banner with their logo on top). Includes 1.7.3 (full-width lower thirds, colors), 1.7.2 (Graphics) and 1.7.1 (Duet recordings).

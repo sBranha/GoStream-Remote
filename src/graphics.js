@@ -35,6 +35,8 @@ function defaults(kind) {
     style: { font: FONTS[0], size: 54, color: '#ffffff', size2: 32, color2: '#fac775', bg: '#0c0f16', bgAlpha: 0.88, accent: '#ef9f27', accentW: 10, radius: 0, pad: 22, align: 'left', bold: true, shadow: false, fill: false },
     text: { line1: '', line2: '' },
     image: '',
+    bgImage: '',
+    bgFit: 'cover',
     fit: 'contain',
     clock: { h24: false, seconds: false, date: false },
     cd: { mode: 'down', seconds: 300, running: false, endAt: 0, startAt: 0, left: 300000, label: '', zeroText: '', hideAtZero: false },
@@ -59,6 +61,8 @@ function clean(layer, patch) {
   if ('h' in p) L.h = Math.round(num(p.h, 10, 4 * H, L.h));
   if ('anim' in p) L.anim = pick(p.anim, ANIMS, L.anim);
   if ('image' in p) L.image = /^[a-f0-9]{16}\.(png|jpg|webp|gif)$/.test(String(p.image)) || p.image === '' ? String(p.image) : L.image;
+  if ('bgImage' in p) L.bgImage = /^[a-f0-9]{16}\.(png|jpg|webp|gif)$/.test(String(p.bgImage)) || p.bgImage === '' ? String(p.bgImage) : L.bgImage || '';
+  if ('bgFit' in p) L.bgFit = pick(p.bgFit, ['contain', 'cover', 'fill'], L.bgFit || 'cover');
   if ('fit' in p) L.fit = pick(p.fit, ['contain', 'cover', 'fill'], L.fit);
   const s = p.style || {};
   const S = L.style;
@@ -249,7 +253,7 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now } = {}
         try {
           if (dir) fs.unlinkSync(path.join(dir, gone.id));
         } catch (e) {}
-        if (op === 'imageRemove') data.layers.forEach((x) => x.image === gone.id && (x.image = ''));
+        if (op === 'imageRemove') data.layers.forEach((x) => { if (x.image === gone.id) x.image = ''; if (x.bgImage === gone.id) x.bgImage = ''; });
         changed();
         return { ok: true };
       }

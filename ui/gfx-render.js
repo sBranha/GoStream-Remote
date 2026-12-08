@@ -101,6 +101,12 @@
       box.style.width = S.fill ? '100%' : '';
       txt.style.flex = S.fill ? '1 1 auto' : '';
       box.style.background = rgba(S.bg, S.bgAlpha);
+      if (L.bgImage) {
+        box.style.backgroundImage = 'url("' + fileUrl(L.bgImage) + '")';
+        box.style.backgroundSize = L.bgFit === 'fill' ? '100% 100%' : L.bgFit || 'cover';
+        box.style.backgroundPosition = 'center';
+        box.style.backgroundRepeat = 'no-repeat';
+      }
       box.style.borderRadius = S.radius + 'px';
       bar.style.width = S.accentW + 'px';
       bar.style.background = S.accent;

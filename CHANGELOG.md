@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.7.4 (test build)
+- Graphics: put a picture behind a lower third, text, clock or countdown ("Picture behind the box"), such as another church's banner, with the logo still on top. Fit it as fill, whole picture or stretch; the box colour shows around and through it (use See-through to hide the colour).
+
 ## 1.7.3 (test build)
 - Graphics: a lower third (or text, clock, countdown) can now run edge to edge. "Box fills the whole width of its frame" stretches the box to its frame, and "Full width (edge to edge)" does that and spans the whole screen in one click.
 - Graphics: a Colors section near the top of each graphic — text, second line, box, accent bar — so every colour is in one place.
