@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.7 (test build)
+- Graphics groups: tick graphics in the list, type or pick a group name and press "Put in group" (or "Take out of group").
+- Graphics: drag the extra picture (or its green dot) on the preview however it is set; the first drag makes it "Anywhere" right where it is.
+
 ## 1.7.6 (test build)
 - Graphics: the extra picture can go "Anywhere (drag it)": drag it on the preview wherever you want and pull its green dot to make it as big or small as you want. It moves with its lower third and can sit in front of or behind the box.
 - Graphics groups: give graphics the same group name (e.g. "Guest pastor") and the list shows them together with one Show group / Hide group button.

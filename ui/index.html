@@ -220,6 +220,8 @@ details{background:var(--btn);border-radius:10px;padding:6px 10px}summary{cursor
 #gfxprev{position:relative;width:100%;border-radius:10px;overflow:hidden;background:#1c1f26 repeating-conic-gradient(#20242c 0 25%,#181b21 0 50%) 0 0/40px 40px;border:1px solid var(--line)}
 #gfxstage{position:absolute;left:0;top:0}
 /* graphics groups */
+.gfxrow .gtick{width:20px;height:20px;flex:none;margin:0 2px 0 0;accent-color:#378add}
+.gfxgbar{border:1px solid #378add;border-radius:12px;padding:8px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px}.gfxgbar input[type=text]{width:100%;box-sizing:border-box;flex:none;height:38px;min-height:38px}.gfxgbar .rrow{flex-wrap:wrap;gap:6px}
 .gfxgrp{border:1px solid var(--line);border-radius:12px;padding:6px;margin-bottom:8px;background:rgba(255,255,255,.02)}
 .gfxgh{display:flex;align-items:center;gap:8px;padding:2px 2px 6px}.gfxgh .gname{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gfxgh button{flex:none}
 #gfxrs2{position:absolute;width:18px;height:18px;border-radius:50%;background:#1d9e75;border:2px solid #fff;cursor:nwse-resize;z-index:6;display:none}
@@ -1499,7 +1501,7 @@ function isoRender(){let d=$('isodlg');if(!isoOpen||!sw){if(d)d.remove();return}
   ${list.length?`<div class="isogrid">${rows}</div>`:'<p class="hint">Reading the channels from the switcher…</p>'}</div>`}
 /* ---------- Graphics: lower thirds, text, clock, countdowns, logos and full-screen pages ----------
    Designed here, kept on the booth computer, shown by the switcher's web page input from /graphics. */
-let gfxState=null,gfxOpen=false,gfxSel=null,gfxView=null,gfxDrag=null,gfxSendT={},gfxMsg='';
+let gfxChecked=new Set(),gfxState=null,gfxOpen=false,gfxSel=null,gfxView=null,gfxDrag=null,gfxSendT={},gfxMsg='';
 const GFX_KINDS=[['lower','Lower third','ti-id-badge-2'],['text','Text','ti-typography'],['clock','Clock','ti-clock'],['countdown','Countdown','ti-hourglass'],['image','Logo / image','ti-photo'],['full','Full screen','ti-rectangle']];
 const GFX_ANIMS=[['slide-left','Slide in from left'],['slide-right','Slide in from right'],['slide-up','Slide up'],['fade','Fade'],['wipe','Wipe'],['none','Cut (no animation)']];
 const gfxFind=id=>gfxState&&gfxState.layers.find(l=>l.id===id);
@@ -1519,17 +1521,22 @@ function gfxPatch(id,patch,now){const L=gfxFind(id);if(!L)return;
  const go=()=>{const p=q.patch;q.patch={};q.t=null;gfxCmd({op:'update',id,patch:p})};
  clearTimeout(q.t);if(now)go();else q.t=setTimeout(go,120)}
 function gfxFit(){const box=$('gfxprev'),st=$('gfxstage');if(!box||!st)return;const k=box.clientWidth/GFX.W;st.style.transform='scale('+k+')';box.style.height=Math.round(GFX.H*k)+'px';gfxHandle()}
-function gfxPicStart(e){const L=gfxFind(gfxSel);if(!L)return;e.preventDefault();e.stopPropagation();const k=$('gfxprev').clientWidth/GFX.W;
+// a picture beside or behind the box becomes "Anywhere" where it is now, the moment it is dragged or resized
+function gfxFree(L,k){if(L.bgPlace==='free')return;const el=gfxView&&gfxView.layerEl(L.id);if(!el)return;const im=el.querySelector('.gx-side'),er=el.getBoundingClientRect();
+ let p={bgPlace:'free'};if(im){const r=im.getBoundingClientRect();p.bgX=Math.round((r.left-er.left)/k);p.bgY=Math.round((r.top-er.top)/k);p.bgSize=Math.round(r.height/k)}
+ else{p.bgX=Math.round(er.width/k)+16;p.bgY=0;p.bgSize=Math.max(60,Math.round(er.height/k))}
+ gfxPatch(L.id,p,true);setTimeout(()=>{gfxEditor();gfxHandle()},50)}
+function gfxPicStart(e){const L=gfxFind(gfxSel);if(!L)return;e.preventDefault();e.stopPropagation();const k=$('gfxprev').clientWidth/GFX.W;gfxFree(L,k);
  const im=gfxView.layerEl(L.id).querySelector('.gx-side'),ar=im&&im.naturalWidth?im.naturalHeight/im.naturalWidth:1;
  gfxDrag={id:L.id,mode:'picsize',sx:e.clientX,sy:e.clientY,s0:L.bgSize||220,ar,k,now:{}};
  window.addEventListener('pointermove',gfxMove);window.addEventListener('pointerup',gfxUp,{once:true})}
-function gfxPicHandle(){const box=$('gfxprev'),h=$('gfxrs2');if(!box||!h)return;const L=gfxFind(gfxSel),el=L&&gfxView&&gfxView.layerEl(L.id),im=el&&L.bgPlace==='free'&&L.bgImage&&el.querySelector('.gx-side');
+function gfxPicHandle(){const box=$('gfxprev'),h=$('gfxrs2');if(!box||!h)return;const L=gfxFind(gfxSel),el=L&&gfxView&&gfxView.layerEl(L.id),im=el&&L.bgImage&&el.querySelector('.gx-side');
  if(!im){h.style.display='none';return}const r=im.getBoundingClientRect(),b=box.getBoundingClientRect();h.style.display='block';h.style.left=(r.right-b.left-9)+'px';h.style.top=(r.bottom-b.top-9)+'px'}
 function gfxHandle(){const box=$('gfxprev'),h=$('gfxrs');if(!box||!h)return;gfxPicHandle();const el=gfxSel&&gfxView&&gfxView.layerEl(gfxSel);
  if(!el){h.style.display='none';return}const r=el.getBoundingClientRect(),b=box.getBoundingClientRect();h.style.display='';h.style.left=(r.right-b.left-9)+'px';h.style.top=(r.bottom-b.top-9)+'px'}
 function gfxPick(id,e){const was=gfxSel;gfxSel=id;if(gfxView)gfxView.select(id);if(was!==id)gfxEditor();gfxList();
  const L=gfxFind(id);if(!L)return;const k=$('gfxprev').clientWidth/GFX.W;e.preventDefault();
- if(e.target.classList&&e.target.classList.contains('gx-side')&&L.bgPlace==='free'){e.stopPropagation();gfxDrag={id,mode:'pic',sx:e.clientX,sy:e.clientY,bx0:L.bgX||0,by0:L.bgY||0,k,now:{}};
+ if(e.target.classList&&e.target.classList.contains('gx-side')){e.stopPropagation();gfxFree(L,k);gfxDrag={id,mode:'pic',sx:e.clientX,sy:e.clientY,bx0:L.bgX||0,by0:L.bgY||0,k,now:{}};
   window.addEventListener('pointermove',gfxMove);window.addEventListener('pointerup',gfxUp,{once:true});return}
  gfxDrag={id,mode:'move',sx:e.clientX,sy:e.clientY,x0:L.x,y0:L.y,w0:L.w,h0:L.h,k,now:{}};
  window.addEventListener('pointermove',gfxMove);window.addEventListener('pointerup',gfxUp,{once:true})}
@@ -1546,15 +1553,19 @@ async function gfxUpload(file,then){if(!file)return;gfxMsg='Uploading “'+file.
  try{const r=await (await fetch('/api/gfx-file?name='+encodeURIComponent(file.name),{method:'POST',headers:{'X-GSR':'1','X-PIN':boothPin,'Content-Type':'application/octet-stream'},body:file})).json();
   gfxMsg=r.ok?'':(r.error||'Could not add that file.');if(r.ok&&then)then(r)}catch(e){gfxMsg='Could not add that file.'}gfxRender()}
 function gfxFile(accept,then){const i=document.createElement('input');i.type='file';i.accept=accept;i.onchange=()=>gfxUpload(i.files[0],then);i.click()}
-function gfxList(){const ul=$('gfxlist');if(!ul||!gfxState)return;
+function gfxList(){const ul=$('gfxlist');if(!ul||!gfxState)return;if(document.activeElement&&document.activeElement.id==='gfxgname')return;
  const row=L=>{const k=GFX_KINDS.find(x=>x[0]===L.kind)||[];
-  return `<div class="gfxrow ${L.id===gfxSel?'sel':''}" data-gsel="${L.id}"><button class="gon ${L.on?'on-green':''}" data-gtog="${L.id}" aria-pressed="${L.on}">${L.on?'On':'Off'}</button>
+  return `<div class="gfxrow ${L.id===gfxSel?'sel':''}" data-gsel="${L.id}"><input type="checkbox" class="gtick" data-gck="${L.id}" ${gfxChecked.has(L.id)?'checked':''} aria-label="Tick ${esc(L.name)} to group it" title="Tick to put in a group"><button class="gon ${L.on?'on-green':''}" data-gtog="${L.id}" aria-pressed="${L.on}">${L.on?'On':'Off'}</button>
    <span class="gname"><i class="ti ${k[2]||''}" aria-hidden="true"></i> ${esc(L.name)}</span><button class="gsm" data-gup="${L.id}" title="Move up (in front)" aria-label="Move up">▲</button><button class="gsm" data-gdown="${L.id}" title="Move down (behind)" aria-label="Move down">▼</button></div>`};
  const all=gfxState.layers.slice().reverse(),groups=[...new Set(all.map(L=>L.group).filter(Boolean))];
  let h=groups.map(g=>{const ls=all.filter(L=>L.group===g),on=ls.every(L=>L.on);
   return `<div class="gfxgrp"><div class="gfxgh"><span class="gname"><i class="ti ti-stack-2" aria-hidden="true"></i> ${esc(g)}</span><button class="${on?'on-red':'on-green'}" data-ggrp="${esc(g)}" data-gon="${on?0:1}">${on?'Hide group':'Show group'}</button></div>${ls.map(row).join('')}</div>`}).join('');
  h+=all.filter(L=>!L.group).map(row).join('');
- ul.innerHTML=h||'<p class="hint">Add a graphic to start.</p>'}
+ [...gfxChecked].forEach(id=>{if(!gfxFind(id))gfxChecked.delete(id)});
+ const n=gfxChecked.size,top=all.length?(n?`<div class="gfxgbar"><b>${n} ticked</b><input type="text" id="gfxgname" list="gfxgroups2" placeholder="Group name" value="${esc(groups[0]||'')}"><datalist id="gfxgroups2">${groups.map(g=>`<option value="${esc(g)}">`).join('')}</datalist><div class="rrow"><button class="on-green" data-ggroupit="1">Put in group</button><button data-gungroup="1">Take out of group</button><button data-guntick="1">Cancel</button></div></div>`:`<p class="hint" style="margin:0 0 6px">Tick graphics to put them in a group.</p>`):'';
+ ul.innerHTML=(top+h)||'<p class="hint">Add a graphic to start.</p>';
+ const gi=$('gfxgname');if(gi&&gfxGName!=null){gi.value=gfxGName}}
+let gfxGName=null;
 function gfxLive(){const L=gfxFind(gfxSel),el=$('gfxcdleft');if(!L||!el||L.kind!=='countdown'||!gfxView)return;el.textContent=(L.cd.mode==='up'?'Counted: ':'Left: ')+gfxView.fmtLeft(gfxView.cdLeft(L))}
 setInterval(()=>{if(gfxOpen)gfxLive()},250);
 function gfxOpt(list,cur){return list.map(([v,l])=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(l)}</option>`).join('')}
@@ -1605,17 +1616,22 @@ function gfxRender(){let d=$('gfxdlg');if(!gfxOpen){if(d)d.remove();gfxView=null
  if(gfxState){gfxView.update(gfxDragApply(gfxState));if(gfxSel&&!gfxFind(gfxSel))gfxSel=null;gfxView.select(gfxSel)}
  gfxList();gfxEditor();gfxFit();setTimeout(gfxHandle,200)}
 function gfxPath(L,key,val){const parts=key.split('.'),patch={};let o=patch;parts.forEach((p,i)=>{if(i===parts.length-1)o[p]=val;else o=o[p]={}});return patch}
-function gfxInput(e){const t=e.target;if(t.dataset.gpage){if(e.type==='input')return;gfxCmd({op:'page',page:{[t.dataset.gpage]:t.value}});return}
+function gfxInput(e){const t=e.target;if(t.id==='gfxgname'){gfxGName=t.value;return}if(t.dataset.gpage){if(e.type==='input')return;gfxCmd({op:'page',page:{[t.dataset.gpage]:t.value}});return}
  const key=t.dataset.gk;if(!key||!gfxSel)return;if(e.type==='input'&&(t.type==='checkbox'||t.tagName==='SELECT'))return;
  let v=t.type==='checkbox'?t.checked:t.type==='number'||t.type==='range'?+t.value:t.value;
  if(t.type==='number'&&!Number.isFinite(v))return;
  gfxPatch(gfxSel,gfxPath(null,key,v),e.type==='change');if(key==='name'||key==='group')gfxList();if(key==='bgPlace')gfxEditor();if(key==='style.radius'){const b=t.closest('.gf');const lb=b&&b.querySelector('b');if(lb)lb.textContent=v}}
-function gfxClick(e){const b=e.target.closest('button,[data-gsel]');if(!b)return;const ds=b.dataset;
+function gfxClick(e){if(e.target.dataset&&e.target.dataset.gck){e.stopPropagation();const id=e.target.dataset.gck;if(e.target.checked)gfxChecked.add(id);else gfxChecked.delete(id);gfxList();return}
+ if(e.target.id==='gfxgname')return;
+const b=e.target.closest('button,[data-gsel]');if(!b)return;const ds=b.dataset;
  if(ds.gclose){gfxOpen=false;gfxRender();return}
  if(ds.gtog){e.stopPropagation();const L=gfxFind(ds.gtog);if(L){L.on=!L.on;gfxView&&gfxView.update(gfxState);gfxList();gfxEditor()}gfxCmd({op:'toggle',id:ds.gtog});return}
  if(ds.gup||ds.gdown){e.stopPropagation();const ids=gfxState.layers.map(l=>l.id),id=ds.gup||ds.gdown,i=ids.indexOf(id),j=ds.gup?i+1:i-1;if(j<0||j>=ids.length)return;[ids[i],ids[j]]=[ids[j],ids[i]];gfxCmd({op:'order',ids});return}
  if(ds.gsel){gfxSel=ds.gsel;gfxView&&gfxView.select(gfxSel);gfxList();gfxEditor();gfxHandle();return}
  if(ds.gadd){gfxCmd({op:'add',kind:ds.gadd}).then(r=>{if(r&&r.ok){gfxSel=r.id;setTimeout(gfxRender,60)}});return}
+ if(ds.ggroupit||ds.gungroup){const name=ds.gungroup?'':(($('gfxgname')||{}).value||'').trim();if(ds.ggroupit&&!name){gfxMsg='Type a group name first.';gfxRender();return}
+  [...gfxChecked].forEach(id=>{const L=gfxFind(id);if(L)L.group=name;gfxPatch(id,{group:name},true)});gfxChecked.clear();gfxGName=null;gfxMsg='';gfxList();gfxEditor();return}
+ if(ds.guntick){gfxChecked.clear();gfxGName=null;gfxList();return}
  if(ds.ggrp){e.stopPropagation();const on=ds.gon==='1';gfxState.layers.forEach(L=>{if(L.group===ds.ggrp)L.on=on});gfxView&&gfxView.update(gfxState);gfxList();gfxEditor();gfxCmd({op:'group',group:ds.ggrp,on,start:true});return}
  if(ds.gall){gfxCmd({op:'hideAll'});return}
  if(ds.gfull&&gfxSel){gfxPatch(gfxSel,{x:0,w:1920,style:{fill:true}},true);setTimeout(gfxRender,60);return}

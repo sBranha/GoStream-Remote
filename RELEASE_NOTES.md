@@ -1,3 +1,3 @@
-GoStream Remote 1.7.6 (test build)
+GoStream Remote 1.7.7 (test build)
 
-**New in 1.7.6:** Graphics pictures you can drag anywhere and resize with a green dot, and groups of graphics with one Show group / Hide group button. Includes 1.7.1–1.7.5.
+**New in 1.7.7:** Tick graphics and press Put in group; drag and resize the extra picture on the preview however it is set. Includes 1.7.1–1.7.6.
