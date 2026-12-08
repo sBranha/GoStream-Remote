@@ -1326,6 +1326,7 @@ function recRender(){let d=$('recdlg');if(!recOpen){if(d)d.remove();return}
    <button data-ract="scan" class="on-white" ${c.scanning?'disabled':''}>${c.scanning?'Looking… '+c.files.length+' found':'Look for recordings'}</button>
    ${c.at?`<span class="hint">${c.files.length} files on ${esc(c.storages.join(', ')||'the switcher')} · checked ${esc(fmtT(c.at))}${c.truncated?' · list cut short (very many files)':''}</span>`:''}</div>
   ${c.error?`<p class="bad" style="margin:0">${esc(c.error)}</p>`:''}
+  ${(c.log||[]).length&&!c.scanning?`<details class="reclog" ${(!c.files.length||c.error)?'open':''}><summary>Details: what the switcher answered</summary><pre style="white-space:pre-wrap;max-height:22vh;overflow:auto;margin:6px 0 0;font-size:12px">${esc(c.log.join('\n'))}</pre></details>`:''}
   <div class="rrow"><span class="hint">Save to:</span><b style="word-break:break-all">${esc(st.dest||'(not chosen)')}</b>
    ${booth?'<button data-ract="pick">Choose folder…</button><button data-ract="openf">Open folder</button>':'<span class="hint">(change it on the booth computer)</span>'}
    <label class="hint"><input type="checkbox" id="recorg" ${st.organize?'checked':''}> Sort into folders by switcher and date</label></div>

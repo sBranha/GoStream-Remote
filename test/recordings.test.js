@@ -193,3 +193,30 @@ test('stills: finds the picture folder and only ADDS new pictures', async () => 
   assert.ok(!srv.log.some((l) => /^(DELE|RNFR|RNTO|RMD|MKD|APPE)\b/.test(l)));
   await srv.close();
 });
+
+test('four-input Duet style server: SD card as a shortcut, no LIST for names with spaces, empty folders', async () => {
+  const files = {
+    '/sdcard/videos 1/Sunday PGM.mp4': fakeMp4(120000),
+    '/sdcard/videos 2/.keep': Buffer.alloc(1),
+    '/sdcard/empty/x/.hidden': Buffer.alloc(1),
+  };
+  const srv = await createFakeFtp(files, { noEpsv: true, duet: true });
+  const dest = tmp();
+  const rec = createRecordings({ settingsFile: path.join(dest, 's.json'), defaultDest: dest, broadcast: () => {}, switcherBusy: () => ({ busy: false }) });
+  rec.setSettings({ port: srv.port });
+  const r = await rec.scan('127.0.0.1');
+  assert.strictEqual(r.ok, true, JSON.stringify(rec.state().catalog.log));
+  const cat = rec.state().catalog;
+  assert.deepStrictEqual(cat.storages, ['sdcard'], 'the shortcut is followed');
+  assert.strictEqual(cat.files.length, 1, JSON.stringify(cat.log));
+  assert.strictEqual(cat.files[0].path, '/sdcard/videos 1/Sunday PGM.mp4');
+  assert.ok(cat.log.some((l) => /sdcard \(shortcut\)/.test(l)), 'the Details box says what was found');
+  rec.queue({ ip: '127.0.0.1', files: [{ path: cat.files[0].path }], switcherName: 'LOUNGE' });
+  await until(() => rec.state().jobs.every((j) => j.state === 'done' || j.state === 'failed'));
+  const j = rec.state().jobs[0];
+  assert.strictEqual(j.state, 'done', j.error);
+  assert.ok(fs.readFileSync(j.local).equals(files['/sdcard/videos 1/Sunday PGM.mp4']));
+  rec.stop();
+  await srv.close();
+  assert.ok(!srv.log.some((l) => WRITE_VERBS.test(l)), 'read only');
+});

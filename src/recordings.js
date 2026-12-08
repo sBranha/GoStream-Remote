@@ -167,22 +167,45 @@ function createRecordings(opts) {
     ip = String(ip || '').trim();
     if (!/^[a-zA-Z0-9.\-:]{1,100}$/.test(ip)) return { ok: false, error: 'No switcher address.' };
     if (catalog.scanning) return { ok: false, error: 'Already looking.' };
-    catalog = { ip, at: 0, files: [], storages: [], error: '', scanning: true, truncated: false };
+    catalog = { ip, at: 0, files: [], storages: [], error: '', scanning: true, truncated: false, log: [] };
+    const log = (t) => {
+      if (catalog.log.length < 200) catalog.log.push(t);
+    };
     changed(true);
     let c;
     try {
       c = await connect(ip);
+      log('Connected to ' + ip + ' and logged in as ' + (settings.user || 'anonymous') + '.');
+      // An entry that may be a folder: a real folder, a shortcut (how small switchers often show the SD card),
+      // or a bare name. Shortcuts and bare names are checked by stepping into them.
+      const asDir = async (p, e) => {
+        if (e.type === 'dir') return true;
+        if (e.type !== 'link' && e.type !== 'unknown') return false;
+        if (e.type === 'unknown' && kindOf(e.name)) {
+          const sz = await c.size(p).catch(() => null);
+          if (sz !== null && sz >= 0) {
+            e.size = sz;
+            return false;
+          }
+        }
+        return c.isDir(p);
+      };
       const root = await c.list('/');
-      const storages = root.filter((e) => e.type === 'dir' && !/^\./.test(e.name));
-      catalog.storages = storages.map((s) => s.name);
-      // Some switchers put files straight in the root folder
-      const queue = storages.map((s) => ({ dir: '/' + s.name, depth: 1 }));
-      root.filter((e) => e.type === 'file' && kindOf(e.name)).forEach((e) => addFile('/' + e.name, e));
+      const rootDirs = [];
+      for (const e of root) {
+        if (/^\./.test(e.name)) continue;
+        if (await asDir('/' + e.name, e)) rootDirs.push(e);
+        else if (kindOf(e.name)) addFile('/' + e.name, e);
+      }
+      catalog.storages = rootDirs.map((s) => s.name);
+      log('Top folder: ' + (root.length ? root.map((e) => e.name + (e.type === 'link' ? ' (shortcut)' : e.type === 'dir' ? '/' : '')).join(', ') : 'empty') + '.');
+      const queue = rootDirs.map((s) => ({ dir: '/' + s.name, depth: 1 }));
       let dirs = 0;
       while (queue.length) {
         const { dir, depth } = queue.shift();
         if (++dirs > LIMITS.dirs || catalog.files.length > LIMITS.files) {
           catalog.truncated = true;
+          log('Stopped after ' + LIMITS.dirs + ' folders.');
           break;
         }
         let list;
@@ -190,20 +213,33 @@ function createRecordings(opts) {
           list = await c.list(dir);
         } catch (e) {
           if (e.code === 'ECLOSED' || e.code === 'ETIMEDOUT') throw e;
+          log(dir + ': could not read (' + (e.message || e.code) + ').');
           continue; // a folder we can't read: skip it
         }
+        let nd = 0;
+        let nf = 0;
         for (const e of list) {
           const p = dir + '/' + e.name;
-          if (e.type === 'dir') {
-            if (depth < LIMITS.depth && !/^\./.test(e.name)) queue.push({ dir: p, depth: depth + 1 });
-          } else if (kindOf(e.name)) addFile(p, e);
+          if (/^\./.test(e.name)) continue;
+          if (await asDir(p, e)) {
+            nd++;
+            if (depth < LIMITS.depth) queue.push({ dir: p, depth: depth + 1 });
+          } else if (kindOf(e.name)) {
+            nf++;
+            addFile(p, e);
+          }
         }
+        if (dirs <= 60) log(dir + ': ' + nd + ' folder' + (nd === 1 ? '' : 's') + ', ' + nf + ' recording file' + (nf === 1 ? '' : 's') + (list.length && !nd && !nf ? ' (other files: ' + list.slice(0, 4).map((e) => e.name).join(', ') + ')' : '') + '.');
         if (dirs % 5 === 0) changed();
       }
+      // how the listings went (useful when a switcher answers in an unusual way)
+      (c.trace || []).filter((t) => t.error || t.sample || t.cmd !== 'LIST').slice(0, 12).forEach((t) => log('  ' + t.cmd + ' ' + t.dir + ': ' + (t.error ? 'refused ' + (t.code || '') + ' ' + t.error : (t.n || 0) + ' entries' + (t.sample ? ' · raw: ' + t.sample : ''))));
+      log('Found ' + catalog.files.length + ' recording file' + (catalog.files.length === 1 ? '' : 's') + '.');
       catalog.at = now();
       return { ok: true, count: catalog.files.length };
     } catch (e) {
       catalog.error = friendly(e);
+      log('Stopped: ' + catalog.error + (e.code ? ' (' + e.code + ')' : ''));
       return { ok: false, error: catalog.error };
     } finally {
       catalog.scanning = false;

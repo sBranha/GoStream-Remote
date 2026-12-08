@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.1 (test build)
+- Recordings on the four-input Duet (and Deck): follows the SD card when the switcher shows it as a shortcut (sdcard -> /mnt/...), lists folders whose names have spaces by going into them first, falls back to name-only lists, and accepts empty folders answered straight away. Still read only.
+- Recordings window: a Details box shows what the switcher answered (folders seen, refused commands, raw lines it couldn't read). It opens by itself when nothing is found.
+
 ## 1.7.0
 Public release; includes the 1.6.1–1.6.5 test builds below.
 
