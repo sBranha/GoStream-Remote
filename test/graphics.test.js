@@ -102,3 +102,27 @@ test('graphics through the booth computer: page, events without PIN, commands wi
     await host.close();
   }
 });
+
+test('graphics: groups show and hide together; free picture placement is kept in range', () => {
+  const d = tmp();
+  const g = createGraphics({ file: path.join(d, 'g.json'), dir: path.join(d, 'img'), broadcast: () => {}, now: () => 1 });
+  const a = g.command({ op: 'add', kind: 'lower' }).id;
+  const b = g.command({ op: 'add', kind: 'clock' }).id;
+  const c = g.command({ op: 'add', kind: 'text' }).id;
+  g.command({ op: 'update', id: a, patch: { group: '  Guest  ' } });
+  g.command({ op: 'update', id: b, patch: { group: 'Guest' } });
+  assert.strictEqual(g.view().layers.find((x) => x.id === a).group, 'Guest');
+  assert.strictEqual(g.command({ op: 'group', group: 'Guest', on: true }).on, true);
+  const on = (id) => g.view().layers.find((x) => x.id === id).on;
+  assert.ok(on(a) && on(b) && !on(c), 'only the group comes on');
+  g.command({ op: 'group', group: 'Guest', on: false });
+  assert.ok(!on(a) && !on(b));
+  assert.strictEqual(g.command({ op: 'group', group: 'Nope', on: true }).ok, false);
+  g.command({ op: 'update', id: a, patch: { bgPlace: 'free', bgX: -99999, bgY: 40, bgSize: 9000, bgFront: false } });
+  const L = g.view().layers.find((x) => x.id === a);
+  assert.strictEqual(L.bgPlace, 'free');
+  assert.strictEqual(L.bgX, -3840);
+  assert.strictEqual(L.bgY, 40);
+  assert.strictEqual(L.bgSize, 4320);
+  assert.strictEqual(L.bgFront, false);
+});

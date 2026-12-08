@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.6 (test build)
+- Graphics: the extra picture can go "Anywhere (drag it)": drag it on the preview wherever you want and pull its green dot to make it as big or small as you want. It moves with its lower third and can sit in front of or behind the box.
+- Graphics groups: give graphics the same group name (e.g. "Guest pastor") and the list shows them together with one Show group / Hide group button.
+
 ## 1.7.5 (test build)
 - Graphics: the extra picture can go behind the box or outside it, on the left or right. Outside, the whole picture stands on the box's bottom edge and can be taller than the box (a cut-out player sticking up beside the name).
 - Graphics: "Rounded corners" is now a slider.

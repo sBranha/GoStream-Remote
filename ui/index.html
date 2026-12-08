@@ -219,6 +219,10 @@ details{background:var(--btn);border-radius:10px;padding:6px 10px}summary{cursor
 .gfxrow .gon{min-width:52px;padding:6px 8px;font-size:13px}.gfxrow .gsm{padding:4px 7px;font-size:11px;min-width:0}
 #gfxprev{position:relative;width:100%;border-radius:10px;overflow:hidden;background:#1c1f26 repeating-conic-gradient(#20242c 0 25%,#181b21 0 50%) 0 0/40px 40px;border:1px solid var(--line)}
 #gfxstage{position:absolute;left:0;top:0}
+/* graphics groups */
+.gfxgrp{border:1px solid var(--line);border-radius:12px;padding:6px;margin-bottom:8px;background:rgba(255,255,255,.02)}
+.gfxgh{display:flex;align-items:center;gap:8px;padding:2px 2px 6px}.gfxgh .gname{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gfxgh button{flex:none}
+#gfxrs2{position:absolute;width:18px;height:18px;border-radius:50%;background:#1d9e75;border:2px solid #fff;cursor:nwse-resize;z-index:6;display:none}
 #gfxrs{position:absolute;width:18px;height:18px;border-radius:50%;background:#378add;border:2px solid #fff;cursor:nwse-resize;z-index:5;display:none}
 .gfxright{display:flex;flex-direction:column;gap:8px;max-height:78vh;overflow:auto;padding-right:4px}
 .gfxright .gf{display:flex;flex-direction:column;gap:3px;font-size:13px}.gfxright .gf>*{flex:none}.gfxright .gf input,.gfxright .gf select{flex:none!important;height:36px;min-height:36px}.gfxright .gf>span{color:var(--muted,#9aa3ae)}
@@ -1515,10 +1519,18 @@ function gfxPatch(id,patch,now){const L=gfxFind(id);if(!L)return;
  const go=()=>{const p=q.patch;q.patch={};q.t=null;gfxCmd({op:'update',id,patch:p})};
  clearTimeout(q.t);if(now)go();else q.t=setTimeout(go,120)}
 function gfxFit(){const box=$('gfxprev'),st=$('gfxstage');if(!box||!st)return;const k=box.clientWidth/GFX.W;st.style.transform='scale('+k+')';box.style.height=Math.round(GFX.H*k)+'px';gfxHandle()}
-function gfxHandle(){const box=$('gfxprev'),h=$('gfxrs');if(!box||!h)return;const el=gfxSel&&gfxView&&gfxView.layerEl(gfxSel);
+function gfxPicStart(e){const L=gfxFind(gfxSel);if(!L)return;e.preventDefault();e.stopPropagation();const k=$('gfxprev').clientWidth/GFX.W;
+ const im=gfxView.layerEl(L.id).querySelector('.gx-side'),ar=im&&im.naturalWidth?im.naturalHeight/im.naturalWidth:1;
+ gfxDrag={id:L.id,mode:'picsize',sx:e.clientX,sy:e.clientY,s0:L.bgSize||220,ar,k,now:{}};
+ window.addEventListener('pointermove',gfxMove);window.addEventListener('pointerup',gfxUp,{once:true})}
+function gfxPicHandle(){const box=$('gfxprev'),h=$('gfxrs2');if(!box||!h)return;const L=gfxFind(gfxSel),el=L&&gfxView&&gfxView.layerEl(L.id),im=el&&L.bgPlace==='free'&&L.bgImage&&el.querySelector('.gx-side');
+ if(!im){h.style.display='none';return}const r=im.getBoundingClientRect(),b=box.getBoundingClientRect();h.style.display='block';h.style.left=(r.right-b.left-9)+'px';h.style.top=(r.bottom-b.top-9)+'px'}
+function gfxHandle(){const box=$('gfxprev'),h=$('gfxrs');if(!box||!h)return;gfxPicHandle();const el=gfxSel&&gfxView&&gfxView.layerEl(gfxSel);
  if(!el){h.style.display='none';return}const r=el.getBoundingClientRect(),b=box.getBoundingClientRect();h.style.display='';h.style.left=(r.right-b.left-9)+'px';h.style.top=(r.bottom-b.top-9)+'px'}
-function gfxPick(id,e){gfxSel=id;if(gfxView)gfxView.select(id);gfxEditor();gfxList();
+function gfxPick(id,e){const was=gfxSel;gfxSel=id;if(gfxView)gfxView.select(id);if(was!==id)gfxEditor();gfxList();
  const L=gfxFind(id);if(!L)return;const k=$('gfxprev').clientWidth/GFX.W;e.preventDefault();
+ if(e.target.classList&&e.target.classList.contains('gx-side')&&L.bgPlace==='free'){e.stopPropagation();gfxDrag={id,mode:'pic',sx:e.clientX,sy:e.clientY,bx0:L.bgX||0,by0:L.bgY||0,k,now:{}};
+  window.addEventListener('pointermove',gfxMove);window.addEventListener('pointerup',gfxUp,{once:true});return}
  gfxDrag={id,mode:'move',sx:e.clientX,sy:e.clientY,x0:L.x,y0:L.y,w0:L.w,h0:L.h,k,now:{}};
  window.addEventListener('pointermove',gfxMove);window.addEventListener('pointerup',gfxUp,{once:true})}
 function gfxResizeStart(e){const L=gfxFind(gfxSel);if(!L)return;e.preventDefault();e.stopPropagation();const k=$('gfxprev').clientWidth/GFX.W;
@@ -1526,7 +1538,7 @@ function gfxResizeStart(e){const L=gfxFind(gfxSel);if(!L)return;e.preventDefault
  window.addEventListener('pointermove',gfxMove);window.addEventListener('pointerup',gfxUp,{once:true})}
 function gfxMove(e){const d=gfxDrag;if(!d)return;const dx=Math.round((e.clientX-d.sx)/d.k),dy=Math.round((e.clientY-d.sy)/d.k);
  const snap=v=>e.shiftKey?v:Math.round(v/8)*8;
- d.now=d.mode==='move'?{x:snap(d.x0+dx),y:snap(d.y0+dy)}:{w:Math.max(40,snap(d.w0+dx)),h:Math.max(30,snap(d.h0+dy))};
+ d.now=d.mode==='pic'?{bgX:snap(d.bx0+dx),bgY:snap(d.by0+dy)}:d.mode==='picsize'?{bgSize:Math.max(20,snap(d.s0+Math.max(dx*d.ar,dy)))}:d.mode==='move'?{x:snap(d.x0+dx),y:snap(d.y0+dy)}:{w:Math.max(40,snap(d.w0+dx)),h:Math.max(30,snap(d.h0+dy))};
  gfxPatch(d.id,d.now);gfxHandle();gfxPos()}
 function gfxUp(){window.removeEventListener('pointermove',gfxMove);const d=gfxDrag;gfxDrag=null;if(d&&Object.keys(d.now).length)gfxPatch(d.id,d.now,true)}
 function gfxPos(){const L=gfxFind(gfxSel);if(!L)return;['x','y','w','h'].forEach(k=>{const i=document.querySelector('#gfxdlg [data-gk="'+k+'"]');if(i&&document.activeElement!==i)i.value=L[k]})}
@@ -1535,9 +1547,14 @@ async function gfxUpload(file,then){if(!file)return;gfxMsg='Uploading “'+file.
   gfxMsg=r.ok?'':(r.error||'Could not add that file.');if(r.ok&&then)then(r)}catch(e){gfxMsg='Could not add that file.'}gfxRender()}
 function gfxFile(accept,then){const i=document.createElement('input');i.type='file';i.accept=accept;i.onchange=()=>gfxUpload(i.files[0],then);i.click()}
 function gfxList(){const ul=$('gfxlist');if(!ul||!gfxState)return;
- ul.innerHTML=gfxState.layers.slice().reverse().map(L=>{const k=GFX_KINDS.find(x=>x[0]===L.kind)||[];
+ const row=L=>{const k=GFX_KINDS.find(x=>x[0]===L.kind)||[];
   return `<div class="gfxrow ${L.id===gfxSel?'sel':''}" data-gsel="${L.id}"><button class="gon ${L.on?'on-green':''}" data-gtog="${L.id}" aria-pressed="${L.on}">${L.on?'On':'Off'}</button>
-   <span class="gname"><i class="ti ${k[2]||''}" aria-hidden="true"></i> ${esc(L.name)}</span><button class="gsm" data-gup="${L.id}" title="Move up (in front)" aria-label="Move up">▲</button><button class="gsm" data-gdown="${L.id}" title="Move down (behind)" aria-label="Move down">▼</button></div>`}).join('')||'<p class="hint">Add a graphic to start.</p>'}
+   <span class="gname"><i class="ti ${k[2]||''}" aria-hidden="true"></i> ${esc(L.name)}</span><button class="gsm" data-gup="${L.id}" title="Move up (in front)" aria-label="Move up">▲</button><button class="gsm" data-gdown="${L.id}" title="Move down (behind)" aria-label="Move down">▼</button></div>`};
+ const all=gfxState.layers.slice().reverse(),groups=[...new Set(all.map(L=>L.group).filter(Boolean))];
+ let h=groups.map(g=>{const ls=all.filter(L=>L.group===g),on=ls.every(L=>L.on);
+  return `<div class="gfxgrp"><div class="gfxgh"><span class="gname"><i class="ti ti-stack-2" aria-hidden="true"></i> ${esc(g)}</span><button class="${on?'on-red':'on-green'}" data-ggrp="${esc(g)}" data-gon="${on?0:1}">${on?'Hide group':'Show group'}</button></div>${ls.map(row).join('')}</div>`}).join('');
+ h+=all.filter(L=>!L.group).map(row).join('');
+ ul.innerHTML=h||'<p class="hint">Add a graphic to start.</p>'}
 function gfxLive(){const L=gfxFind(gfxSel),el=$('gfxcdleft');if(!L||!el||L.kind!=='countdown'||!gfxView)return;el.textContent=(L.cd.mode==='up'?'Counted: ':'Left: ')+gfxView.fmtLeft(gfxView.cdLeft(L))}
 setInterval(()=>{if(gfxOpen)gfxLive()},250);
 function gfxOpt(list,cur){return list.map(([v,l])=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(l)}</option>`).join('')}
@@ -1551,10 +1568,11 @@ function gfxEditor(){const ed=$('gfxed');if(!ed||!gfxState)return;const L=gfxFin
  const chk=(key,v,lab)=>`<label class="gchk"><input type="checkbox" data-gk="${key}" ${v?'checked':''}> ${lab}</label>`;
  let h=`<div class="rrow"><button class="gbig ${L.on?'on-red':'on-green'}" data-gtog="${L.id}">${L.on?'Hide':'Show'}</button><button data-gdup="${L.id}">Duplicate</button><button data-gdel="${L.id}">Delete</button></div>`;
  h+=f('Name',`<input type="text" data-gk="name" value="${esc(L.name)}">`);
+ h+=f('Group (optional)',`<input type="text" data-gk="group" list="gfxgroups" value="${esc(L.group||'')}" placeholder="e.g. Sunday guest"><datalist id="gfxgroups">${[...new Set(gfxState.layers.map(x=>x.group).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join('')}</datalist>`);
  if(k==='lower'||k==='text'||k==='full'){h+=f(k==='lower'?'Name / top line':'Top line',`<input type="text" data-gk="text.line1" value="${esc(L.text.line1)}">`)+f(k==='lower'?'Title / second line':'Second line',`<input type="text" data-gk="text.line2" value="${esc(L.text.line2)}">`)}
  if(boxy||k==='full'){h+=`<div class="gsec">Colors</div><div class="g2">${txt?f(k==='countdown'?'Numbers':'Text',col('style.color',S.color)):''}${txt?f(k==='countdown'?'Label':'Line 2',col('style.color2',S.color2)):''}</div><div class="g2">${f(k==='full'?'Background':'Box',col('style.bg',S.bg))}${f('See-through',`<input type="range" data-gk="style.bgAlpha" min="0" max="1" step="0.05" value="${S.bgAlpha}">`)}</div>`;
   if(k==='lower'||k==='text')h+=`<div class="g2">${f('Accent bar',col('style.accent',S.accent))}${f('Bar width',num('style.accentW',S.accentW,0,80))}</div>`;
-  if(k!=='full'&&k!=='image')h+=`<div class="gsec">Extra picture (optional)</div>`+f('Picture',`<select data-gk="bgImage">${gfxOpt(imgs,L.bgImage||'')}</select>`)+`<div class="g2">${f('Where',`<select data-gk="bgPlace">${gfxOpt([['behind','Behind the box'],['left','Outside, on the left'],['right','Outside, on the right']],L.bgPlace||'behind')}</select>`)}${(L.bgPlace||'behind')!=='behind'?f('Picture height',num('bgSize',L.bgSize||220,20,1080)):''}</div>`+`<div class="g2">${(L.bgPlace||'behind')!=='behind'?'':f('Fit',`<select data-gk="bgFit">${gfxOpt([['cover','Fill (crop edges)'],['contain','Whole picture'],['fill','Stretch']],L.bgFit||'cover')}</select>`)}<div class="rrow" style="align-self:end"><button data-gimgbg="1">Upload picture…</button></div></div><p class="hint" style="margin:0">Behind the box: the box color shows around and through it (slide See-through left to hide the color). Outside: the whole picture stands next to the box on its bottom edge; make it taller than the box to have it stick up above it.</p>`;
+  if(k!=='full'&&k!=='image')h+=`<div class="gsec">Extra picture (optional)</div>`+f('Picture',`<select data-gk="bgImage">${gfxOpt(imgs,L.bgImage||'')}</select>`)+`<div class="g2">${f('Where',`<select data-gk="bgPlace">${gfxOpt([['behind','Behind the box'],['free','Anywhere (drag it)'],['left','Outside, on the left'],['right','Outside, on the right']],L.bgPlace||'behind')}</select>`)}${(L.bgPlace||'behind')!=='behind'?f('Picture height',num('bgSize',L.bgSize||220,20,4320)):''}</div>`+((L.bgPlace||'behind')==='free'?chk('bgFront',L.bgFront!==false,'In front of the box')+`<p class="hint" style="margin:0">Drag the picture on the preview to move it; drag its green dot to make it bigger or smaller. It moves with the lower third.</p>`:'')+`<div class="g2">${(L.bgPlace||'behind')!=='behind'?'':f('Fit',`<select data-gk="bgFit">${gfxOpt([['cover','Fill (crop edges)'],['contain','Whole picture'],['fill','Stretch']],L.bgFit||'cover')}</select>`)}<div class="rrow" style="align-self:end"><button data-gimgbg="1">Upload picture…</button></div></div><p class="hint" style="margin:0">Behind the box: the box color shows through it (slide See-through left to hide the color). Anywhere: drag it wherever you want and size it with its green dot. Outside: it stands next to the box on its bottom edge.</p>`;
   if(k!=='full'&&k!=='image')h+=chk('style.fill',S.fill,'Box fills the whole width of its frame')+`<div class="rrow"><button data-gfull="1">Full width (edge to edge)</button></div>`;
   h+=f(`Rounded corners <b>${S.radius}</b>`,`<input type="range" data-gk="style.radius" min="0" max="80" step="1" value="${S.radius}">`)+f('Padding',num('style.pad',S.pad,0,300))}
  if(k==='countdown'){h+=`<div class="gsec">Countdown</div>`+f('Counts',`<select data-gk="cd.mode">${gfxOpt([['down','Down to zero'],['up','Up (timer)']],L.cd.mode)}</select>`)+
@@ -1575,9 +1593,9 @@ function gfxRender(){let d=$('gfxdlg');if(!gfxOpen){if(d)d.remove();gfxView=null
   d.innerHTML=`<div class="rbox"><div class="rrow"><h2 style="flex:1">Graphics</h2><span id="gfxmsg" class="hint"></span><button data-gall="1">Hide all</button><button data-gclose="1">Close</button></div>
    <div class="rrow" id="gfxout"></div>
    <div class="gfxgrid"><div class="gfxleft"><div class="gadd">${GFX_KINDS.map(([k,l,ic])=>`<button data-gadd="${k}"><i class="ti ${ic}" aria-hidden="true"></i> ${l}</button>`).join('')}</div><div id="gfxlist"></div></div>
-   <div class="gfxmid"><div id="gfxprev"><div id="gfxstage"></div><div id="gfxrs" title="Drag to resize"></div></div><p class="hint" style="margin:6px 0 0">Preview: graphics that are off show faded here only. Back of the list = front on screen.</p></div>
+   <div class="gfxmid"><div id="gfxprev"><div id="gfxstage"></div><div id="gfxrs" title="Drag to resize"></div><div id="gfxrs2" title="Drag to make the picture bigger or smaller"></div></div><p class="hint" style="margin:6px 0 0">Preview: graphics that are off show faded here only. Back of the list = front on screen.</p></div>
    <div class="gfxright" id="gfxed"></div></div></div>`;
-  gfxView=GFX.mount($('gfxstage'),{ghosts:true,onPick:gfxPick});$('gfxrs').addEventListener('pointerdown',gfxResizeStart);
+  gfxView=GFX.mount($('gfxstage'),{ghosts:true,onPick:gfxPick});$('gfxrs').addEventListener('pointerdown',gfxResizeStart);$('gfxrs2').addEventListener('pointerdown',gfxPicStart);
   d.addEventListener('click',gfxClick);d.addEventListener('input',gfxInput);d.addEventListener('change',gfxInput);
   new ResizeObserver(gfxFit).observe($('gfxprev'))}
  const urls=gfxUrls(),bg=(gfxState&&gfxState.page&&gfxState.page.bg)||'green';
@@ -1585,19 +1603,20 @@ function gfxRender(){let d=$('gfxdlg');if(!gfxOpen){if(d)d.remove();gfxView=null
   <span class="hint" style="margin-left:auto">Behind the graphics:</span><select data-gpage="bg">${gfxOpt([['green','Green (key it out)'],['blue','Blue (key it out)'],['black','Black'],['transparent','Transparent (OBS / vMix)'],['custom','Pick a color…']],bg)}</select>${bg==='custom'?`<input type="color" data-gpage="key" value="${esc((gfxState&&gfxState.page&&gfxState.page.key)||'#00b140')}" title="Color behind the graphics">`:''}`;
  $('gfxmsg').textContent=gfxMsg;
  if(gfxState){gfxView.update(gfxDragApply(gfxState));if(gfxSel&&!gfxFind(gfxSel))gfxSel=null;gfxView.select(gfxSel)}
- gfxList();gfxEditor();gfxFit()}
+ gfxList();gfxEditor();gfxFit();setTimeout(gfxHandle,200)}
 function gfxPath(L,key,val){const parts=key.split('.'),patch={};let o=patch;parts.forEach((p,i)=>{if(i===parts.length-1)o[p]=val;else o=o[p]={}});return patch}
 function gfxInput(e){const t=e.target;if(t.dataset.gpage){if(e.type==='input')return;gfxCmd({op:'page',page:{[t.dataset.gpage]:t.value}});return}
  const key=t.dataset.gk;if(!key||!gfxSel)return;if(e.type==='input'&&(t.type==='checkbox'||t.tagName==='SELECT'))return;
  let v=t.type==='checkbox'?t.checked:t.type==='number'||t.type==='range'?+t.value:t.value;
  if(t.type==='number'&&!Number.isFinite(v))return;
- gfxPatch(gfxSel,gfxPath(null,key,v),e.type==='change');if(key==='name')gfxList();if(key==='bgPlace')gfxEditor();if(key==='style.radius'){const b=t.closest('.gf');const lb=b&&b.querySelector('b');if(lb)lb.textContent=v}}
+ gfxPatch(gfxSel,gfxPath(null,key,v),e.type==='change');if(key==='name'||key==='group')gfxList();if(key==='bgPlace')gfxEditor();if(key==='style.radius'){const b=t.closest('.gf');const lb=b&&b.querySelector('b');if(lb)lb.textContent=v}}
 function gfxClick(e){const b=e.target.closest('button,[data-gsel]');if(!b)return;const ds=b.dataset;
  if(ds.gclose){gfxOpen=false;gfxRender();return}
  if(ds.gtog){e.stopPropagation();const L=gfxFind(ds.gtog);if(L){L.on=!L.on;gfxView&&gfxView.update(gfxState);gfxList();gfxEditor()}gfxCmd({op:'toggle',id:ds.gtog});return}
  if(ds.gup||ds.gdown){e.stopPropagation();const ids=gfxState.layers.map(l=>l.id),id=ds.gup||ds.gdown,i=ids.indexOf(id),j=ds.gup?i+1:i-1;if(j<0||j>=ids.length)return;[ids[i],ids[j]]=[ids[j],ids[i]];gfxCmd({op:'order',ids});return}
  if(ds.gsel){gfxSel=ds.gsel;gfxView&&gfxView.select(gfxSel);gfxList();gfxEditor();gfxHandle();return}
  if(ds.gadd){gfxCmd({op:'add',kind:ds.gadd}).then(r=>{if(r&&r.ok){gfxSel=r.id;setTimeout(gfxRender,60)}});return}
+ if(ds.ggrp){e.stopPropagation();const on=ds.gon==='1';gfxState.layers.forEach(L=>{if(L.group===ds.ggrp)L.on=on});gfxView&&gfxView.update(gfxState);gfxList();gfxEditor();gfxCmd({op:'group',group:ds.ggrp,on,start:true});return}
  if(ds.gall){gfxCmd({op:'hideAll'});return}
  if(ds.gfull&&gfxSel){gfxPatch(gfxSel,{x:0,w:1920,style:{fill:true}},true);setTimeout(gfxRender,60);return}
  if(ds.gdup){gfxCmd({op:'duplicate',id:ds.gdup}).then(r=>{if(r&&r.ok){gfxSel=r.id;setTimeout(gfxRender,60)}});return}

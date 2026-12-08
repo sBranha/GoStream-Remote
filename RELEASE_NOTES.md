@@ -1,3 +1,3 @@
-GoStream Remote 1.7.5 (test build)
+GoStream Remote 1.7.6 (test build)
 
-**New in 1.7.5:** Graphics pictures can stand outside a lower third (left or right, taller than the box), rounded corners slider, and the graphics page reloads itself after an update. Includes 1.7.1–1.7.4.
+**New in 1.7.6:** Graphics pictures you can drag anywhere and resize with a green dot, and groups of graphics with one Show group / Hide group button. Includes 1.7.1–1.7.5.

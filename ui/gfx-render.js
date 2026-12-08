@@ -101,22 +101,31 @@
       box.style.width = S.fill ? '100%' : '';
       txt.style.flex = S.fill ? '1 1 auto' : '';
       box.style.background = rgba(S.bg, S.bgAlpha);
-      let side = row.querySelector('.gx-side');
+      let side = el.querySelector('.gx-side');
       const place = L.bgImage ? L.bgPlace || 'behind' : 'behind';
       if (place !== 'behind') {
         if (!side) {
           side = document.createElement('img');
           side.className = 'gx-side';
           side.alt = '';
+          side.draggable = false;
         }
         if (place === 'left') row.insertBefore(side, box);
-        else row.appendChild(side);
+        else if (place === 'right') row.appendChild(side);
+        else if (side.parentNode !== el) el.appendChild(side);
         if (side.dataset.src !== L.bgImage) {
           side.src = fileUrl(L.bgImage);
           side.dataset.src = L.bgImage;
         }
-        side.style.cssText = `flex:none;align-self:flex-end;height:${L.bgSize || 220}px;width:auto;max-width:none;display:block`;
-        row.style.alignItems = 'flex-end';
+        if (place === 'free') {
+          side.style.cssText = `position:absolute;left:${L.bgX || 0}px;top:${L.bgY || 0}px;height:${L.bgSize || 220}px;width:auto;max-width:none;display:block;z-index:${L.bgFront === false ? 0 : 2}`;
+          row.style.alignItems = '';
+          row.style.position = 'relative';
+          row.style.zIndex = '1';
+        } else {
+          side.style.cssText = `flex:none;align-self:flex-end;height:${L.bgSize || 220}px;width:auto;max-width:none;display:block`;
+          row.style.alignItems = 'flex-end';
+        }
       } else {
         if (side) side.remove();
         row.style.alignItems = '';
