@@ -409,3 +409,35 @@ test('1.8.2: delete many graphics at once, keep locked ones, one Undo brings the
   const saved = JSON.parse(fs.readFileSync(path.join(d, 'g.json'), 'utf8'));
   assert.strictEqual(saved.layers.length, 6);
 });
+
+test('1.8.2: weather town search works with the state typed after the town', async () => {
+  const d = tmp();
+  const places = [
+    { name: 'Albertville', admin1: 'Auvergne-Rhône-Alpes', country: 'France', country_code: 'FR', latitude: 45.68, longitude: 6.39 },
+    { name: 'Albertville', admin1: 'Alabama', admin2: 'Marshall', country: 'United States', country_code: 'US', latitude: 34.27, longitude: -86.21 },
+    { name: 'Albertville', admin1: 'Minnesota', country: 'United States', country_code: 'US', latitude: 45.24, longitude: -93.65 },
+  ];
+  const asked = [];
+  const gfxFetch = async (url) => {
+    const name = decodeURIComponent(new URL(url).searchParams.get('name'));
+    asked.push(name);
+    return JSON.stringify({ results: places.filter((p) => p.name.toLowerCase() === name.toLowerCase()) });
+  };
+  const host = createHost({ uiDir: path.join(__dirname, '..', 'ui'), autoScan: false, autoConnect: false, graphicsFile: path.join(d, 'g.json'), graphicsDir: path.join(d, 'img'), gfxFetch });
+  const port = await host.listen(0, '127.0.0.1');
+  const ask = (q) => new Promise((resolve) => {
+    const r = http.request({ host: '127.0.0.1', port, method: 'POST', path: '/api/cmd', headers: { 'X-GSR': '1', 'Content-Type': 'application/json' } }, (res) => { let b = ''; res.on('data', (c) => (b += c)); res.on('end', () => resolve(JSON.parse(b))); });
+    r.end(JSON.stringify({ type: 'gfx', op: 'geocode', q }));
+  });
+  try {
+    for (const q of ['Albertville Alabama', 'Albertville, Alabama', 'albertville al', 'Albertville, AL']) {
+      const r = await ask(q);
+      assert.deepStrictEqual(r.places.map((p) => p.name), ['Albertville, Alabama, United States'], q);
+    }
+    assert.strictEqual((await ask('Albertville')).places.length, 3, 'town alone still lists every Albertville');
+    assert.strictEqual((await ask('Albertville France')).places[0].name, 'Albertville, Auvergne-Rhône-Alpes, France');
+    assert.deepStrictEqual((await ask('Nowhere Special')).places, []);
+  } finally {
+    await host.close();
+  }
+});

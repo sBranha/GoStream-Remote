@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.3 (test build)
+- **Fixed:** Weather "Find" said "Nothing found" for a town with its state, like "Albertville Alabama". It now finds the town and picks the right state; "Albertville, AL", "Albertville, Alabama" and "Albertville Alabama" all work, and a country works too ("Albertville France").
+
 ## 1.8.2 (test build) — clean-up and fixes
 - **Delete many graphics at once:** "Tick all" at the top of the Graphics list, a tick on each group to pick the whole group, and a red **Delete** button. It asks first, says if any are on air, keeps locked graphics, and one **Undo** brings them all back.
 - The picked bar (Put in group, Clear, Delete) stays at the top of the list while you scroll.

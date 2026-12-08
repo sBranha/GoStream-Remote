@@ -52,6 +52,37 @@ const TYPES = {
 };
 const STORE_KEY = /^[a-zA-Z0-9_.:-]{1,80}$/;
 
+// US state abbreviations, so "Albertville AL" works as well as "Albertville, Alabama"
+const US_STATES = { AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming', DC: 'District of Columbia' };
+
+// Open-Meteo's search only matches the town's own name, so "Albertville Alabama" finds nothing.
+// Search the town part, then keep the results whose state / county / country matches the rest.
+async function geocode(fetch, q) {
+  const get = async (name, count) => {
+    const j = JSON.parse(await fetch('https://geocoding-api.open-meteo.com/v1/search?count=' + count + '&name=' + encodeURIComponent(name)));
+    return j.results || [];
+  };
+  const out = (list) => list.slice(0, 8).map((r) => ({ name: [r.name, r.admin1, r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude }));
+  const first = await get(q, 8);
+  if (first.length) return out(first);
+  const words = q.replace(/,/g, ' , ').split(/\s+/).filter(Boolean);
+  const comma = words.indexOf(',');
+  const splits = [];
+  if (comma > 0) splits.push([words.slice(0, comma).join(' '), words.slice(comma + 1).filter((w) => w !== ',').join(' ')]);
+  const plain = words.filter((w) => w !== ',');
+  for (let k = plain.length - 1; k >= 1 && splits.length < 3; k--) splits.push([plain.slice(0, k).join(' '), plain.slice(k).join(' ')]);
+  for (const [town, rest] of splits) {
+    if (!town || !rest) continue;
+    let hint = rest.toLowerCase().replace(/\./g, '');
+    if (US_STATES[hint.toUpperCase()]) hint = US_STATES[hint.toUpperCase()].toLowerCase();
+    if (hint === 'usa' || hint === 'us' || hint === 'united states of america') hint = 'united states';
+    const list = await get(town, 50);
+    const hit = list.filter((r) => [r.admin1, r.admin2, r.admin3, r.country, r.country_code].some((v) => v && String(v).toLowerCase().startsWith(hint)));
+    if (hit.length) return out(hit);
+  }
+  return [];
+}
+
 function createHost(opts) {
   const uiDir = path.resolve(opts.uiDir);
   const switcher = opts.switcher || new Switcher();
@@ -389,8 +420,7 @@ function createHost(opts) {
         const q = String(cmd.q || '').trim().slice(0, 80);
         if (!q) return { ok: false, error: 'Type a town or city.' };
         try {
-          const j = JSON.parse(await (opts.gfxFetch || fetchText)('https://geocoding-api.open-meteo.com/v1/search?count=6&name=' + encodeURIComponent(q)));
-          return { ok: true, places: (j.results || []).map((r) => ({ name: [r.name, r.admin1, r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude })) };
+          return { ok: true, places: await geocode(opts.gfxFetch || fetchText, q) };
         } catch (e) {
           return { ok: false, error: 'Could not look that up (is this computer on the internet?).' };
         }

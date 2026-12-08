@@ -1,3 +1,3 @@
-GoStream Remote 1.8.2 (test build)
+GoStream Remote 1.8.3 (test build)
 
-**New in 1.8.2:** delete many graphics at once (Tick all, tick a whole group, Delete with one Undo), the picked bar stays in view, and Open in browser / Second page / Quick-fire panel / Host view now open in your browser. Includes 1.8.1.
+**Fixed in 1.8.3:** Weather Find now works with the state after the town ("Albertville Alabama", "Albertville, AL"). Includes 1.8.2 (delete many graphics at once, Open in browser / Quick-fire / Host view fixed).
