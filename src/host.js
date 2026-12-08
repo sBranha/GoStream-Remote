@@ -29,6 +29,7 @@ const gsp = require('./gsp');
 const { createLayouts } = require('./layouts');
 const { createRecordings } = require('./recordings');
 const { createPeople } = require('./people');
+const { createGraphics } = require('./graphics');
 const { createStills } = require('./stills');
 const { createStillTransfer } = require('./stilltransfer');
 
@@ -174,6 +175,25 @@ function createHost(opts) {
   const stillX = createStillTransfer({ switcher });
   const stills = recordings ? createStills({ login: () => recordings.login(), makeClient: opts.makeStillsClient }) : null;
 
+  // Graphics (lower thirds, clock, countdowns, logos, full-screen pages) for the switcher's web page input.
+  // Screens get 'gfx' events with the rest; the graphics page itself listens on /api/gfx-events (no PIN: it only shows).
+  const gfxClients = new Set();
+  const graphics = opts.graphicsFile
+    ? createGraphics({
+        file: opts.graphicsFile,
+        dir: opts.graphicsDir,
+        broadcast: (e, d) => {
+          broadcast(e, d);
+          const msg = 'event: gfx\ndata: ' + JSON.stringify(d) + '\n\n';
+          gfxClients.forEach((r) => {
+            if (r.writableLength > 2 * 1024 * 1024) {
+              gfxClients.delete(r);
+              r.destroy();
+            } else r.write(msg);
+          });
+        },
+      })
+    : null;
   // People: each person's own preset, with PINs only the admin sets (event 'people')
   const people = opts.peopleFile ? createPeople({ file: opts.peopleFile, broadcast: (e, d) => broadcast(e, d) }) : null;
 
@@ -306,6 +326,7 @@ function createHost(opts) {
         return { ok: false, error: e.message || String(e) };
       }
     }
+    if (cmd.type === 'gfx') return graphics ? graphics.command(cmd) : { ok: false, error: 'Graphics are kept on the booth computer.' };
     if (cmd.type === 'people') return people ? people.command(cmd, who || 'local') : { ok: false, error: 'Presets are kept on the booth computer.' };
     switch (cmd.type) {
       case 'gsp': {
@@ -447,6 +468,7 @@ function createHost(opts) {
       res.write('event: video\ndata: ' + JSON.stringify(videoStatus()) + '\n\n');
       if (recordings) res.write('event: rec\ndata: ' + JSON.stringify(recordings.state()) + '\n\n');
       if (people) res.write('event: people\ndata: ' + JSON.stringify(people.view()) + '\n\n');
+      if (graphics) res.write('event: gfx\ndata: ' + JSON.stringify(graphics.view()) + '\n\n');
       switcher.snapshot().forEach((m) => res.write('event: gsp\ndata: ' + JSON.stringify(m) + '\n\n'));
       clients.add(res);
       const ping = setInterval(() => res.write(': ping\n\n'), 15000);
@@ -604,6 +626,46 @@ function createHost(opts) {
       });
       return;
     }
+    // ---------- graphics page (for the switcher's web page input) ----------
+    if (req.method === 'GET' && p === '/api/gfx-events') {
+      if (!graphics) return send(res, 404, { error: 'not here' });
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+      res.write('retry: 2000\n\n');
+      res.write('event: gfx\ndata: ' + JSON.stringify(graphics.view()) + '\n\n');
+      gfxClients.add(res);
+      const ping = setInterval(() => res.write(': ping\n\n'), 15000);
+      req.on('close', () => {
+        clearInterval(ping);
+        gfxClients.delete(res);
+      });
+      return;
+    }
+    if (req.method === 'GET' && p.startsWith('/api/gfx-file/')) {
+      const f = graphics && graphics.fileOf(p.slice('/api/gfx-file/'.length));
+      if (!f) return send(res, 404, { error: 'not found' });
+      res.writeHead(200, { 'Content-Type': f.type, 'Content-Length': f.buf.length, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+      return res.end(f.buf);
+    }
+    if (req.method === 'POST' && p === '/api/gfx-file') {
+      if (req.headers['x-gsr'] !== '1') return send(res, 403, { error: 'forbidden' });
+      if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
+      if (!graphics) return send(res, 200, { ok: false, error: 'Graphics are kept on the booth computer.' });
+      const parts = [];
+      let size = 0;
+      req.on('data', (c) => {
+        size += c.length;
+        if (size > 20 * 1024 * 1024) return req.destroy();
+        parts.push(c);
+      });
+      req.on('end', () => {
+        try {
+          send(res, 200, graphics.addFile(String(url.searchParams.get('name') || ''), Buffer.concat(parts)));
+        } catch (e) {
+          send(res, 200, { ok: false, error: e.message });
+        }
+      });
+      return;
+    }
     if (req.method === 'POST' && p === '/api/cmd') {
       if (req.headers['x-gsr'] !== '1') return send(res, 403, { error: 'forbidden' });
       if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
@@ -632,6 +694,7 @@ function createHost(opts) {
     if (req.method === 'GET') {
       if (p === '/' || p === '/index.html') return serveFile(res, 'index.html');
       if (p === '/program' || p === '/program/') return serveFile(res, 'program.html');
+      if (p === '/graphics' || p === '/graphics/') return serveFile(res, 'graphics.html');
       const name = p.replace(/^\/+/, '');
       if (/^[a-z0-9_-]+\.(js|css|svg|png|ico|json|webmanifest)$/i.test(name)) return serveFile(res, name);
     }

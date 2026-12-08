@@ -242,6 +242,8 @@ async function startHost() {
     openFolder: (dir) => shell.openPath(dir),
     recSettingsFile: path.join(app.getPath('userData'), 'recordings.json'),
     peopleFile: path.join(app.getPath('userData'), 'people.json'),
+    graphicsFile: path.join(app.getPath('userData'), 'graphics.json'),
+    graphicsDir: path.join(app.getPath('userData'), 'graphics'),
     downloadsDir: path.join(app.getPath('videos'), 'GoStream Recordings'),
     pickFolder: async (current) => {
       const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, {

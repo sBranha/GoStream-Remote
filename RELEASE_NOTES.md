@@ -1,3 +1,3 @@
-GoStream Remote 1.7.1 (test build)
+GoStream Remote 1.7.2 (test build)
 
-**New in 1.7.1:** Recordings should now find the recordings on the four-input Duet and Deck. If none are found, the Details box in the Recordings window shows what the switcher answered.
+**New in 1.7.2:** Graphics: design lower thirds, text, a clock, countdowns, logos and full-screen pages, show and hide them live, and put them on the switcher through its web page input (http://<booth computer>:8733/graphics). Also includes 1.7.1 (recordings on the four-input Duet).

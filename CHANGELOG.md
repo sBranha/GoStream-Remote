@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.2 (test build)
+- Graphics (new, top bar → Graphics): design and run your own graphics for the switcher's web page input. Lower thirds (two lines, accent bar, optional logo), text, clock (12/24 h, seconds, date), countdowns (down to zero or counting up; start, pause, reset, ±1 min, label, text at zero, hide at zero), logos/images and full-screen pages (colour or picture with title). Each graphic has its own Show/Hide and comes in with slide, fade or wipe; several can be on at once.
+- Designer: live preview of the 1920×1080 page; drag graphics to move, drag the corner dot to resize; font (or upload your own TTF/OTF/WOFF), sizes, colours, box colour and see-through, accent bar, corners, padding, alignment, shadow; upload PNG/JPEG/WebP/GIF pictures.
+- The graphics page is http://<booth computer>:8733/graphics (green, blue, black or transparent behind the graphics). "Send to switcher" puts that address in the switcher's web page input; key out the green to lay the graphics over the cameras. Works without a switcher too: open the address in any browser.
+- Includes 1.7.1 (recordings on the four-input Duet).
+
 ## 1.7.1 (test build)
 - Recordings on the four-input Duet (and Deck): follows the SD card when the switcher shows it as a shortcut (sdcard -> /mnt/...), lists folders whose names have spaces by going into them first, falls back to name-only lists, and accepts empty folders answered straight away. Still read only.
 - Recordings window: a Details box shows what the switcher answered (folders seen, refused commands, raw lines it couldn't read). It opens by itself when nothing is found.

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graphics</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#00b140}
+#wrap{position:absolute;left:0;top:0}
+</style>
+</head>
+<body>
+<!-- What the switcher's web page input shows: the graphics that are on, over a key colour (green by default).
+     Nothing here can change anything; it only listens to the booth computer. -->
+<div id="wrap"><div id="stage"></div></div>
+<script src="gfx-render.js"></script>
+<script>
+(function () {
+  const stage = document.getElementById('stage'), wrap = document.getElementById('wrap');
+  const g = GFX.mount(stage, {});
+  const KEY = { green: '#00b140', blue: '#0047bb', black: '#000000', transparent: 'transparent' };
+  function fit() {
+    const k = Math.min(innerWidth / GFX.W, innerHeight / GFX.H);
+    stage.style.transform = 'scale(' + k + ')';
+    wrap.style.left = Math.round((innerWidth - GFX.W * k) / 2) + 'px';
+    wrap.style.top = Math.round((innerHeight - GFX.H * k) / 2) + 'px';
+  }
+  addEventListener('resize', fit);
+  fit();
+  function apply(s) {
+    const p = s.page || {};
+    const bg = p.bg === 'custom' ? p.key : KEY[p.bg] || KEY.green;
+    document.documentElement.style.background = document.body.style.background = bg;
+    g.update(s);
+  }
+  function connect() {
+    const es = new EventSource('/api/gfx-events');
+    es.addEventListener('gfx', (e) => {
+      try { apply(JSON.parse(e.data)); } catch (err) {}
+    });
+    es.onerror = () => {};
+  }
+  connect();
+})();
+</script>
+</body>
+</html>
