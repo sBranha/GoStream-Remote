@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.8.1 (test build) — reliability and live safety
+- **CLEAR ALL** (Graphics window, quick-fire panel, new Stream Deck key): every graphic off, running sequences stopped, and sequences, repeats, schedules and camera names paused until **Resume**. The operator can still show graphics by hand.
+- **Fade to black** (with "take graphics off" on) now does the same, so a running sequence can't bring a graphic back after you fade out.
+- Sequences can be **paused, resumed and stopped**; what's running shows at the top of the Graphics window and on the quick-fire panel.
+- Graphics that leave by themselves still leave after the booth app restarts (the time is saved); graphics pages also take them down on time if the booth computer can't be reached.
+- **Export** is now a ZIP written as it goes (big videos no longer fill memory); 1.8.0 export files still import.
+- Graphics that are off stop playing their videos and animations.
+- Graphics pages (no PIN) only get what they draw: no file paths, comments, saved shows or settings.
+- A picture or video used from the booth computer reloads when the file changes, and "file not found" shows if it is moved.
+- Count-up timers can't go below 0:00; repeated graphics in a reorder are ignored.
+- Paste style, line up and Looks wait for **Update** while Edit off air is on.
+- Problems are shown in the Graphics window: graphics that couldn't be saved, files not found, and pictures or videos the graphics page couldn't load (the page reports them).
+
 ## 1.8.0 (test build) — the big Graphics build
 - **Build your own:** separate rounded corners for each corner (or link all four), gradients, outline, frosted glass, slanted edges, label tabs, a second line in its own block, logo tiles and round headshots, text outline/glow/shadow, CAPITALS, letter spacing, long text that shrinks to fit; turn, flip, see-through, lock; copy and paste a style; pick several graphics and line them up; centre lines and snapping; Undo.
 - **New graphics:** news ticker (label box, speed, clock and temperature at the end, edit while it runs), shapes and icons, emoji stickers, QR codes, polls, scoreboard (+1 buttons, game clock), weather (Open-Meteo, no sign-up).

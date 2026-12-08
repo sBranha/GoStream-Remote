@@ -20,7 +20,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#00b140}
   const stage = document.getElementById('stage'), wrap = document.getElementById('wrap');
   // ?out=2 is the second graphics page (a lobby screen or a second switcher input)
   const out = new URLSearchParams(location.search).get('out') === '2' ? 'second' : 'main';
-  const g = GFX.mount(stage, { out });
+  // tell the booth when something can't be drawn here (a video this browser won't play…)
+  let reported = 0;
+  const tell = (msg) => {
+    if (Date.now() - reported < 1500) return;
+    reported = Date.now();
+    fetch('/api/gfx-report' + (out === 'second' ? '?out=2' : ''), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-GSR': '1' }, body: JSON.stringify({ msg: String(msg).slice(0, 280) }) }).catch(() => {});
+  };
+  window.addEventListener('error', (e) => tell('a drawing error: ' + (e.message || 'unknown')));
+  const g = GFX.mount(stage, { out, onError: tell });
   const KEY = { green: '#00b140', blue: '#0047bb', black: '#000000', transparent: 'transparent' };
   function fit() {
     const k = Math.min(innerWidth / GFX.W, innerHeight / GFX.H);

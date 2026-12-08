@@ -33,6 +33,7 @@ const { createLayouts } = require('./layouts');
 const { createRecordings } = require('./recordings');
 const { createPeople } = require('./people');
 const { createGraphics } = require('./graphics');
+const gfxzip = require('./gfxzip');
 const { createStills } = require('./stills');
 const { createStillTransfer } = require('./stilltransfer');
 
@@ -217,6 +218,7 @@ function createHost(opts) {
       r.on('error', reject);
     });
   }
+  let gfxReportAt = 0;
   const gfxCount = () => {
     const c = { main: 0, second: 0 };
     gfxClients.forEach((out) => (c[out] = (c[out] || 0) + 1));
@@ -230,7 +232,9 @@ function createHost(opts) {
         clients: gfxCount,
         broadcast: (e, d) => {
           broadcast(e, d);
-          const msg = 'event: gfx\ndata: ' + JSON.stringify(d) + '\n\n';
+          if (!gfxClients.size) return;
+          // graphics pages need no PIN, so they only get what they draw (no file paths, comments, shows…)
+          const msg = 'event: gfx\ndata: ' + JSON.stringify(graphics.renderView()) + '\n\n';
           gfxClients.forEach((out, r) => {
             if (r.writableLength > 2 * 1024 * 1024) {
               gfxClients.delete(r);
@@ -711,7 +715,7 @@ function createHost(opts) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
       res.write('retry: 2000\n\n');
       res.write('event: ver\ndata: ' + JSON.stringify(String(opts.version || '')) + '\n\n');
-      res.write('event: gfx\ndata: ' + JSON.stringify(graphics.view()) + '\n\n');
+      res.write('event: gfx\ndata: ' + JSON.stringify(graphics.renderView()) + '\n\n');
       // count only real graphics pages (not the app's own previews), so the app can show "connected"
       const out = url.searchParams.get('out') === '2' ? 'second' : 'main';
       const counted = url.searchParams.get('watch') !== '1';
@@ -787,28 +791,106 @@ function createHost(opts) {
       return;
     }
     if (req.method === 'GET' && p === '/api/gfx-export') {
+      // a ZIP: graphics.json plus the pictures, videos and fonts they use, sent as it is read (no big copy in memory)
       if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
       if (!graphics) return send(res, 404, { error: 'not here' });
-      res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="GoStream-Remote-graphics.gsrgfx"', 'Cache-Control': 'no-store' });
-      return res.end(JSON.stringify(graphics.exportPackage()));
+      res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="GoStream-Remote-graphics.gsrgfx"', 'Cache-Control': 'no-store' });
+      const entries = [{ name: 'graphics.json', data: Buffer.from(JSON.stringify(graphics.exportPackage())) }, ...graphics.filesUsed().map((f) => ({ name: 'files/' + f.id, path: f.path }))];
+      gfxzip.writeZip(res, entries).then(() => res.end(), () => res.destroy());
+      return;
     }
     if (req.method === 'POST' && p === '/api/gfx-import') {
+      // a graphics package: the ZIP made by Export (or the older single JSON file), written to disk as it arrives
       if (req.headers['x-gsr'] !== '1') return send(res, 403, { error: 'forbidden' });
       if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
-      if (!graphics) return send(res, 200, { ok: false, error: 'Graphics are kept on the booth computer.' });
-      const parts = [];
+      if (!graphics || !opts.graphicsDir) return send(res, 200, { ok: false, error: 'Graphics are kept on the booth computer.' });
+      const tmp = path.join(opts.graphicsDir, '.imp-' + crypto.randomBytes(6).toString('hex'));
+      const ws = fs.createWriteStream(tmp);
       let size = 0;
+      let failed = false;
+      const done = (r) => {
+        fs.rm(tmp, { force: true }, () => {});
+        send(res, 200, r);
+      };
       req.on('data', (c) => {
         size += c.length;
-        if (size > 300 * 1024 * 1024) return req.destroy();
-        parts.push(c);
+        if (size > 4 * 1024 * 1024 * 1024) {
+          failed = true;
+          req.destroy();
+          ws.destroy();
+          fs.rm(tmp, { force: true }, () => {});
+          return;
+        }
+        ws.write(c);
+      });
+      req.on('end', () => {
+        if (failed) return;
+        ws.end(async () => {
+          const bad = { ok: false, error: 'That is not a GoStream Remote graphics file.' };
+          try {
+            const head = Buffer.alloc(2);
+            const fd = fs.openSync(tmp, 'r');
+            fs.readSync(fd, head, 0, 2, 0);
+            fs.closeSync(fd);
+            const mode = url.searchParams.get('mode') === 'replace' ? 'replace' : 'add';
+            if (head.toString('latin1') !== 'PK') {
+              // an export from 1.8.0 (one JSON file)
+              if (size > 400 * 1024 * 1024) return done({ ok: false, error: 'That file is too big to read.' });
+              return done(graphics.importPackage(JSON.parse(fs.readFileSync(tmp, 'utf8')), mode));
+            }
+            const list = gfxzip.listZip(tmp);
+            const meta = list.find((e) => e.name === 'graphics.json');
+            if (!meta || meta.size > 50 * 1024 * 1024) return done(bad);
+            const mj = tmp + '.json';
+            await gfxzip.extract(tmp, meta, mj, 50 * 1024 * 1024);
+            const pkg = JSON.parse(fs.readFileSync(mj, 'utf8'));
+            fs.rmSync(mj, { force: true });
+            const names = new Map((pkg.fileNames || []).map((f) => [f.id, f.name]));
+            const problems = [];
+            for (const e of list) {
+              const m = /^files\/([a-f0-9]{16}\.\w{2,5})$/.exec(e.name);
+              if (!m) continue;
+              const part = tmp + '.' + list.indexOf(e);
+              try {
+                await gfxzip.extract(tmp, e, part);
+                const hash = crypto.createHash('sha256');
+                for await (const c of fs.createReadStream(part)) hash.update(c);
+                const r = graphics.addFileFrom(names.get(m[1]) || m[1], part, hash.digest('hex'), fs.statSync(part).size);
+                if (!r.ok) problems.push((names.get(m[1]) || m[1]) + ': ' + r.error);
+              } catch (err) {
+                fs.rm(part, { force: true }, () => {});
+                problems.push((names.get(m[1]) || m[1]) + ': could not be read');
+              }
+            }
+            const r = graphics.importPackage({ ...pkg, files: {} }, mode);
+            if (problems.length) r.problems = problems;
+            done(r);
+          } catch (e) {
+            done(bad);
+          }
+        });
+      });
+      req.on('error', () => fs.rm(tmp, { force: true }, () => {}));
+      return;
+    }
+    if (req.method === 'POST' && p === '/api/gfx-report') {
+      // a graphics page could not draw something: tell the people at the booth (no PIN: pages don't have one)
+      if (req.headers['x-gsr'] !== '1') return send(res, 403, { error: 'forbidden' });
+      if (!graphics) return send(res, 404, { error: 'not here' });
+      const t = Date.now();
+      if (t - gfxReportAt < 1000) return send(res, 429, { error: 'slow down' });
+      gfxReportAt = t;
+      let body = '';
+      req.on('data', (c) => {
+        body += c;
+        if (body.length > 2000) req.destroy();
       });
       req.on('end', () => {
         try {
-          send(res, 200, graphics.importPackage(JSON.parse(Buffer.concat(parts).toString('utf8')), url.searchParams.get('mode') === 'replace' ? 'replace' : 'add'));
-        } catch (e) {
-          send(res, 200, { ok: false, error: 'That is not a GoStream Remote graphics file.' });
-        }
+          const j = JSON.parse(body);
+          graphics.report((url.searchParams.get('out') === '2' ? 'Second graphics page: ' : 'Graphics page: ') + String(j.msg || ''));
+        } catch (e) {}
+        send(res, 200, { ok: true });
       });
       return;
     }

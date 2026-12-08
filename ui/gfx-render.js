@@ -47,8 +47,10 @@
   const css = `
 ${'' /* fonts that come with the app */}
 .gfx-stage{position:relative;width:${W}px;height:${H}px;overflow:hidden;transform-origin:0 0}
-.gx{position:absolute;box-sizing:border-box;opacity:0;--t:550ms;transition:opacity var(--t) ease,transform var(--t) cubic-bezier(.2,.8,.2,1),clip-path var(--t) ease,filter var(--t) ease;pointer-events:none}
-.gx.gx-on{opacity:1;transform:none;filter:none}
+.gx{position:absolute;box-sizing:border-box;opacity:0;--t:550ms;transition:opacity var(--t) ease,transform var(--t) cubic-bezier(.2,.8,.2,1),clip-path var(--t) ease,filter var(--t) ease,visibility 0s linear var(--t);visibility:hidden;pointer-events:none}
+.gx.gx-on{opacity:1;transform:none;filter:none;visibility:visible;transition-delay:0s}
+.gx-ghost .gx{visibility:visible}
+.gx.gx-sleep,.gx.gx-sleep *{animation-play-state:paused!important}
 .gx.a-slide-left{transform:translateX(-80px)}.gx.a-slide-right{transform:translateX(80px)}.gx.a-slide-up{transform:translateY(60px)}.gx.a-slide-down{transform:translateY(-60px)}
 .gx.a-pop{transform:scale(.6)}.gx.a-blur{filter:blur(18px)}
 .gx.a-wipe{opacity:1;clip-path:inset(0 100% 0 0)}.gx.a-wipe.gx-on{clip-path:inset(0 0 0 0)}
@@ -181,7 +183,9 @@ ${'' /* fonts that come with the app */}
     svgDefs.style.position = 'absolute';
     stage.appendChild(svgDefs);
     let fontsKey = '';
-    const fileUrl = (id) => base + '/api/gfx-file/' + encodeURIComponent(id);
+    let vers = new Map();
+    const fileUrl = (id) => base + '/api/gfx-file/' + encodeURIComponent(id) + (vers.get(id) ? '?v=' + encodeURIComponent(vers.get(id)) : '');
+    const report = (msg) => opts.onError && opts.onError(msg);
     const serverNow = () => Date.now() + offset;
     const media = new Map(); // `${layer}|${key}` -> element (pictures and videos kept between redraws)
 
@@ -193,7 +197,8 @@ ${'' /* fonts that come with the app */}
       const k = L.id + '|' + key;
       let m = media.get(k);
       const isVid = kind === 'video' || /\.(mp4|webm|mov)$/.test(id);
-      if (!m || m.dataset.src !== id || m.tagName !== (isVid ? 'VIDEO' : 'IMG')) {
+      const src = fileUrl(id);
+      if (!m || m.dataset.src !== src || m.tagName !== (isVid ? 'VIDEO' : 'IMG')) {
         if (isVid) {
           m = document.createElement('video');
           m.muted = true;
@@ -201,7 +206,8 @@ ${'' /* fonts that come with the app */}
           m.autoplay = true;
           m.playsInline = true;
           m.setAttribute('muted', '');
-          m.src = fileUrl(id);
+          m.src = src;
+          m.addEventListener('error', () => report('could not play the video “' + id + '” here (this browser may not play that kind of video)'));
           const p = m.play && m.play();
           if (p && p.catch) p.catch(() => {});
         } else {
@@ -209,9 +215,10 @@ ${'' /* fonts that come with the app */}
           m.alt = '';
           m.draggable = false;
           m.decoding = 'async';
-          m.src = fileUrl(id);
+          m.addEventListener('error', () => report('could not show the picture “' + id + '” here'));
+          m.src = src;
         }
-        m.dataset.src = id;
+        m.dataset.src = src;
         media.set(k, m);
       }
       m.style.objectFit = fit || 'cover';
@@ -672,8 +679,16 @@ ${'' /* fonts that come with the app */}
         return;
       }
       el.style.display = '';
-      el.className = 'gx k-' + L.kind + ' a-' + L.anim + (L.on ? ' gx-on' : '') + (L.id === sel ? ' gx-sel' : '') + (msel.has(L.id) ? ' gx-msel' : '') + (L.kind === 'full' ? ' gx-full' : '') + (L.locked ? ' gx-lock' : '');
+      // its time to leave has passed: take it down here too, even if the booth computer can't be reached
+      const isOn = L.on && !(L.offAt && serverNow() > L.offAt + 1000);
+      el.className = 'gx k-' + L.kind + ' a-' + L.anim + (isOn ? ' gx-on' : '') + (L.id === sel ? ' gx-sel' : '') + (msel.has(L.id) ? ' gx-msel' : '') + (L.kind === 'full' ? ' gx-full' : '') + (L.locked ? ' gx-lock' : '');
       el.style.setProperty('--t', (L.animMs || 0) + 'ms');
+      // off and faded out: stop its animations and videos so it costs nothing (the designer shows the picked one)
+      const awake = isOn || (opts.ghosts && (L.id === sel || msel.has(L.id) || !stage.classList.contains('gx-only')));
+      clearTimeout(el._sleep);
+      if (awake) el.classList.remove('gx-sleep');
+      else el._sleep = setTimeout(() => el.classList.add('gx-sleep'), (L.animMs || 0) + 60);
+      el._awake = awake;
       el.style.left = L.x + 'px';
       el.style.top = L.y + 'px';
       el.style.width = L.w + 'px';
@@ -718,12 +733,30 @@ ${'' /* fonts that come with the app */}
           }
         });
         if (swapNow) c.firstElementChild && c.firstElementChild.classList.add('gx-swap');
+        c.querySelectorAll('.gx-ws,.gx-st,.gx-face').forEach((x) => {
+          // pictures drawn as backgrounds (wave, 3D) don't say when they fail: check once
+          const u = /url\(["']?([^"')]+)["']?\)/.exec(x.style.backgroundImage || '');
+          if (u && !x.dataset.chk) {
+            x.dataset.chk = '1';
+            const im = new Image();
+            im.onerror = () => report('could not show a picture here');
+            im.src = u[1];
+          }
+        });
         if (p.ticker) {
           const strip = c.querySelector('.gx-strip');
           if (strip) strip.dataset.w = String(strip.scrollWidth / 2);
         }
         if (S.fitText) fitText(c);
       }
+      c.querySelectorAll('video').forEach((v) => {
+        if (el._awake) {
+          if (v.paused) {
+            const pr = v.play();
+            if (pr && pr.catch) pr.catch(() => {});
+          }
+        } else if (!v.paused) setTimeout(() => !el._awake && v.pause(), (L.animMs || 0) + 60);
+      });
     }
     // long names shrink to fit their box instead of running off it
     function fitText(c) {
@@ -748,6 +781,7 @@ ${'' /* fonts that come with the app */}
     function update(s, force) {
       state = s;
       offset = s.now - Date.now();
+      vers = new Map((s.links || []).filter((l) => l.v).map((l) => [l.id, l.v]));
       fonts();
       const seen = new Set();
       s.layers.forEach((L, i) => {
@@ -771,7 +805,8 @@ ${'' /* fonts that come with the app */}
         if (!state) return;
         state.layers.forEach((L) => {
           const el = els.get(L.id);
-          if (!el) return;
+          if (!el || (!el._awake && !(L.on && L.offAt))) return;
+          if (L.on && L.offAt && serverNow() > L.offAt + 1000 && el.classList.contains('gx-on')) return paint(L, el);
           if (L.kind === 'clock' || L.kind === 'countdown' || L.kind === 'score' || (L.kind === 'ticker' && L.ticker.clock) || (L.listMode === 'cycle' && L.items.length)) paint(L, el);
         });
       }, 200);
@@ -779,6 +814,7 @@ ${'' /* fonts that come with the app */}
     let t0 = performance.now();
     function frame(t) {
       els.forEach((el) => {
+        if (!el._awake) return;
         const strip = el.querySelector('.gx-strip');
         if (!strip) return;
         const w = +strip.dataset.w || strip.scrollWidth / 2;

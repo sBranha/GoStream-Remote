@@ -45,6 +45,7 @@
     fill('gfxseq', none(L.gfxSeqs, 'No sequences yet: make them in Graphics'), settings.seq);
     fill('gfxtarget', L.gfxLists || [{ v: 'rundown', l: 'The rundown' }], settings.target || 'rundown');
     $('gfxmode').value = settings.mode || 'toggle';
+    $('gfxclearmode').value = settings.mode === 'resume' ? 'resume' : 'clear';
     $('gfxdir').value = settings.dir || 'next';
     $('kind').value = kind;
     $('mode').value = settings.mode || 'pgm';

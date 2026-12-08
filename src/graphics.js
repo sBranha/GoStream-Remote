@@ -362,9 +362,9 @@ function nextAt(hm, fromMs) {
   return d.getTime();
 }
 
-function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetchText = null, clients = () => ({}) } = {}) {
+function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetchText = null, clients = () => ({}), linkEvery = 3000 } = {}) {
   let data = {
-    page: { bg: 'green', key: '#00b140', hideOnFtb: false, autoNames: [], brand: { primary: '#ef9f27', secondary: '#d8452f', dark: '#0c0f16', light: '#ffffff', font: FONTS[0], logo: '' }, weather: { place: '', lat: null, lon: null, unit: 'F' }, showTimer: { startAt: 0, running: false, left: 0, wrap: 0 }, groupKeys: {} },
+    page: { bg: 'green', key: '#00b140', hideOnFtb: false, autoNames: [], brand: { primary: '#ef9f27', secondary: '#d8452f', dark: '#0c0f16', light: '#ffffff', font: FONTS[0], logo: '' }, weather: { place: '', lat: null, lon: null, unit: 'F' }, showTimer: { startAt: 0, running: false, left: 0, wrap: 0 }, groupKeys: {}, paused: false, pausedWhy: '' },
     layers: [],
     images: [],
     fonts: [],
@@ -388,8 +388,15 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
   if (!data.rundown || !Array.isArray(data.rundown.items)) data.rundown = { items: [], cur: -1 };
   if (!data.shows || typeof data.shows !== 'object') data.shows = {};
   if (dir) fs.mkdirSync(dir, { recursive: true });
+  // starting up: a graphic that was on and leaves by itself gets its full time again (older files kept no time)
+  data.layers.forEach((L) => {
+    if (L.on && L.autoHide > 0 && !L.offAt) L.offAt = now() + L.autoHide * 1000;
+    if (!L.on) L.offAt = 0;
+  });
 
   let saveTimer = null;
+  let saveError = '';
+  const reports = []; // problems the graphics pages told us about (a file that would not load…)
   const save = () => {
     if (!file) return;
     clearTimeout(saveTimer);
@@ -398,11 +405,41 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
         const tmp = file + '.tmp';
         fs.writeFileSync(tmp, JSON.stringify(data, null, 1));
         fs.renameSync(tmp, file);
-      } catch (e) {}
+        if (saveError) {
+          saveError = '';
+          broadcast('gfx', view());
+        }
+      } catch (e) {
+        // keep going with what is in memory, and say so on every screen
+        const was = saveError;
+        saveError = 'Could not save the graphics on the booth computer (' + (e.code || e.message) + '). Changes are kept until the app closes.';
+        if (was !== saveError) broadcast('gfx', view());
+      }
     }, 300);
     if (saveTimer.unref) saveTimer.unref();
   };
-  const view = () => ({ ...data, shows: Object.keys(data.shows), now: now(), tz: -new Date(now()).getTimezoneOffset(), fontsList: FONTS, clients: clients() });
+  // what the app's own screens get (behind the PIN): everything except where linked files are on disk
+  const view = () => ({
+    ...data,
+    links: data.links.map(({ path: _p, ...rest }) => rest),
+    shows: Object.keys(data.shows),
+    now: now(),
+    tz: -new Date(now()).getTimezoneOffset(),
+    fontsList: FONTS,
+    clients: clients(),
+    seqRun: seqStatus(),
+    problems: { save: saveError, reports: reports.slice(-8) },
+  });
+  // what a graphics page gets (no PIN): only what it needs to draw
+  const renderView = () => ({
+    layers: data.layers.map(({ sheet: _s, sched: _c, repeat: _r, hotkey: _h, ...L }) => L),
+    page: { bg: data.page.bg, key: data.page.key, weather: { place: data.page.weather.place } },
+    weatherNow: data.weatherNow,
+    fonts: data.fonts.map((f) => ({ id: f.id, family: f.family })),
+    links: data.links.map((f) => ({ id: f.id, kind: f.kind, family: f.family, v: f.v })),
+    now: now(),
+    tz: -new Date(now()).getTimezoneOffset(),
+  });
   let quiet = 0;
   const changed = () => {
     save();
@@ -424,7 +461,6 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     if (history.length > 60) history.shift();
   }
   let lastTake = [];
-  const offTimes = new Map(); // id -> when it should go off (auto-hide, repeat)
 
   // ---------- countdowns ----------
   function cdLeft(c) {
@@ -472,7 +508,8 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     } else if (a === 'add') {
       const ms = Math.round(num(seconds, -3600, 3600, 0)) * 1000;
       if (c.mode === 'up') {
-        if (c.running) c.startAt -= ms;
+        // a timer never counts below 0:00
+        if (c.running) c.startAt = Math.min(now(), c.startAt - ms);
         else c.left = Math.max(0, c.left + ms);
       } else if (c.running) {
         c.endAt = Math.max(now(), c.endAt + ms);
@@ -492,10 +529,10 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     if (on) {
       if ((L.kind === 'countdown' || L.kind === 'score') && !L.cd.running && opts.start && L.cd.mode !== 'up') cdAction(L, 'start');
       if (L.kind === 'countdown' && !L.cd.running && opts.start && L.cd.mode === 'up') cdAction(L, 'start');
+      // when it goes off by itself is kept with the graphic, so it still happens after a restart
       const auto = opts.dur || L.autoHide;
-      if (auto > 0) offTimes.set(L.id, now() + auto * 1000);
-      else offTimes.delete(L.id);
-    } else offTimes.delete(L.id);
+      L.offAt = auto > 0 ? now() + auto * 1000 : 0;
+    } else L.offAt = 0;
   }
   function takeOff(list) {
     const was = list.filter((x) => x.on);
@@ -503,20 +540,47 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     was.forEach((x) => setOn(x, false));
   }
 
-  // ---------- sequences ----------
-  const running = new Map(); // seq id -> token
+  // ---------- sequences (one button runs show / wait / hide steps; they can be paused or stopped) ----------
+  const running = new Map(); // seq id -> { token, paused }
+  const seqStatus = () => {
+    const o = {};
+    running.forEach((r, id) => (o[id] = r.paused ? 'paused' : 'running'));
+    return o;
+  };
   async function runSeq(seq) {
-    const token = {};
-    running.set(seq.id, token);
+    const me = { paused: false };
+    running.set(seq.id, me);
+    changed();
+    const alive = () => running.get(seq.id) === me;
     for (const st of seq.steps) {
-      if (running.get(seq.id) !== token) return;
+      if (!alive()) return;
       if (st.a === 'wait') {
-        await new Promise((r) => setTimeout(r, Math.max(0, num(st.s, 0, 3600, 1)) * 1000));
+        let left = Math.max(0, num(st.s, 0, 3600, 1)) * 1000;
+        while (left > 0 && alive()) {
+          const step = Math.min(100, left);
+          await new Promise((r) => setTimeout(r, step));
+          if (!me.paused) left -= step;
+        }
         continue;
       }
-      command({ op: st.a === 'groupOn' || st.a === 'groupOff' ? 'group' : st.a === 'cdStart' ? 'cd' : st.a, id: st.id, group: st.group, on: st.a === 'groupOn', action: 'start', start: true });
+      while (me.paused && alive()) await new Promise((r) => setTimeout(r, 100));
+      if (!alive()) return;
+      command({ op: st.a === 'groupOn' || st.a === 'groupOff' ? 'group' : st.a === 'cdStart' ? 'cd' : st.a, id: st.id, group: st.group, on: st.a === 'groupOn', action: 'start', start: true, auto: true });
     }
-    if (running.get(seq.id) === token) running.delete(seq.id);
+    if (alive()) {
+      running.delete(seq.id);
+      changed();
+    }
+  }
+  function stopAll() {
+    running.clear();
+  }
+  // Clear All / fade to black: everything off, and nothing automatic comes back until Resume
+  function pause(why) {
+    takeOff(data.layers);
+    stopAll();
+    data.page.paused = true;
+    data.page.pausedWhy = why;
   }
 
   // ---------- rundown ----------
@@ -528,7 +592,7 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     data.layers.forEach((x) => {
       if ((it.show || []).includes(x.id) || (x.group && (it.groups || []).includes(x.group))) setOn(x, true, { start: true });
     });
-    if (it.seq) {
+    if (it.seq && !data.page.paused) {
       const s = data.seqs.find((q) => q.id === it.seq);
       if (s) runSeq(s);
     }
@@ -553,12 +617,11 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
         c.zeroAt = 0;
         hit = true;
       }
-      const off = offTimes.get(L.id);
-      if (off && t >= off && L.on) {
+      if (L.offAt && t >= L.offAt && L.on) {
         setOn(L, false);
         hit = true;
       }
-      if (L.repeat.every > 0) {
+      if (L.repeat.every > 0 && !data.page.paused) {
         if (!repeatNext.has(L.id)) repeatNext.set(L.id, t + L.repeat.every * 60000);
         if (t >= repeatNext.get(L.id)) {
           repeatNext.set(L.id, t + L.repeat.every * 60000);
@@ -567,7 +630,7 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
             hit = true;
           }
         }
-      } else repeatNext.delete(L.id);
+      } else if (!(L.repeat.every > 0)) repeatNext.delete(L.id);
     });
     if (data.page.showTimer.wrap && data.page.showTimer.running) {
       /* host view shows the warning itself */
@@ -578,7 +641,7 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     if (key !== lastMinute) {
       const first = !lastMinute;
       lastMinute = key;
-      if (!first) {
+      if (!first && !data.page.paused) {
         const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
         data.layers.forEach((L) => {
           const s = L.sched;
@@ -616,6 +679,28 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     });
   }, 5000);
   if (sheetTick.unref) sheetTick.unref();
+
+  // ---------- files used from the booth computer: notice when one changes or goes missing ----------
+  function checkLinks() {
+    let hit = false;
+    data.links.forEach((l) => {
+      let v = '';
+      try {
+        const st = fs.statSync(l.path);
+        v = Math.round(st.mtimeMs) + '-' + st.size;
+      } catch (e) {}
+      const missing = !v;
+      if (missing !== !!l.missing || (v && v !== l.v)) {
+        l.missing = missing;
+        if (v) l.v = v;
+        hit = true;
+      }
+    });
+    if (hit) changed();
+  }
+  checkLinks();
+  const linkTick = setInterval(checkLinks, linkEvery);
+  if (linkTick.unref) linkTick.unref();
 
   // ---------- weather (Open-Meteo, no key) ----------
   async function weatherFetch() {
@@ -669,7 +754,32 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
       return { ok: true, ids };
     }
     const L = cmd.id ? find(String(cmd.id)) : null;
+    // while automation is paused, sequences can't bring graphics back (the operator still can)
+    if (cmd.auto && data.page.paused && ['show', 'toggle', 'group', 'cd'].includes(op)) return { ok: false, error: 'Automation is paused.' };
     switch (op) {
+      case 'clearAll':
+        pause('clear');
+        changed();
+        return { ok: true };
+      case 'resume':
+        data.page.paused = false;
+        data.page.pausedWhy = '';
+        repeatNext.clear(); // repeats start counting again from now
+        changed();
+        return { ok: true };
+      case 'seqStop':
+        if (cmd.id) running.delete(cmd.id);
+        else stopAll();
+        changed();
+        return { ok: true };
+      case 'seqPause':
+      case 'seqResume': {
+        const r = running.get(cmd.id);
+        if (!r) return { ok: false, error: 'That sequence is not running.' };
+        r.paused = op === 'seqPause';
+        changed();
+        return { ok: true };
+      }
       case 'update': {
         if (!L) return { ok: false, error: 'Not found.' };
         snap('u' + L.id);
@@ -700,7 +810,6 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
         if (!L) return { ok: false, error: 'Not found.' };
         snap();
         data.layers.splice(data.layers.indexOf(L), 1);
-        offTimes.delete(L.id);
         changed();
         return { ok: true };
       case 'show':
@@ -750,7 +859,7 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
         if (!Array.isArray(cmd.ids)) return { ok: false, error: 'bad order' };
         snap();
         const byId = new Map(data.layers.map((x) => [x.id, x]));
-        const out = cmd.ids.map((id) => byId.get(id)).filter(Boolean);
+        const out = [...new Set(cmd.ids.map(String))].map((id) => byId.get(id)).filter(Boolean);
         data.layers.forEach((x) => {
           if (!out.includes(x)) out.push(x);
         });
@@ -881,6 +990,7 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
       case 'seqRun': {
         const s = data.seqs.find((x) => x.id === cmd.id);
         if (!s) return { ok: false, error: 'No such sequence.' };
+        if (data.page.paused) return { ok: false, error: 'Automation is paused (Clear All or fade to black). Press Resume first.' };
         runSeq(s);
         return { ok: true };
       }
@@ -957,7 +1067,6 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
         data.page = { ...data.page, ...s.page };
         data.seqs = clone(s.seqs || []);
         data.rundown = clone(s.rundown || { items: [], cur: -1 });
-        offTimes.clear();
         changed();
         return { ok: true };
       }
@@ -1101,20 +1210,19 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
   }
 
   /** A whole graphics package as one file: graphics, sequences, rundown and the uploaded files they use */
-  function exportPackage() {
+  /** Uploaded files the graphics use (pictures, videos, fonts): for the export */
+  function filesUsed() {
     const used = new Set();
     data.layers.forEach((x) => {
       [x.image, x.bgImage, x.video, x.shape3d.back, ...x.shape3d.faces, ...x.items.map((i) => i.img), x.style.font].forEach((v) => v && used.add(v));
     });
     if (data.page.brand.logo) used.add(data.page.brand.logo);
-    const files = {};
-    [...data.images, ...data.fonts].forEach((f) => {
-      if (!used.has(f.id) && !(f.family && used.has(f.family))) return;
-      try {
-        files[f.id] = { name: f.name, data: fs.readFileSync(path.join(dir, f.id)).toString('base64') };
-      } catch (e) {}
-    });
-    return { app: 'gostream-remote-graphics', version: 1, layers: data.layers.map((x) => ({ ...x, on: false })), page: data.page, seqs: data.seqs, rundown: data.rundown, files, linked: data.links.map((l) => l.name) };
+    return [...data.images, ...data.fonts].filter((f) => used.has(f.id) || (f.family && used.has(f.family))).map((f) => ({ id: f.id, name: f.name, path: path.join(dir, f.id) })).filter((f) => fs.existsSync(f.path));
+  }
+  /** The graphics themselves for an export (the files travel next to it in the ZIP) */
+  function exportPackage() {
+    const { paused: _p, pausedWhy: _w, ...page } = data.page;
+    return { app: 'gostream-remote-graphics', version: 2, layers: data.layers.map((x) => ({ ...x, on: false, offAt: 0 })), page, seqs: data.seqs, rundown: data.rundown, files: {}, fileNames: filesUsed().map((f) => ({ id: f.id, name: f.name })), linked: data.links.map((l) => l.name) };
   }
   function importPackage(pkg, mode) {
     if (!pkg || pkg.app !== 'gostream-remote-graphics' || !Array.isArray(pkg.layers)) return { ok: false, error: 'That is not a GoStream Remote graphics file.' };
@@ -1134,7 +1242,7 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
       data.layers = layers;
       data.seqs = Array.isArray(pkg.seqs) ? pkg.seqs : [];
       data.rundown = pkg.rundown && Array.isArray(pkg.rundown.items) ? pkg.rundown : { items: [], cur: -1 };
-      if (pkg.page) data.page = { ...data.page, ...pkg.page };
+      if (pkg.page) data.page = { ...data.page, ...pkg.page, paused: data.page.paused, pausedWhy: data.page.pausedWhy };
     } else data.layers.push(...layers);
     changed();
     return { ok: true, n: layers.length, linked: pkg.linked || [] };
@@ -1143,11 +1251,11 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
   /** The switcher told us something: fade to black, or a new source on program */
   const namedOnce = new Set();
   function switcherEvent(ev) {
-    if (ev.type === 'ftb' && ev.on && data.page.hideOnFtb) {
-      takeOff(data.layers);
+    if (ev.type === 'ftb' && ev.on && data.page.hideOnFtb && !data.page.paused) {
+      pause('ftb');
       changed();
     }
-    if (ev.type === 'program') {
+    if (ev.type === 'program' && !data.page.paused) {
       let hit = false;
       data.page.autoNames.forEach((a) => {
         if (a.input !== ev.input) return;
@@ -1162,6 +1270,16 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
       if (hit) changed();
     }
   }
+  /** A graphics page could not draw something (a picture or video that won't load…) */
+  function report(msg) {
+    const m = String(msg || '').replace(/[\r\n]+/g, ' ').slice(0, 300);
+    if (!m) return;
+    const last = reports[reports.length - 1];
+    if (last && last.msg === m && now() - last.at < 60000) return;
+    reports.push({ msg: m, at: now() });
+    if (reports.length > 20) reports.shift();
+    broadcast('gfx', view());
+  }
   function resetAutoNames() {
     namedOnce.clear();
   }
@@ -1169,9 +1287,11 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     clearInterval(tick);
     clearInterval(sheetTick);
     clearInterval(wTick);
+    clearInterval(linkTick);
+    stopAll();
   }
 
-  return { command, addFile, addFileFrom, addLink, fileOf, missing, view, exportPackage, importPackage, switcherEvent, resetAutoNames, stop, notify: changed };
+  return { command, addFile, addFileFrom, addLink, fileOf, missing, view, renderView, exportPackage, importPackage, switcherEvent, resetAutoNames, report, stop, notify: changed, filesUsed };
 }
 
 /** A small CSV reader (quotes, commas and line breaks inside quotes) */

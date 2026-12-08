@@ -182,6 +182,12 @@ test('Stream Deck graphics group key: press to show, press again to hide, lit wh
     host.graphics.command({ op: 'show', id: a });
     const l2 = () => sd.got.filter((m) => m.event === 'setImage' && m.context === 'g2').pop();
     assert.ok(await until(() => l2() && svgOf(l2()).includes('ON AIR')));
+    // the emergency key: everything off, automation paused
+    sd.send({ event: 'willAppear', action: A('gfxclear'), context: 'g3', payload: { settings: {}, coordinates: { column: 2, row: 0 } } });
+    sd.send({ event: 'keyDown', action: A('gfxclear'), context: 'g3', payload: { settings: {} } });
+    assert.ok(await until(() => host.graphics.view().page.paused && host.graphics.view().layers.every((x) => !x.on)), 'Clear All key works');
+    const l3 = () => sd.got.filter((m) => m.event === 'setImage' && m.context === 'g3').pop();
+    assert.ok(await until(() => l3() && svgOf(l3()).includes('CLEARED')));
   } finally {
     plugin.kill();
     await sd.close();

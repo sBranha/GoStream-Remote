@@ -618,6 +618,11 @@ function look(action, s) {
       if (!q) return { top: 'SEQUENCE', label: 'Make sequences in Graphics', bg: COL.off, fg: '#C3C8CF' };
       return { top: 'SEQUENCE', label: s.label || q.name, bg: '#2B2152', fg: '#ECE6FF', ring: '#8E7CFF' };
     }
+    case 'gfxclear': {
+      const paused = booth.gfx && booth.gfx.page && booth.gfx.page.paused;
+      if (s.mode === 'resume') return paused ? { top: 'PAUSED', label: 'Resume', bg: COL.amber, fg: '#1B1204' } : { top: 'AUTOMATION', label: 'Running', bg: COL.idle, fg: '#8A929C' };
+      return paused ? { top: 'CLEARED', label: 'Clear all', bg: COL.pgm, fg: '#FFFFFF' } : { top: 'GRAPHICS', label: 'CLEAR ALL', bg: '#2A1517', fg: '#FFB3B5', ring: COL.pgm };
+    }
     case 'gfxnext': {
       const dir = s.dir === 'prev' ? '◀' : '▶';
       if (!s.target || s.target === 'rundown') {
@@ -756,6 +761,8 @@ function press(ctx, action, s) {
       const action = mode === 'toggle' ? (L.cd.running ? 'pause' : 'start') : mode;
       return gfx({ op: 'cd', id: L.id, action, seconds: 60 });
     }
+    case 'gfxclear':
+      return gfx({ op: s.mode === 'resume' ? 'resume' : 'clearAll' });
     case 'gfxseq':
       if (!s.seq) return sd.send({ event: 'showAlert', context: ctx });
       return gfx({ op: 'seqRun', id: s.seq });

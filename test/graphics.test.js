@@ -228,16 +228,32 @@ test('graphics: linked files, video upload by stream, Range requests, export and
     assert.strictEqual(bad.ok, false);
     // export, then import into a fresh booth computer
     host.graphics.command({ op: 'add', kind: 'text', patch: { text: { line1: 'Packed' }, image: host.graphics.addFile('l.png', PNG).id } });
-    const pkg = JSON.parse((await req('GET', '/api/gfx-export')).b);
-    assert.strictEqual(pkg.app, 'gostream-remote-graphics');
-    assert.strictEqual(Object.keys(pkg.files).length, 1);
+    const zip = (await req('GET', '/api/gfx-export')).b;
+    assert.strictEqual(zip.toString('latin1', 0, 2), 'PK', 'export is a ZIP');
+    const zf = path.join(d, 'pkg.gsrgfx');
+    fs.writeFileSync(zf, zip);
+    const names = require('../src/gfxzip').listZip(zf).map((e) => e.name);
+    assert.ok(names.includes('graphics.json') && names.filter((n) => n.startsWith('files/')).length === 1, 'graphics plus the picture they use');
+    // import it into a fresh booth computer
     const d2 = tmp();
-    const { createGraphics: cg } = require('../src/graphics');
-    const g2 = cg({ file: path.join(d2, 'g.json'), dir: path.join(d2, 'img') });
-    const r = g2.importPackage(pkg, 'replace');
-    assert.ok(r.ok && r.n === 1);
-    assert.ok(g2.fileOf(g2.view().layers[0].image));
-    g2.stop();
+    const host2 = createHost({ uiDir: path.join(__dirname, '..', 'ui'), autoScan: false, autoConnect: false, graphicsFile: path.join(d2, 'g.json'), graphicsDir: path.join(d2, 'img'), gfxFetch: null });
+    const port2 = await host2.listen(0, '127.0.0.1');
+    const imp = await new Promise((resolve) => {
+      const r = http.request({ host: '127.0.0.1', port: port2, method: 'POST', path: '/api/gfx-import?mode=replace', headers: { 'X-GSR': '1' } }, (res) => { const parts = []; res.on('data', (c) => parts.push(c)); res.on('end', () => resolve(JSON.parse(Buffer.concat(parts)))); });
+      r.end(zip);
+    });
+    assert.ok(imp.ok && imp.n === 1, JSON.stringify(imp));
+    const L2 = host2.graphics.view().layers[0];
+    assert.strictEqual(L2.text.line1, 'Packed');
+    assert.ok(fs.readFileSync(host2.graphics.fileOf(L2.image).path).equals(PNG), 'the picture came across');
+    // an export from 1.8.0 (one JSON file with the picture inside) still opens
+    const legacy = { app: 'gostream-remote-graphics', version: 1, layers: [{ id: 'abc', kind: 'text', text: { line1: 'Old file' } }], files: { x: { name: 'l.png', data: PNG.toString('base64') } } };
+    const imp2 = await new Promise((resolve) => {
+      const r = http.request({ host: '127.0.0.1', port: port2, method: 'POST', path: '/api/gfx-import', headers: { 'X-GSR': '1' } }, (res) => { const parts = []; res.on('data', (c) => parts.push(c)); res.on('end', () => resolve(JSON.parse(Buffer.concat(parts)))); });
+      r.end(JSON.stringify(legacy));
+    });
+    assert.ok(imp2.ok && imp2.n === 1);
+    await host2.close();
     // the second graphics page is counted separately
     const ev = http.get({ host: '127.0.0.1', port, path: '/api/gfx-events?out=2' }, () => {});
     await new Promise((res) => setTimeout(res, 120));
@@ -258,4 +274,120 @@ test('QR codes: right size and finder patterns', () => {
     assert.strictEqual(m[r + 3][c + 3], 1);
   }
   assert.ok(QR.svg('x'.repeat(380)).startsWith('<svg'));
+});
+
+test('1.8.1: Clear All and fade to black pause automation; a running sequence cannot bring graphics back', async () => {
+  const d = tmp();
+  const g = createGraphics({ file: path.join(d, 'g.json'), dir: path.join(d, 'img') });
+  const a = g.command({ op: 'add', kind: 'text' }).id;
+  const on = () => g.view().layers.find((x) => x.id === a).on;
+  g.command({ op: 'page', page: { hideOnFtb: true } });
+  const s = g.command({ op: 'seqSave', seq: { name: 'Later', steps: [{ a: 'wait', s: 0.15 }, { a: 'show', id: a }] } }).id;
+  g.command({ op: 'seqRun', id: s });
+  assert.strictEqual(g.view().seqRun[s], 'running');
+  g.switcherEvent({ type: 'ftb', on: true });
+  assert.ok(g.view().page.paused && g.view().page.pausedWhy === 'ftb');
+  await new Promise((r) => setTimeout(r, 300));
+  assert.strictEqual(on(), false, 'the sequence was stopped');
+  assert.strictEqual(g.command({ op: 'seqRun', id: s }).ok, false, 'no sequences while paused');
+  assert.strictEqual(g.command({ op: 'show', id: a, auto: true }).ok, false, 'nothing automatic');
+  assert.strictEqual(g.command({ op: 'show', id: a }).ok, true, 'the operator still can');
+  g.command({ op: 'hide', id: a });
+  g.command({ op: 'resume' });
+  assert.strictEqual(g.view().page.paused, false);
+  // Clear All: everything off, running sequences stopped
+  g.command({ op: 'show', id: a });
+  g.command({ op: 'seqRun', id: s });
+  g.command({ op: 'clearAll' });
+  assert.strictEqual(on(), false);
+  assert.deepStrictEqual(g.view().seqRun, {});
+  assert.strictEqual(g.view().page.pausedWhy, 'clear');
+  g.stop();
+});
+
+test('1.8.1: sequences pause, resume and stop', async () => {
+  const d = tmp();
+  const g = createGraphics({ file: path.join(d, 'g.json'), dir: path.join(d, 'img') });
+  const a = g.command({ op: 'add', kind: 'text' }).id;
+  const s = g.command({ op: 'seqSave', seq: { name: 'S', steps: [{ a: 'wait', s: 0.2 }, { a: 'show', id: a }] } }).id;
+  g.command({ op: 'seqRun', id: s });
+  g.command({ op: 'seqPause', id: s });
+  assert.strictEqual(g.view().seqRun[s], 'paused');
+  await new Promise((r) => setTimeout(r, 400));
+  assert.strictEqual(g.view().layers[0].on, false, 'paused: the wait does not run out');
+  g.command({ op: 'seqResume', id: s });
+  await new Promise((r) => setTimeout(r, 400));
+  assert.strictEqual(g.view().layers[0].on, true);
+  g.command({ op: 'hide', id: a });
+  g.command({ op: 'seqRun', id: s });
+  g.command({ op: 'seqStop', id: s });
+  await new Promise((r) => setTimeout(r, 350));
+  assert.strictEqual(g.view().layers[0].on, false, 'stopped');
+  g.stop();
+});
+
+test('1.8.1: auto-hide survives a restart of the booth app', async () => {
+  const d = tmp();
+  const file = path.join(d, 'g.json');
+  let t = 10_000_000;
+  const g = createGraphics({ file, dir: path.join(d, 'img'), now: () => t });
+  const a = g.command({ op: 'add', kind: 'lower' }).id; // leaves after 6 s
+  g.command({ op: 'show', id: a });
+  await new Promise((r) => setTimeout(r, 450)); // saved
+  g.stop();
+  t += 30_000; // the app was closed for 30 s
+  const g2 = createGraphics({ file, dir: path.join(d, 'img'), now: () => t });
+  await new Promise((r) => setTimeout(r, 350));
+  assert.strictEqual(g2.view().layers[0].on, false, 'its time had passed: it is off');
+  g2.stop();
+  // a file saved by 1.8.0 (no leave time kept) gets its full time again
+  const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+  j.layers[0].on = true;
+  delete j.layers[0].offAt;
+  fs.writeFileSync(file, JSON.stringify(j));
+  const g3 = createGraphics({ file, dir: path.join(d, 'img'), now: () => t });
+  assert.strictEqual(g3.view().layers[0].offAt, t + 6000);
+  g3.stop();
+});
+
+test('1.8.1: count-up timers never go below zero; order ignores repeated ids', () => {
+  const d = tmp();
+  let t = 1_000_000;
+  const g = createGraphics({ file: path.join(d, 'g.json'), dir: path.join(d, 'img'), now: () => t });
+  const c = g.command({ op: 'add', kind: 'countdown', patch: { cd: { mode: 'up' } } }).id;
+  g.command({ op: 'cd', id: c, action: 'start' });
+  t += 30_000;
+  g.command({ op: 'cd', id: c, action: 'add', seconds: -120 });
+  const C = g.view().layers.find((x) => x.id === c).cd;
+  assert.ok(t - C.startAt >= 0, 'not negative');
+  const b = g.command({ op: 'add', kind: 'text' }).id;
+  g.command({ op: 'order', ids: [b, b, c, b] });
+  assert.deepStrictEqual(g.view().layers.map((x) => x.id), [b, c]);
+  g.stop();
+});
+
+test('1.8.1: graphics pages get only drawing data; linked files that change or vanish are noticed', async () => {
+  const d = tmp();
+  const g = createGraphics({ file: path.join(d, 'g.json'), dir: path.join(d, 'img'), linkEvery: 80 });
+  const fp = path.join(d, 'logo.png');
+  fs.writeFileSync(fp, PNG);
+  const id = g.addLink(fp).id;
+  g.command({ op: 'add', kind: 'image', patch: { image: id } });
+  g.command({ op: 'comment', action: 'add', name: 'Sam', text: 'private' });
+  g.command({ op: 'showSave', name: 'Sunday' });
+  const rv = JSON.stringify(g.renderView());
+  assert.ok(!rv.includes(d), 'no file paths');
+  assert.ok(!rv.includes('private') && !rv.includes('Sunday') && !rv.includes('comments'), 'no comments or saved shows');
+  assert.ok(!JSON.stringify(g.view()).includes(fp), 'the app gets no paths either');
+  const v1 = g.view().links[0].v;
+  await new Promise((r) => setTimeout(r, 30));
+  fs.writeFileSync(fp, Buffer.concat([PNG, Buffer.alloc(10)]));
+  await new Promise((r) => setTimeout(r, 250));
+  assert.notStrictEqual(g.view().links[0].v, v1, 'the change is noticed (the page loads it again)');
+  fs.unlinkSync(fp);
+  await new Promise((r) => setTimeout(r, 250));
+  assert.strictEqual(g.view().links[0].missing, true);
+  g.report('could not play the video');
+  assert.strictEqual(g.view().problems.reports[0].msg, 'could not play the video');
+  g.stop();
 });

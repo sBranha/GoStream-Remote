@@ -28,7 +28,7 @@ h2{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mute
 </style>
 </head>
 <body>
-<header><h1>Graphics · Quick-fire</h1><span id="msg"></span><button id="retake" title="Bring back what was just taken off">Bring back</button><button id="hideall" class="red">Hide all</button></header>
+<header><h1>Graphics · Quick-fire</h1><span id="msg"></span><button id="retake" title="Bring back what was just taken off">Bring back</button><button id="hideall">Hide all</button><button id="clearall" class="red" title="Everything off, and nothing automatic comes back until Resume">CLEAR ALL</button></header>
 <div id="pin"><p>This booth computer has a PIN.</p><input id="pinin" inputmode="numeric" autocomplete="off" placeholder="PIN"> <button id="pingo">OK</button></div>
 <main id="main"></main>
 <script>
@@ -45,6 +45,7 @@ h2{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mute
   $('pingo').onclick = () => { pin = $('pinin').value.trim(); try { sessionStorage.setItem('gsr-pin', pin); } catch (e) {} $('pin').style.display = 'none'; $('main').style.display = ''; connect(); };
   $('hideall').onclick = () => cmd({ op: 'hideAll' });
   $('retake').onclick = () => cmd({ op: 'retake' });
+  $('clearall').onclick = () => cmd({ op: 'clearAll' });
   const two = (n) => String(n).padStart(2, '0');
   const fmt = (ms) => { const t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60; return h ? h + ':' + two(m) + ':' + two(s) : m + ':' + two(s); };
   const cdLeft = (c) => (c.mode === 'up' ? (c.running ? Date.now() + offset - c.startAt : c.left) : c.running ? Math.max(0, c.endAt - (Date.now() + offset)) : c.left);
@@ -53,6 +54,9 @@ h2{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mute
     const L = S.layers.slice().reverse();
     const groups = [...new Set(L.map((x) => x.group).filter(Boolean))];
     let h = '';
+    if (S.page && S.page.paused) h += `<section class="card" style="border-color:#e24b4a;background:#2a1213"><b>Automation is paused</b><span>${S.page.pausedWhy === 'ftb' ? 'Faded to black.' : 'Clear All was pressed.'} Sequences, repeats and schedules wait until you resume.</span><div class="row"><button class="on" data-resume="1">Resume</button></div></section>`;
+    const run = Object.entries(S.seqRun || {});
+    if (run.length) h += `<section><h2>Running</h2><div class="cards">${run.map(([id, st]) => { const q = S.seqs.find((x) => x.id === id); return `<div class="card"><b>${esc(q ? q.name : 'Sequence')}${st === 'paused' ? ' (paused)' : ''}</b><div class="row"><button data-sp="${st === 'paused' ? 'seqResume' : 'seqPause'}" data-id="${id}">${st === 'paused' ? 'Resume' : 'Pause'}</button><button class="red" data-sp="seqStop" data-id="${id}">Stop</button></div></div>`; }).join('')}</div></section>`;
     if (groups.length) h += `<section><h2>Groups</h2><div class="grid">${groups.map((g) => { const on = L.filter((x) => x.group === g).every((x) => x.on); return `<button class="${on ? 'on' : ''}" data-grp="${esc(g)}">${esc(g)}<small>${on ? 'On — tap to hide' : 'Tap to show'}</small></button>`; }).join('')}</div></section>`;
     h += `<section><h2>Graphics</h2><div class="grid">${L.map((x) => `<button class="${x.on ? 'on' : ''}" data-tog="${x.id}">${esc(x.name)}<small>${x.on ? 'On' : 'Off'}${x.group ? ' · ' + esc(x.group) : ''}${x.hotkey ? ' · ' + esc(x.hotkey) : ''}</small></button>`).join('') || '<p>No graphics yet.</p>'}</div></section>`;
     const cds = L.filter((x) => x.kind === 'countdown' || (x.kind === 'score' && x.cd.seconds));
@@ -74,7 +78,9 @@ h2{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mute
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
-    if (d.grp) cmd({ op: 'group', group: d.grp, start: true });
+    if (d.resume) cmd({ op: 'resume' });
+    else if (d.sp) cmd({ op: d.sp, id: d.id });
+    else if (d.grp) cmd({ op: 'group', group: d.grp, start: true });
     else if (d.tog) cmd({ op: 'toggle', id: d.tog, start: true });
     else if (d.rd) cmd({ op: 'rd', action: d.rd });
     else if (d.seq) cmd({ op: 'seqRun', id: d.seq });

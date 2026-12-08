@@ -29,6 +29,7 @@ input{font:inherit;width:80px;padding:8px;border-radius:10px;border:1px solid #2
 <!-- For a tablet on the desk: how long you've been on, what's next, comments waiting. Viewers never see this. -->
 <div class="wrap">
   <div class="box" style="grid-row:span 2">
+    <div id="paused" style="display:none;background:#3a1312;border:1px solid #7a2a25;color:#ffb3ab;border-radius:12px;padding:10px 14px;font-weight:700">Automation is paused (Clear All / fade to black)</div>
     <span class="lab">On air for</span>
     <div class="timer" id="timer">0:00</div>
     <div class="row"><button class="go" data-t="start">Start</button><button data-t="stop">Stop</button><button data-t="reset">Reset</button><span class="lab" style="margin-left:auto">Wrap up at</span><input type="number" id="wrap" min="0" max="600" placeholder="min"><span class="lab">minutes</span></div>
@@ -62,6 +63,7 @@ input{font:inherit;width:80px;padding:8px;border-radius:10px;border:1px solid #2
   function render() {
     if (!S) return;
     const rd = S.rundown;
+    $('paused').style.display = S.page && S.page.paused ? '' : 'none';
     $('now').textContent = rd.cur >= 0 && rd.items[rd.cur] ? rd.items[rd.cur].name : '—';
     $('next').textContent = rd.items[rd.cur + 1] ? 'Next: ' + rd.items[rd.cur + 1].name : rd.items.length ? 'Last segment' : 'No rundown yet';
     $('onair').innerHTML = S.layers.filter((x) => x.on).map((x) => `<span>${esc(x.name)}</span>`).join('') || '<span style="background:none;border-color:#262b35;color:#8c96a3">Nothing</span>';

@@ -29,6 +29,7 @@ function gfxShown(s) {
 }
 function gfxOnState(s) {
   gfxState = s;
+  gfxMissing = new Set((s.links || []).filter((l) => l.missing).map((l) => l.id));
   if (!gfxOpen) return;
   if (gfxView) gfxView.update(gfxShown(s));
   if (gfxLiveView) gfxLiveView.update(s);
@@ -40,8 +41,7 @@ function gfxOnState(s) {
 }
 function gfxOpenDlg() {
   gfxOpen = true;
-  apiCmd({ type: 'gfx', op: 'state' }).then((r) => { if (r && r.state) { gfxState = r.state; if (!r.state.layers.length && !gfxSeenWizard()) gfxWizard = true; gfxRender(); } });
-  apiCmd({ type: 'gfx', op: 'missing' }).then((r) => { if (r && r.ids) { gfxMissing = new Set(r.ids); gfxRender(); } });
+  apiCmd({ type: 'gfx', op: 'state' }).then((r) => { if (r && r.state) { gfxState = r.state; gfxMissing = new Set((r.state.links || []).filter((l) => l.missing).map((l) => l.id)); if (!r.state.layers.length && !gfxSeenWizard()) gfxWizard = true; gfxRender(); } });
   gfxRender();
 }
 function gfxSeenWizard() { try { return localStorage.getItem('gsr-gfx-wizard') === '1'; } catch (e) { return false; } }
@@ -64,6 +64,18 @@ function gfxPatch(id, patch, now) {
   const go = () => { const p = q.patch; q.patch = {}; q.t = null; gfxCmd({ op: 'update', id, patch: p }); };
   clearTimeout(q.t);
   if (now) go(); else q.t = setTimeout(go, 120);
+}
+// the same kind of change to several graphics: ones on screen wait for Update while Edit off air is on
+function gfxPatchMany(list) {
+  const now = [];
+  list.forEach((x) => {
+    const L = gfxFind(x.id);
+    if (!L) return;
+    if (gfxOffAir && L.on) gfxDrafts[x.id] = gfxMerge(gfxDrafts[x.id] || {}, JSON.parse(JSON.stringify(x.patch)));
+    else now.push(x);
+  });
+  if (now.length) gfxCmd({ op: 'updateMany', list: now });
+  if (now.length < list.length) { gfxMsg = 'Graphics on screen wait for Update (Edit off air).'; gfxRender(); }
 }
 function gfxSendDrafts(id) {
   const ids = id ? [id] : Object.keys(gfxDrafts);
@@ -523,7 +535,9 @@ function gfxApplyLook(id) {
     if (L.kind === 'full' || (L.kind === 'countdown' && L.style.fixed)) { delete st.slant; delete st.r; }
     return { id: L.id, patch: { style: st, anim: L.kind === 'full' ? 'fade' : lk.anim } };
   });
-  gfxCmd({ op: 'updateMany', list }).then(() => { gfxMsg = lk.name + ' look applied to every graphic (Undo puts it back).'; gfxHead(); });
+  gfxPatchMany(list);
+  gfxMsg = lk.name + ' look applied to every graphic (Undo puts it back).';
+  gfxHead();
 }
 
 /* ---------- the "More" tabs: brand and looks, show files, sequences, rundown, comments, switcher, weather ---------- */
@@ -615,6 +629,19 @@ function gfxHead() {
     c.className = 'gconn ' + (n ? 'ok' : '');
     c.textContent = n ? `Graphics page open (${n})${n2 ? ' · second page (' + n2 + ')' : ''}` : 'Graphics page not open anywhere yet';
   }
+  const al = $('gfxalert');
+  if (al && gfxState) {
+    const P = gfxState.page, pr = gfxState.problems || {};
+    const run = Object.entries(gfxState.seqRun || {});
+    let h = '';
+    if (P.paused) h += `<div class="galert red"><b>Automation is paused</b><span>${P.pausedWhy === 'ftb' ? 'You faded to black.' : 'Clear All was pressed.'} Sequences, repeats, schedules and camera names won't bring graphics back until you resume. You can still show graphics yourself.</span><button class="on-green" data-a="resume">Resume</button></div>`;
+    if (run.length) h += `<div class="galert"><b>Running:</b>${run.map(([id, st]) => { const q = (gfxState.seqs || []).find((x) => x.id === id); return `<span class="gchip">${esc(q ? q.name : 'Sequence')}${st === 'paused' ? ' (paused)' : ''} <button class="gsm" data-a="${st === 'paused' ? 'seqresume' : 'seqpause'}" data-v="${id}">${st === 'paused' ? 'Resume' : 'Pause'}</button><button class="gsm" data-a="seqstop" data-v="${id}">Stop</button></span>`; }).join('')}</div>`;
+    if (pr.save) h += `<div class="galert red"><b>Not saved</b><span>${esc(pr.save)}</span></div>`;
+    if (gfxMissing.size) h += `<div class="galert"><b>File not found</b><span>${[...gfxMissing].map((id) => { const l = (gfxState.links || []).find((x) => x.id === id); return esc(l ? l.name : id); }).join(', ')} — moved or renamed on this computer. Browse to it again.</span></div>`;
+    const recent = (pr.reports || []).filter((r) => gfxState.now - r.at < 15 * 60000);
+    if (recent.length) h += `<div class="galert"><b>The graphics page had a problem</b><span>${esc(recent[recent.length - 1].msg)}${recent.length > 1 ? ' (and ' + (recent.length - 1) + ' more)' : ''}</span></div>`;
+    al.innerHTML = h;
+  }
   const db = $('gfxdraftall');
   if (db) db.hidden = !Object.keys(gfxDrafts).length;
 }
@@ -636,7 +663,8 @@ function gfxRender() {
     d = document.createElement('div');
     d.id = 'gfxdlg'; d.className = 'recdlg gfxdlg'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Graphics');
     document.body.appendChild(d);
-    d.innerHTML = `<div class="rbox"><div class="rrow"><h2 style="flex:1">Graphics</h2><span id="gfxmsg" class="hint"></span><button data-a="undo" title="Undo the last design change">Undo</button><button data-a="retake" title="Bring back what you just took off">Bring back</button><button data-gall="1">Hide all</button><button data-a="quick">Quick-fire panel</button><button data-a="hostview">Host view</button><button data-gclose="1">Close</button></div>
+    d.innerHTML = `<div class="rbox"><div class="rrow"><h2 style="flex:1">Graphics</h2><span id="gfxmsg" class="hint"></span><button data-a="undo" title="Undo the last design change">Undo</button><button data-a="retake" title="Bring back what you just took off">Bring back</button><button data-gall="1">Hide all</button><button class="on-red" data-a="clearall" title="Takes every graphic off and pauses sequences, repeats and schedules until you press Resume">CLEAR ALL</button><button data-a="quick">Quick-fire panel</button><button data-a="hostview">Host view</button><button data-gclose="1">Close</button></div>
+     <div id="gfxalert"></div>
      <div class="rrow" id="gfxout"></div>
      <div class="gfxgrid"><div class="gfxleft"><div class="gadd">${GFX_KINDS.map(([k, l, ic]) => `<button data-gadd="${k}"><i class="ti ${ic}" aria-hidden="true"></i> ${l}</button>`).join('')}</div><div id="gfxlist"></div></div>
      <div class="gfxmid"><div id="gfxprev"><div id="gfxstage"></div><div id="gfxguide"></div><div id="gfxrs" title="Drag to resize"></div><div id="gfxrs2" title="Drag to make the picture bigger or smaller"></div></div>
@@ -737,7 +765,7 @@ function gfxAlign(v) {
     const p = v === 'left' ? { x: minX } : v === 'right' ? { x: maxX - L.w } : v === 'hcenter' ? { x: Math.round((minX + maxX) / 2 - L.w / 2) } : v === 'top' ? { y: minY } : v === 'bottom' ? { y: maxY - h } : { y: Math.round((minY + maxY) / 2 - h / 2) };
     return { id: L.id, patch: p };
   });
-  gfxCmd({ op: 'updateMany', list });
+  gfxPatchMany(list);
 }
 // a CSV or Excel file -> list items (first column, second column)
 async function gfxImportList(file) {
@@ -819,6 +847,11 @@ function gfxClick(e) {
   const a = ds.a, v = ds.v;
   switch (a) {
     case 'undo': gfxCmd({ op: 'undo' }); break;
+    case 'clearall': gfxState.layers.forEach((x) => (x.on = false)); gfxView && gfxView.update(gfxShown(gfxState)); gfxCmd({ op: 'clearAll' }); break;
+    case 'resume': gfxCmd({ op: 'resume' }); break;
+    case 'seqstop': gfxCmd({ op: 'seqStop', id: v }); break;
+    case 'seqpause': gfxCmd({ op: 'seqPause', id: v }); break;
+    case 'seqresume': gfxCmd({ op: 'seqResume', id: v }); break;
     case 'retake': gfxCmd({ op: 'retake' }); break;
     case 'quick': window.open('/quick' + (GSR.pin ? '#pin=' + encodeURIComponent(GSR.pin) : ''), 'gsrquick', 'width=900,height=700'); break;
     case 'hostview': window.open('/host' + (GSR.pin ? '#pin=' + encodeURIComponent(GSR.pin) : ''), 'gsrhost', 'width=1100,height=700'); break;
@@ -835,7 +868,7 @@ function gfxClick(e) {
     case 'sendDraft': gfxSendDrafts(ds.id); break;
     case 'dropDraft': delete gfxDrafts[ds.id]; gfxRender(); break;
     case 'copystyle': if (L) { gfxStyleClip = { style: JSON.parse(JSON.stringify(L.style)), fx: JSON.parse(JSON.stringify(L.fx)), anim: L.anim, animMs: L.animMs }; gfxMsg = 'Style copied: pick other graphics and press Paste style.'; gfxTools(); } break;
-    case 'pastestyle': { if (!gfxStyleClip) break; const ids = [...new Set([...gfxMsel, gfxSel].filter(Boolean))]; gfxCmd({ op: 'updateMany', list: ids.map((id) => ({ id, patch: gfxStyleClip })) }); break; }
+    case 'pastestyle': { if (!gfxStyleClip) break; const ids = [...new Set([...gfxMsel, gfxSel].filter(Boolean))]; gfxPatchMany(ids.map((id) => ({ id, patch: gfxStyleClip }))); break; }
     case 'align': gfxAlign(v); break;
     case 'groupit': case 'ungroup': {
       const name = a === 'ungroup' ? '' : (($('gfxgname') || {}).value || '').trim();
@@ -965,6 +998,7 @@ document.addEventListener('keydown', (e) => {
 .gscore{gap:6px;align-items:center;flex-wrap:wrap}.gscore button{min-height:34px;padding:4px 10px}
 .gdraftbar{border:1px solid #f5b942;border-radius:10px;padding:8px;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .hint.warn{color:#f5b942}
+#gfxalert{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}#gfxalert:empty{display:none}.galert{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid #f5b942;background:rgba(245,185,66,.08);border-radius:10px;padding:8px 12px;font-size:14px}.galert.red{border-color:#e24b4a;background:rgba(226,75,74,.12)}.galert span{flex:1;min-width:200px}
 #gfxmore{margin-top:12px}.gmorebody{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto}
 .gmore2{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media (max-width:900px){.gmore2{grid-template-columns:1fr}}
 .gmorebody .gf{display:flex;flex-direction:column;gap:3px;font-size:13px}.gmorebody input[type=color]{width:100%;height:36px;padding:2px}
