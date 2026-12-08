@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.5 (test build)
+- Graphics: the extra picture can go behind the box or outside it, on the left or right. Outside, the whole picture stands on the box's bottom edge and can be taller than the box (a cut-out player sticking up beside the name).
+- Graphics: "Rounded corners" is now a slider.
+- Graphics page: reloads itself after the app updates, so the switcher's web input never keeps running old graphics code.
+
 ## 1.7.4 (test build)
 - Graphics: put a picture behind a lower third, text, clock or countdown ("Picture behind the box"), such as another church's banner, with the logo still on top. Fit it as fill, whole picture or stretch; the box colour shows around and through it (use See-through to hide the colour).
 

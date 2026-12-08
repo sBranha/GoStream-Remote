@@ -1,3 +1,3 @@
-GoStream Remote 1.7.4 (test build)
+GoStream Remote 1.7.5 (test build)
 
-**New in 1.7.4:** Graphics can have a picture behind a lower third (a guest church's banner with their logo on top). Includes 1.7.3 (full-width lower thirds, colors), 1.7.2 (Graphics) and 1.7.1 (Duet recordings).
+**New in 1.7.5:** Graphics pictures can stand outside a lower third (left or right, taller than the box), rounded corners slider, and the graphics page reloads itself after an update. Includes 1.7.1–1.7.4.

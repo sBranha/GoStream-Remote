@@ -631,6 +631,7 @@ function createHost(opts) {
       if (!graphics) return send(res, 404, { error: 'not here' });
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
       res.write('retry: 2000\n\n');
+      res.write('event: ver\ndata: ' + JSON.stringify(String(opts.version || '')) + '\n\n');
       res.write('event: gfx\ndata: ' + JSON.stringify(graphics.view()) + '\n\n');
       gfxClients.add(res);
       const ping = setInterval(() => res.write(': ping\n\n'), 15000);

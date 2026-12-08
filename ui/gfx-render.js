@@ -101,7 +101,27 @@
       box.style.width = S.fill ? '100%' : '';
       txt.style.flex = S.fill ? '1 1 auto' : '';
       box.style.background = rgba(S.bg, S.bgAlpha);
-      if (L.bgImage) {
+      let side = row.querySelector('.gx-side');
+      const place = L.bgImage ? L.bgPlace || 'behind' : 'behind';
+      if (place !== 'behind') {
+        if (!side) {
+          side = document.createElement('img');
+          side.className = 'gx-side';
+          side.alt = '';
+        }
+        if (place === 'left') row.insertBefore(side, box);
+        else row.appendChild(side);
+        if (side.dataset.src !== L.bgImage) {
+          side.src = fileUrl(L.bgImage);
+          side.dataset.src = L.bgImage;
+        }
+        side.style.cssText = `flex:none;align-self:flex-end;height:${L.bgSize || 220}px;width:auto;max-width:none;display:block`;
+        row.style.alignItems = 'flex-end';
+      } else {
+        if (side) side.remove();
+        row.style.alignItems = '';
+      }
+      if (L.bgImage && place === 'behind') {
         box.style.backgroundImage = 'url("' + fileUrl(L.bgImage) + '")';
         box.style.backgroundSize = L.bgFit === 'fill' ? '100% 100%' : L.bgFit || 'cover';
         box.style.backgroundPosition = 'center';

@@ -33,8 +33,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:#00b140}
     document.documentElement.style.background = document.body.style.background = bg;
     g.update(s);
   }
+  let ver = '';
   function connect() {
     const es = new EventSource('/api/gfx-events');
+    // After the app updates, reload so this page runs the new graphics code (the switcher's web input keeps the page open for days).
+    es.addEventListener('ver', (e) => {
+      let v = '';
+      try { v = JSON.parse(e.data); } catch (err) {}
+      if (!ver) ver = v;
+      else if (v && v !== ver) location.reload();
+    });
     es.addEventListener('gfx', (e) => {
       try { apply(JSON.parse(e.data)); } catch (err) {}
     });

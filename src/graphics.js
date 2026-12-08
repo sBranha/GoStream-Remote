@@ -37,6 +37,8 @@ function defaults(kind) {
     image: '',
     bgImage: '',
     bgFit: 'cover',
+    bgPlace: 'behind',
+    bgSize: 220,
     fit: 'contain',
     clock: { h24: false, seconds: false, date: false },
     cd: { mode: 'down', seconds: 300, running: false, endAt: 0, startAt: 0, left: 300000, label: '', zeroText: '', hideAtZero: false },
@@ -63,6 +65,8 @@ function clean(layer, patch) {
   if ('image' in p) L.image = /^[a-f0-9]{16}\.(png|jpg|webp|gif)$/.test(String(p.image)) || p.image === '' ? String(p.image) : L.image;
   if ('bgImage' in p) L.bgImage = /^[a-f0-9]{16}\.(png|jpg|webp|gif)$/.test(String(p.bgImage)) || p.bgImage === '' ? String(p.bgImage) : L.bgImage || '';
   if ('bgFit' in p) L.bgFit = pick(p.bgFit, ['contain', 'cover', 'fill'], L.bgFit || 'cover');
+  if ('bgPlace' in p) L.bgPlace = pick(p.bgPlace, ['behind', 'left', 'right'], L.bgPlace || 'behind');
+  if ('bgSize' in p) L.bgSize = Math.round(num(p.bgSize, 20, 1920, L.bgSize || 220));
   if ('fit' in p) L.fit = pick(p.fit, ['contain', 'cover', 'fill'], L.fit);
   const s = p.style || {};
   const S = L.style;
