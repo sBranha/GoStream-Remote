@@ -136,7 +136,8 @@
         box.style.backgroundPosition = 'center';
         box.style.backgroundRepeat = 'no-repeat';
       }
-      box.style.borderRadius = S.radius + 'px';
+      const cm = /^[01]{4}$/.test(S.corners || '') ? S.corners : '1111';
+      box.style.borderRadius = [0, 1, 2, 3].map((i) => (cm[i] === '1' ? S.radius : 0) + 'px').join(' ');
       bar.style.width = S.accentW + 'px';
       bar.style.background = S.accent;
       bar.style.display = S.accentW ? '' : 'none';

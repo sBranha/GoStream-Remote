@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.7.8 (test build)
+- Graphics: choose which corners are rounded (tick top left, top right, bottom left, bottom right, or press All / Right side only / Left side only / Top only), so the side with the accent bar can stay square.
+
 ## 1.7.7 (test build)
 - Graphics groups: tick graphics in the list, type or pick a group name and press "Put in group" (or "Take out of group").
 - Graphics: drag the extra picture (or its green dot) on the preview however it is set; the first drag makes it "Anywhere" right where it is.
