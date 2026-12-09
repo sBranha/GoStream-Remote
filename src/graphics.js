@@ -375,7 +375,7 @@ function nextAt(hm, fromMs) {
 
 function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetchText = null, clients = () => ({}), linkEvery = 3000 } = {}) {
   let data = {
-    page: { bg: 'green', key: '#00b140', hideOnFtb: false, autoNames: [], brand: { primary: '#ef9f27', secondary: '#d8452f', dark: '#0c0f16', light: '#ffffff', font: FONTS[0], logo: '' }, weather: { place: '', lat: null, lon: null, unit: 'F' }, showTimer: { startAt: 0, running: false, left: 0, wrap: 0 }, groupKeys: {}, paused: false, pausedWhy: '' },
+    page: { bg: 'transparent', key: '#00b140', hideOnFtb: false, autoNames: [], brand: { primary: '#ef9f27', secondary: '#d8452f', dark: '#0c0f16', light: '#ffffff', font: FONTS[0], logo: '' }, weather: { place: '', lat: null, lon: null, unit: 'F' }, showTimer: { startAt: 0, running: false, left: 0, wrap: 0 }, groupKeys: {}, paused: false, pausedWhy: '' },
     layers: [],
     images: [],
     fonts: [],

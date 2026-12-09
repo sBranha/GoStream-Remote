@@ -1,3 +1,3 @@
-GoStream Remote 1.8.4 (test build)
+GoStream Remote 1.8.5 (test build)
 
-**New in 1.8.4:** motion. Graphics can build in part by part (wipe, slide, pop, rise, drop, draw on, typing, blur, flip) with bounce and a reverse way out, plus live extras (sound bars, pulsing dot, check badge, spinning photo ring), 14 new Podcast & creator templates and two moving show packs. Includes 1.8.3.
+**New in 1.8.5:** a see-through graphics page by default that keys on a GoStream like overlays.uno (Luma, Fill MP2, Key source MP2K), with the key settings shown in the app, and no more green flash while the page loads. Includes 1.8.4 (motion).

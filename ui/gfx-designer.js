@@ -21,6 +21,12 @@ const gfxFind = (id) => gfxState && gfxState.layers.find((l) => l.id === id);
 const gfxCmd = (c) => apiCmd(Object.assign({ type: 'gfx' }, c)).then((r) => { if (r && r.ok === false && r.error) { gfxMsg = r.error; gfxHead(); } return r; });
 const gfxOpt = (list, cur) => list.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(l)}</option>`).join('');
 const gfxBrand = () => (gfxState && gfxState.page && gfxState.page.brand) || { primary: '#ef9f27', secondary: '#d8452f', dark: '#0c0f16', light: '#ffffff', font: 'Inter, Segoe UI, Roboto, Arial, sans-serif', logo: '' };
+// What to set on the switcher's Key tab for each background (the graphics page loads into MP2 as a Browser)
+function gfxKeyHelp(bg) {
+  if (bg === 'transparent') return 'On the switcher (Key): Type Luma · Fill source MP2 · Key source MP2K. Same as overlays.uno: the see-through parts come from the page itself, so dark boxes, glass and shadows stay.';
+  if (bg === 'black') return 'On the switcher (Key): Type Luma · Fill source MP2 · Key source MP2. Dark parts of your graphics will be cut out too; Transparent is better.';
+  return 'On the switcher (Key): Type Chroma · Fill source MP2 · pick this color as the key color. Transparent (with MP2K) gives cleaner edges.';
+}
 function gfxUrls(out) { const a = (GSR.hostInfo && GSR.hostInfo.addresses) || []; const port = location.port || 8733; const q = out === 2 ? '?out=2' : ''; return a.length ? a.map((x) => 'http://' + x + ':' + port + '/graphics' + q) : [location.origin + '/graphics' + q]; }
 function gfxMerge(a, b) { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k])) { a[k] = a[k] || {}; gfxMerge(a[k], b[k]); } else a[k] = b[k]; } return a; }
 // what the preview shows: the booth computer's graphics, plus changes held back while editing off air
@@ -699,9 +705,9 @@ function gfxRender() {
     new ResizeObserver(gfxFit).observe($('gfxprev'));
     gfxTemplates();
   }
-  const urls = gfxUrls(), bg = (gfxState && gfxState.page && gfxState.page.bg) || 'green';
+  const urls = gfxUrls(), bg = (gfxState && gfxState.page && gfxState.page.bg) || 'transparent';
   $('gfxout').innerHTML = `<span class="hint">Switcher web page address:</span><b style="user-select:all">${esc(urls[0])}</b><button data-gsend="${esc(urls[0])}" ${GSR.sw && GSR.sw.real ? '' : 'title="Connect to the switcher first"'}>Send to switcher</button><a href="${esc(urls[0].replace(/^http:\/\/[^/]+/, location.origin))}" target="_blank" rel="noopener">Open in browser</a><a href="${esc(gfxUrls(2)[0].replace(/^http:\/\/[^/]+/, location.origin))}" target="_blank" rel="noopener" title="${esc(gfxUrls(2)[0])}">Second page</a><span id="gfxconn" class="gconn"></span>
-   <span class="hint" style="margin-left:auto">Behind the graphics:</span><select data-gpage="bg">${gfxOpt([['green', 'Green (key it out)'], ['blue', 'Blue (key it out)'], ['black', 'Black'], ['transparent', 'Transparent (OBS / vMix)'], ['custom', 'Pick a color…']], bg)}</select>${bg === 'custom' ? `<input type="color" data-gpage="key" value="${esc((gfxState && gfxState.page && gfxState.page.key) || '#00b140')}" title="Color behind the graphics">` : ''}`;
+   <span class="hint" style="margin-left:auto">Behind the graphics:</span><select data-gpage="bg">${gfxOpt([['transparent', 'Transparent (GoStream MP2K key, OBS, vMix)'], ['green', 'Green (chroma key)'], ['blue', 'Blue (chroma key)'], ['black', 'Black'], ['custom', 'Pick a color…']], bg)}</select>${bg === 'custom' ? `<input type="color" data-gpage="key" value="${esc((gfxState && gfxState.page && gfxState.page.key) || '#00b140')}" title="Color behind the graphics">` : ''}<div class="gkeyhelp">${esc(gfxKeyHelp(bg))}</div>`;
   if (gfxState) {
     gfxView.update(gfxShown(gfxState));
     gfxLiveView.update(gfxState);
@@ -861,7 +867,7 @@ function gfxClick(e) {
   if (ds.gdup) { gfxCmd({ op: 'duplicate', id: ds.gdup }).then((r) => { if (r && r.ok) { gfxSel = r.id; setTimeout(gfxRender, 60); } }); return; }
   if (ds.gdel) { const T = gfxFind(ds.gdel); if (T && confirm('Delete “' + T.name + '”?')) gfxCmd({ op: 'remove', id: ds.gdel }); return; }
   if (ds.gcd) { const a = ds.gcd; if (a === 'set') { const m = +($('gcdm') || {}).value || 0, s = +($('gcds') || {}).value || 0; gfxCmd({ op: 'cd', id: gfxSel, action: 'set', seconds: m * 60 + s }); } else gfxCmd({ op: 'cd', id: gfxSel, action: a, seconds: +ds.gsec || 0 }); return; }
-  if (ds.gsend) { if (!GSR.sw || !GSR.sw.real) { gfxMsg = 'Connect to the switcher first.'; gfxHead(); return; } GSR.sw.send('browser', 'set', [0, ds.gsend]); gfxMsg = 'Sent to the switcher’s web page input. Put that input on a key (chroma key on green) to lay the graphics over the cameras.'; gfxHead(); return; }
+  if (ds.gsend) { if (!GSR.sw || !GSR.sw.real) { gfxMsg = 'Connect to the switcher first.'; gfxHead(); return; } GSR.sw.send('browser', 'set', [0, ds.gsend]); gfxMsg = 'Sent to the switcher’s web page (MP2). ' + gfxKeyHelp((gfxState && gfxState.page && gfxState.page.bg) || 'transparent'); gfxHead(); return; }
   const a = ds.a, v = ds.v;
   switch (a) {
     case 'undo': gfxCmd({ op: 'undo' }); break;
@@ -992,7 +998,7 @@ document.addEventListener('keydown', (e) => {
 .gfxrow .gtick{width:20px;height:20px;flex:none;margin:0 2px 0 0;accent-color:#378add}
 .gfxrow kbd,.gfxgh kbd,.gitem kbd{font-size:10px;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--muted,#9aa3ae)}
 .gdraft{font-style:normal;font-size:11px;color:#f5b942}
-.gfxsticky{position:sticky;top:0;z-index:5;background:var(--panel);padding-top:4px;box-shadow:0 -40px 0 var(--panel),0 6px 8px -6px rgba(0,0,0,.5)}.gfxtickall{display:flex;align-items:center;gap:8px;font-size:14px;margin:0 0 6px 4px;cursor:pointer}.gfxtickall input{width:20px;height:20px}.gfxgh .gtick{margin-right:6px}.gfxgbar{border:1px solid #378add;border-radius:12px;padding:8px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px}.gfxgbar input[type=text]{width:100%;box-sizing:border-box;flex:none;height:38px;min-height:38px}.gfxgbar .rrow{flex-wrap:wrap;gap:6px}
+.gkeyhelp{flex-basis:100%;font-size:12.5px;opacity:.8;text-align:right;margin-top:2px}.gfxsticky{position:sticky;top:0;z-index:5;background:var(--panel);padding-top:4px;box-shadow:0 -40px 0 var(--panel),0 6px 8px -6px rgba(0,0,0,.5)}.gfxtickall{display:flex;align-items:center;gap:8px;font-size:14px;margin:0 0 6px 4px;cursor:pointer}.gfxtickall input{width:20px;height:20px}.gfxgh .gtick{margin-right:6px}.gfxgbar{border:1px solid #378add;border-radius:12px;padding:8px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px}.gfxgbar input[type=text]{width:100%;box-sizing:border-box;flex:none;height:38px;min-height:38px}.gfxgbar .rrow{flex-wrap:wrap;gap:6px}
 .gfxgrp{border:1px solid var(--line);border-radius:12px;padding:6px;margin-bottom:8px;background:rgba(255,255,255,.02)}
 .gfxgh{display:flex;align-items:center;gap:8px;padding:2px 2px 6px}.gfxgh .gname{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gfxgh button{flex:none}
 #gfxprev{position:relative;width:100%;border-radius:10px;overflow:hidden;background:#1c1f26 repeating-conic-gradient(#20242c 0 25%,#181b21 0 50%) 0 0/40px 40px;border:1px solid var(--line)}

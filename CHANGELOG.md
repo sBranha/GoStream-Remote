@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.5 (test build) — see-through graphics page
+- The graphics page can now be used exactly like overlays.uno on a GoStream: load it into MP2 as a Browser and key it with **Type Luma · Fill source MP2 · Key source MP2K**. The see-through parts come from the page itself, so dark boxes, frosted glass and soft shadows stay on Program, with no green.
+- **Transparent is now the default** for new setups. If you already use green, your setting is kept.
+- The exact switcher key settings are shown under "Behind the graphics" for whichever background you pick, and after Send to switcher.
+- **Fixed:** the graphics page briefly showed solid green while loading, and stayed green if it couldn't reach the booth computer. It now starts see-through.
+
 ## 1.8.4 (test build) — motion
 - **Build:** a new way for any graphic to come in. Its parts move one after another (box, accent line, photo or icon, name, title, then the extras) with a fast start and a soft, bouncy landing, and leave in reverse. Styles: Wipe open, Slide and settle, Pop with bounce, Lines rise up, Drop in, Draw on, Typing, Blur into focus, Flip down. Choose how it goes out, the speed, the gap between parts and how much bounce. **▶ Play** replays it in the preview without going on air. Graphics you already made keep moving as before until you pick a Build.
 - **Live extras** on lower thirds and text: bouncing sound bars, a pulsing dot, a check badge, and a spinning ring around a round photo.

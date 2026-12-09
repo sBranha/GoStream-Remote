@@ -466,3 +466,15 @@ test('1.8.4: build motion and live extras are kept, checked and limited', () => 
   assert.strictEqual(g.renderView().layers.find((x) => x.id === id).deco.bars, true, 'graphics pages get the extras');
   g.stop();
 });
+
+test('1.8.5: a new graphics setup is see-through; a saved green setting is kept', () => {
+  const d = tmp();
+  const g = createGraphics({ file: path.join(d, 'g.json'), dir: path.join(d, 'img') });
+  assert.strictEqual(g.view().page.bg, 'transparent');
+  assert.strictEqual(g.renderView().page.bg, 'transparent');
+  g.command({ op: 'page', patch: { bg: 'green' } });
+  g.stop();
+  const g2 = createGraphics({ file: path.join(d, 'g.json'), dir: path.join(d, 'img') });
+  assert.strictEqual(g2.view().page.bg, 'green', 'someone already keying green keeps green');
+  g2.stop();
+});

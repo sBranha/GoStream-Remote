@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Graphics</title>
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:#00b140}
+html,body{margin:0;height:100%;overflow:hidden;background:transparent}
 #wrap{position:absolute;left:0;top:0}
 </style>
 </head>
 <body>
-<!-- What the switcher's web page input shows: the graphics that are on, over a key colour (green by default).
+<!-- What the switcher's web page input shows: the graphics that are on, over a see-through background (or a key colour, if picked).
+     It starts see-through, so it never flashes green onto Program while it loads or can't reach the booth.
      Nothing here can change anything; it only listens to the booth computer. -->
 <div id="wrap"><div id="stage"></div></div>
 <script src="qr.js"></script>
@@ -40,7 +41,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#00b140}
   fit();
   function apply(s) {
     const p = s.page || {};
-    const bg = p.bg === 'custom' ? p.key : KEY[p.bg] || KEY.green;
+    const bg = p.bg === 'custom' ? p.key : KEY[p.bg] || KEY.transparent;
     document.documentElement.style.background = document.body.style.background = bg;
     g.update(s);
   }
