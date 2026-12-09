@@ -202,6 +202,8 @@ function createWindow() {
     webPreferences: webPrefs(),
   });
   guardWindow(win);
+  // coming back to the window: make sure the page has the keyboard (text boxes can lose it on Windows)
+  win.on('focus', () => win && !win.isDestroyed() && win.webContents.focus());
   win.on('close', (e) => {
     if (quitting) return;
     if (settings.mode !== 'host') {
@@ -260,6 +262,7 @@ async function startHost() {
         defaultPath: current || app.getPath('videos'),
         properties: ['openDirectory', 'createDirectory'],
       });
+      refocus(win);
       return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
     },
     // Graphics: pick pictures, videos or fonts on this computer to use where they are (not copied)
@@ -274,6 +277,7 @@ async function startHost() {
         properties: ['openFile', 'multiSelections'],
         filters,
       });
+      refocus(win);
       return r.canceled ? [] : r.filePaths.slice(0, 20);
     },
     getName: () => settings.hostName,
@@ -466,6 +470,14 @@ ipcMain.handle('update:check', (e) => (fromAppScreen(e) && updater ? updater.che
 ipcMain.handle('update:install', (e) => (fromAppScreen(e) && updater ? updater.install() : { ok: false }));
 
 ipcMain.on('app:openSetup', () => showSetup());
+// Windows: after a pop-up or file picker, give the keyboard back so text boxes take the cursor again
+function refocus(w) {
+  if (!w || w.isDestroyed()) return;
+  if (process.platform === 'win32') w.blur();
+  w.focus();
+  w.webContents.focus();
+}
+ipcMain.on('app:refocus', (e) => refocus(BrowserWindow.fromWebContents(e.sender)));
 ipcMain.on('app:backToPanel', () => {
   if (!win) return;
   if (settings.mode === 'host') win.loadURL(localPanelUrl());

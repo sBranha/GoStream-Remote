@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.9 (test build)
+- **Fixed (Windows):** after a pop-up question (like "Delete 3 graphics?") or the Browse file picker, text boxes such as the Weather town box could stop taking clicks and typing until you switched to another window and back. The app now takes the keyboard back right after every pop-up and file picker, and whenever its window comes to the front.
+
 ## 1.8.8 (test build) — pictures only
 - **Video is taken out of graphics.** The GoStream's media players show pictures and web pages, not video, and the GoStream streams by itself, so there's no OBS or vMix in between. Graphics use pictures only: PNG, JPEG, WebP and **animated GIFs** (which do move on the switcher). The "Graphics go to" choice from 1.8.7 and the video self-test from 1.8.6 are removed. A graphic that had a video shows its color instead, with a note to pick a picture.
 - "Full screen + video" countdown template renamed "Full screen countdown". "Behind the graphics" now reads "Transparent (MP2K key)".

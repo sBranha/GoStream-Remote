@@ -1,3 +1,3 @@
-GoStream Remote 1.8.8 (test build)
+GoStream Remote 1.8.9 (test build)
 
-**New in 1.8.8:** graphics use pictures only (PNG, JPEG, WebP, animated GIF), since the GoStream's media players don't play video; the Scoreboard and Weather add buttons are no longer hidden. Includes 1.8.5 (see-through page, MP2K key) and 1.8.4 (motion).
+**Fixed in 1.8.9:** on Windows, text boxes (like the Weather town box) stopped taking clicks and typing after a pop-up or the Browse file picker. Includes 1.8.8 (pictures only, add buttons fixed).
