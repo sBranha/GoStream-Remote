@@ -937,7 +937,14 @@ ${'' /* fonts that come with the app */}
       fontStyle.textContent = all.map((f) => `@font-face{font-family:"${f.family}";src:url('${fileUrl(f.id)}');font-display:block}`).join('\n');
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => state && update(state, true));
     }
+    // The GoStream's browser input can't play video: there, a graphic shows its picture or color instead
+    const VID = /\.(mp4|webm|mov)$/i;
+    function noVideo(L) {
+      if (!L.video && !VID.test(L.image || '') && !VID.test(L.bgImage || '') && !(L.items || []).some((x) => VID.test((x && x.img) || ''))) return L;
+      return { ...L, video: '', image: VID.test(L.image || '') ? '' : L.image, bgImage: VID.test(L.bgImage || '') ? '' : L.bgImage, items: (L.items || []).map((x) => (x && VID.test(x.img || '') ? { ...x, img: '' } : x)) };
+    }
     function update(s, force) {
+      if (s && s.page && s.page.target === 'gostream' && s.layers) s = { ...s, layers: s.layers.map(noVideo) };
       state = s;
       offset = s.now - Date.now();
       vers = new Map((s.links || []).filter((l) => l.v).map((l) => [l.id, l.v]));

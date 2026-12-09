@@ -492,3 +492,15 @@ test('1.8.6: the graphics page can say what its browser plays; values are checke
   assert.strictEqual(g.renderView().pageInfo, undefined, 'graphics pages are not sent this');
   g.stop();
 });
+
+test('1.8.7: graphics go to the GoStream by default; OBS can be picked; pages are told', () => {
+  const d = tmp();
+  const g = createGraphics({ file: path.join(d, 'g.json'), dir: path.join(d, 'img') });
+  assert.strictEqual(g.view().page.target, 'gostream');
+  assert.strictEqual(g.renderView().page.target, 'gostream');
+  g.command({ op: 'page', page: { target: 'obs' } });
+  assert.strictEqual(g.renderView().page.target, 'obs');
+  g.command({ op: 'page', page: { target: 'tv' } });
+  assert.strictEqual(g.view().page.target, 'obs', 'unknown places ignored');
+  g.stop();
+});

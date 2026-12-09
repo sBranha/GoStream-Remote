@@ -1,3 +1,3 @@
-GoStream Remote 1.8.6 (test build)
+GoStream Remote 1.8.7 (test build)
 
-**New in 1.8.6:** the graphics page tests which videos the switcher's browser can play and shows the result in the Graphics window, and explains when a video won't play. Includes 1.8.5 (see-through page, MP2K key).
+**New in 1.8.7:** a "Graphics go to" choice. On the GoStream (default) video is left out, since its media players don't play video; pick OBS, vMix or a computer to use video. Includes 1.8.6.

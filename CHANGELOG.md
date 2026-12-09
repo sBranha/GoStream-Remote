@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.7 (test build) — no video on the GoStream
+- New **"Graphics go to"** choice in the Graphics window: **GoStream switcher** (the default) or **OBS, vMix or a computer**.
+- On the GoStream, video is left out, because the switcher's media players only show stills and web pages, not video. The video pickers are hidden, uploads and Browse only offer pictures, and a graphic that already has a video shows its picture or color instead, on the switcher and in the preview. A note in the editor says why.
+- Pick **OBS, vMix or a computer** and every video option comes back as before. Nothing you made is deleted.
+
 ## 1.8.6 (test build) — why a video won't play on the switcher
 - The graphics page now **tests its own browser** a few seconds after it loads: it quietly plays three tiny clips (MP4 H.264, WebM, H.265/HEVC) and tells the booth what worked. The result shows in the Graphics window under "Behind the graphics", with advice (use H.264 MP4s, or play the video on the switcher's own media player).
 - When a video won't play on a graphics page, the Graphics window now says why: the browser won't start videos by itself, it can't play that kind of file, or it still hasn't started after 12 seconds (too big). Before, the page gave up silently.

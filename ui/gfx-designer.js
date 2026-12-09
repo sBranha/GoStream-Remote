@@ -33,6 +33,8 @@ function gfxPageInfoLine() {
   else if (I.hevc !== true) tip = ' Use MP4 videos saved as H.264 (not H.265/HEVC, which most phones record).';
   return `<div class="gkeyhelp" title="${esc(I.ua)}">Graphics page browser (${I.w}×${I.h}): MP4 H.264 ${mark(I.mp4)} · WebM ${mark(I.webm)} · H.265/HEVC ${mark(I.hevc)}.${esc(tip)}</div>`;
 }
+// video only plays where the graphics page goes to OBS, vMix or a computer browser
+function gfxVideoOk() { return !!(gfxState && gfxState.page && gfxState.page.target === 'obs'); }
 function gfxKeyHelp(bg) {
   if (bg === 'transparent') return 'On the switcher (Key): Type Luma · Fill source MP2 · Key source MP2K. Same as overlays.uno: the see-through parts come from the page itself, so dark boxes, glass and shadows stay.';
   if (bg === 'black') return 'On the switcher (Key): Type Luma · Fill source MP2 · Key source MP2. Dark parts of your graphics will be cut out too; Transparent is better.';
@@ -375,12 +377,14 @@ function gfxEditor() {
     h += gfxSec('text', 'Text', t);
   }
 
-  // ----- pictures and video -----
+  // ----- pictures and video (no video when the graphics go to the GoStream: its browser input can't play it) -----
   let pv = '';
-  if (k === 'image') pv += gfxPicker('Picture or video', 'image', L.video || L.image, ['image', 'video']) + f('Fit', sel('fit', [['contain', 'Whole picture'], ['cover', 'Fill (crop edges)'], ['fill', 'Stretch']], L.fit));
+  const vidOk = gfxVideoOk();
+  if (k === 'image') pv += gfxPicker(vidOk ? 'Picture or video' : 'Picture', 'image', vidOk ? L.video || L.image : L.image, vidOk ? ['image', 'video'] : ['image']) + f('Fit', sel('fit', [['contain', 'Whole picture'], ['cover', 'Fill (crop edges)'], ['fill', 'Stretch']], L.fit));
   if (k === 'lower' || k === 'text') pv += gfxPicker('Logo / headshot', 'image', L.image, ['image']) + `<div class="gchks">${chk('style.logoTile', S.logoTile, 'In a colored square')}${chk('style.logoRound', S.logoRound, 'Round')}</div>` + f('Logo size (0 = automatic)', num('style.logoSize', S.logoSize, 0, 1080));
   if (k === 'full' || (k === 'countdown' && S.fixed)) pv += gfxPicker('Background picture', 'image', L.image, ['image']) + f('Fit', sel('fit', [['cover', 'Fill (crop edges)'], ['contain', 'Whole picture'], ['fill', 'Stretch']], L.fit));
-  if (['lower', 'text', 'full', 'countdown', 'ticker', 'clock'].includes(k)) pv += gfxPicker('Moving video behind (loops, no sound)', 'video', L.video, ['video']) + (L.video ? f('Video fit', sel('videoFit', [['cover', 'Fill (crop edges)'], ['contain', 'Whole video'], ['fill', 'Stretch']], L.videoFit)) : '');
+  if (!vidOk && L.video) pv += `<p class="hint">This graphic has a video behind it, which won't show on the GoStream (its browser input can't play video). Use a picture instead, or switch "Graphics go to" to OBS / vMix.</p>`;
+  if (vidOk && ['lower', 'text', 'full', 'countdown', 'ticker', 'clock'].includes(k)) pv += gfxPicker('Moving video behind (loops, no sound)', 'video', L.video, ['video']) + (L.video ? f('Video fit', sel('videoFit', [['cover', 'Fill (crop edges)'], ['contain', 'Whole video'], ['fill', 'Stretch']], L.videoFit)) : '');
   if (['lower', 'text', 'clock', 'countdown'].includes(k)) {
     pv += `<div class="gsub">Extra picture</div>` + gfxPicker('Picture', 'bgImage', L.bgImage, ['image']);
     if (L.bgImage) {
@@ -390,7 +394,7 @@ function gfxEditor() {
       pv += `<p class="hint" style="margin:0">Drag the picture on the preview to move it; drag its green dot to size it.</p>`;
     }
   }
-  if (pv) h += gfxSec('pics', 'Pictures and video', pv);
+  if (pv) h += gfxSec('pics', vidOk ? 'Pictures and video' : 'Pictures', pv);
 
   // ----- motion -----
   const D = L.deco || {};
@@ -718,7 +722,8 @@ function gfxRender() {
   }
   const urls = gfxUrls(), bg = (gfxState && gfxState.page && gfxState.page.bg) || 'transparent';
   $('gfxout').innerHTML = `<span class="hint">Switcher web page address:</span><b style="user-select:all">${esc(urls[0])}</b><button data-gsend="${esc(urls[0])}" ${GSR.sw && GSR.sw.real ? '' : 'title="Connect to the switcher first"'}>Send to switcher</button><a href="${esc(urls[0].replace(/^http:\/\/[^/]+/, location.origin))}" target="_blank" rel="noopener">Open in browser</a><a href="${esc(gfxUrls(2)[0].replace(/^http:\/\/[^/]+/, location.origin))}" target="_blank" rel="noopener" title="${esc(gfxUrls(2)[0])}">Second page</a><span id="gfxconn" class="gconn"></span>
-   <span class="hint" style="margin-left:auto">Behind the graphics:</span><select data-gpage="bg">${gfxOpt([['transparent', 'Transparent (GoStream MP2K key, OBS, vMix)'], ['green', 'Green (chroma key)'], ['blue', 'Blue (chroma key)'], ['black', 'Black'], ['custom', 'Pick a color…']], bg)}</select>${bg === 'custom' ? `<input type="color" data-gpage="key" value="${esc((gfxState && gfxState.page && gfxState.page.key) || '#00b140')}" title="Color behind the graphics">` : ''}<div class="gkeyhelp">${esc(gfxKeyHelp(bg))}</div>${gfxPageInfoLine()}`;
+   <span class="hint" style="margin-left:auto">Graphics go to:</span><select data-gpage="target">${gfxOpt([['gostream', 'GoStream switcher'], ['obs', 'OBS, vMix or a computer']], (gfxState && gfxState.page && gfxState.page.target) || 'gostream')}</select>
+   <span class="hint">Behind the graphics:</span><select data-gpage="bg">${gfxOpt([['transparent', 'Transparent (GoStream MP2K key, OBS, vMix)'], ['green', 'Green (chroma key)'], ['blue', 'Blue (chroma key)'], ['black', 'Black'], ['custom', 'Pick a color…']], bg)}</select>${bg === 'custom' ? `<input type="color" data-gpage="key" value="${esc((gfxState && gfxState.page && gfxState.page.key) || '#00b140')}" title="Color behind the graphics">` : ''}<div class="gkeyhelp">${esc(gfxKeyHelp(bg))}</div>${gfxPageInfoLine()}`;
   if (gfxState) {
     gfxView.update(gfxShown(gfxState));
     gfxLiveView.update(gfxState);

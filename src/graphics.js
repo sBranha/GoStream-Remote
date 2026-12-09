@@ -375,7 +375,7 @@ function nextAt(hm, fromMs) {
 
 function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetchText = null, clients = () => ({}), linkEvery = 3000 } = {}) {
   let data = {
-    page: { bg: 'transparent', key: '#00b140', hideOnFtb: false, autoNames: [], brand: { primary: '#ef9f27', secondary: '#d8452f', dark: '#0c0f16', light: '#ffffff', font: FONTS[0], logo: '' }, weather: { place: '', lat: null, lon: null, unit: 'F' }, showTimer: { startAt: 0, running: false, left: 0, wrap: 0 }, groupKeys: {}, paused: false, pausedWhy: '' },
+    page: { bg: 'transparent', target: 'gostream', key: '#00b140', hideOnFtb: false, autoNames: [], brand: { primary: '#ef9f27', secondary: '#d8452f', dark: '#0c0f16', light: '#ffffff', font: FONTS[0], logo: '' }, weather: { place: '', lat: null, lon: null, unit: 'F' }, showTimer: { startAt: 0, running: false, left: 0, wrap: 0 }, groupKeys: {}, paused: false, pausedWhy: '' },
     layers: [],
     images: [],
     fonts: [],
@@ -450,7 +450,7 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
   // what a graphics page gets (no PIN): only what it needs to draw
   const renderView = () => ({
     layers: data.layers.map(({ sheet: _s, sched: _c, repeat: _r, hotkey: _h, ...L }) => L),
-    page: { bg: data.page.bg, key: data.page.key, weather: { place: data.page.weather.place } },
+    page: { bg: data.page.bg, target: data.page.target, key: data.page.key, weather: { place: data.page.weather.place } },
     weatherNow: data.weatherNow,
     fonts: data.fonts.map((f) => ({ id: f.id, family: f.family })),
     links: data.links.map((f) => ({ id: f.id, kind: f.kind, family: f.family, v: f.v })),
@@ -929,6 +929,8 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
       case 'page': {
         const p = cmd.page || {};
         if ('bg' in p) data.page.bg = pick(p.bg, ['green', 'blue', 'black', 'transparent', 'custom'], data.page.bg);
+        // where the graphics page goes: the GoStream's browser can't play video, OBS / vMix / a computer can
+        if ('target' in p) data.page.target = pick(p.target, ['gostream', 'obs'], data.page.target);
         if ('key' in p) data.page.key = color(p.key, data.page.key);
         if ('hideOnFtb' in p) data.page.hideOnFtb = !!p.hideOnFtb;
         if (Array.isArray(p.autoNames))
