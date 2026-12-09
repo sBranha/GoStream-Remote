@@ -407,6 +407,7 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
 
   let saveTimer = null;
   let saveError = '';
+  const pageInfos = {}; // what each graphics page's browser can do (videos it plays, autoplay…)
   const reports = []; // problems the graphics pages told us about (a file that would not load…)
   let savePending = false;
   const writeNow = () => {
@@ -444,6 +445,7 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     clients: clients(),
     seqRun: seqStatus(),
     problems: { save: saveError, reports: reports.slice(-8) },
+    pageInfo: { ...pageInfos },
   });
   // what a graphics page gets (no PIN): only what it needs to draw
   const renderView = () => ({
@@ -1304,6 +1306,17 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     if (reports.length > 20) reports.shift();
     broadcast('gfx', view());
   }
+  /** what a graphics page found out about its own browser (sent once when it loads) */
+  function pageInfo(out, info) {
+    const yn = (v) => (v === true || v === false || v === 'blocked' ? v : null);
+    pageInfos[out === 'second' ? 'second' : 'main'] = {
+      at: now(),
+      ua: String(info.ua || '').slice(0, 200),
+      mp4: yn(info.mp4), webm: yn(info.webm), hevc: yn(info.hevc),
+      w: Math.round(num(info.w, 0, 10000, 0)), h: Math.round(num(info.h, 0, 10000, 0)),
+    };
+    broadcast('gfx', view());
+  }
   function resetAutoNames() {
     namedOnce.clear();
   }
@@ -1317,7 +1330,7 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     stopAll();
   }
 
-  return { command, addFile, addFileFrom, addLink, fileOf, missing, view, renderView, exportPackage, importPackage, switcherEvent, resetAutoNames, report, stop, notify: changed, filesUsed };
+  return { command, addFile, addFileFrom, addLink, fileOf, missing, view, renderView, exportPackage, importPackage, switcherEvent, resetAutoNames, report, pageInfo, stop, notify: changed, filesUsed };
 }
 
 /** A small CSV reader (quotes, commas and line breaks inside quotes) */

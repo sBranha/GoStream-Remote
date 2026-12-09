@@ -1,3 +1,3 @@
-GoStream Remote 1.8.5 (test build)
+GoStream Remote 1.8.6 (test build)
 
-**New in 1.8.5:** a see-through graphics page by default that keys on a GoStream like overlays.uno (Luma, Fill MP2, Key source MP2K), with the key settings shown in the app, and no more green flash while the page loads. Includes 1.8.4 (motion).
+**New in 1.8.6:** the graphics page tests which videos the switcher's browser can play and shows the result in the Graphics window, and explains when a video won't play. Includes 1.8.5 (see-through page, MP2K key).

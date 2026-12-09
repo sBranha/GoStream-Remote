@@ -478,3 +478,17 @@ test('1.8.5: a new graphics setup is see-through; a saved green setting is kept'
   assert.strictEqual(g2.view().page.bg, 'green', 'someone already keying green keeps green');
   g2.stop();
 });
+
+test('1.8.6: the graphics page can say what its browser plays; values are checked', () => {
+  const d = tmp();
+  const g = createGraphics({ file: path.join(d, 'g.json'), dir: path.join(d, 'img') });
+  g.pageInfo('main', { ua: 'x'.repeat(500), mp4: true, webm: 'blocked', hevc: 'evil', w: 1920, h: 99999 });
+  const I = g.view().pageInfo.main;
+  assert.strictEqual(I.mp4, true);
+  assert.strictEqual(I.webm, 'blocked');
+  assert.strictEqual(I.hevc, null, 'unknown values are dropped');
+  assert.strictEqual(I.ua.length, 200);
+  assert.strictEqual(I.h, 10000);
+  assert.strictEqual(g.renderView().pageInfo, undefined, 'graphics pages are not sent this');
+  g.stop();
+});

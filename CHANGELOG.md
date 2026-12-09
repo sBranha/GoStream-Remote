@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.6 (test build) — why a video won't play on the switcher
+- The graphics page now **tests its own browser** a few seconds after it loads: it quietly plays three tiny clips (MP4 H.264, WebM, H.265/HEVC) and tells the booth what worked. The result shows in the Graphics window under "Behind the graphics", with advice (use H.264 MP4s, or play the video on the switcher's own media player).
+- When a video won't play on a graphics page, the Graphics window now says why: the browser won't start videos by itself, it can't play that kind of file, or it still hasn't started after 12 seconds (too big). Before, the page gave up silently.
+
 ## 1.8.5 (test build) — see-through graphics page
 - The graphics page can now be used exactly like overlays.uno on a GoStream: load it into MP2 as a Browser and key it with **Type Luma · Fill source MP2 · Key source MP2K**. The see-through parts come from the page itself, so dark boxes, frosted glass and soft shadows stay on Program, with no green.
 - **Transparent is now the default** for new setups. If you already use green, your setting is kept.

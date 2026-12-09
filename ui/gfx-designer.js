@@ -22,6 +22,17 @@ const gfxCmd = (c) => apiCmd(Object.assign({ type: 'gfx' }, c)).then((r) => { if
 const gfxOpt = (list, cur) => list.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(l)}</option>`).join('');
 const gfxBrand = () => (gfxState && gfxState.page && gfxState.page.brand) || { primary: '#ef9f27', secondary: '#d8452f', dark: '#0c0f16', light: '#ffffff', font: 'Inter, Segoe UI, Roboto, Arial, sans-serif', logo: '' };
 // What to set on the switcher's Key tab for each background (the graphics page loads into MP2 as a Browser)
+// what the graphics page's browser said it can play (it tests itself once when it loads)
+function gfxPageInfoLine() {
+  const I = gfxState && gfxState.pageInfo && gfxState.pageInfo.main;
+  if (!I) return '';
+  const mark = (v) => (v === true ? '✓' : v === 'blocked' ? 'blocked' : '✗');
+  let tip = '';
+  if (I.mp4 === 'blocked') tip = ' This browser won’t start videos by itself, so moving video behind graphics won’t play there. Play the video on the switcher’s own media player (MP1) instead.';
+  else if (I.mp4 !== true) tip = ' Videos won’t play on this page. Play them on the switcher’s own media player (MP1) instead.';
+  else if (I.hevc !== true) tip = ' Use MP4 videos saved as H.264 (not H.265/HEVC, which most phones record).';
+  return `<div class="gkeyhelp" title="${esc(I.ua)}">Graphics page browser (${I.w}×${I.h}): MP4 H.264 ${mark(I.mp4)} · WebM ${mark(I.webm)} · H.265/HEVC ${mark(I.hevc)}.${esc(tip)}</div>`;
+}
 function gfxKeyHelp(bg) {
   if (bg === 'transparent') return 'On the switcher (Key): Type Luma · Fill source MP2 · Key source MP2K. Same as overlays.uno: the see-through parts come from the page itself, so dark boxes, glass and shadows stay.';
   if (bg === 'black') return 'On the switcher (Key): Type Luma · Fill source MP2 · Key source MP2. Dark parts of your graphics will be cut out too; Transparent is better.';
@@ -707,7 +718,7 @@ function gfxRender() {
   }
   const urls = gfxUrls(), bg = (gfxState && gfxState.page && gfxState.page.bg) || 'transparent';
   $('gfxout').innerHTML = `<span class="hint">Switcher web page address:</span><b style="user-select:all">${esc(urls[0])}</b><button data-gsend="${esc(urls[0])}" ${GSR.sw && GSR.sw.real ? '' : 'title="Connect to the switcher first"'}>Send to switcher</button><a href="${esc(urls[0].replace(/^http:\/\/[^/]+/, location.origin))}" target="_blank" rel="noopener">Open in browser</a><a href="${esc(gfxUrls(2)[0].replace(/^http:\/\/[^/]+/, location.origin))}" target="_blank" rel="noopener" title="${esc(gfxUrls(2)[0])}">Second page</a><span id="gfxconn" class="gconn"></span>
-   <span class="hint" style="margin-left:auto">Behind the graphics:</span><select data-gpage="bg">${gfxOpt([['transparent', 'Transparent (GoStream MP2K key, OBS, vMix)'], ['green', 'Green (chroma key)'], ['blue', 'Blue (chroma key)'], ['black', 'Black'], ['custom', 'Pick a color…']], bg)}</select>${bg === 'custom' ? `<input type="color" data-gpage="key" value="${esc((gfxState && gfxState.page && gfxState.page.key) || '#00b140')}" title="Color behind the graphics">` : ''}<div class="gkeyhelp">${esc(gfxKeyHelp(bg))}</div>`;
+   <span class="hint" style="margin-left:auto">Behind the graphics:</span><select data-gpage="bg">${gfxOpt([['transparent', 'Transparent (GoStream MP2K key, OBS, vMix)'], ['green', 'Green (chroma key)'], ['blue', 'Blue (chroma key)'], ['black', 'Black'], ['custom', 'Pick a color…']], bg)}</select>${bg === 'custom' ? `<input type="color" data-gpage="key" value="${esc((gfxState && gfxState.page && gfxState.page.key) || '#00b140')}" title="Color behind the graphics">` : ''}<div class="gkeyhelp">${esc(gfxKeyHelp(bg))}</div>${gfxPageInfoLine()}`;
   if (gfxState) {
     gfxView.update(gfxShown(gfxState));
     gfxLiveView.update(gfxState);

@@ -242,6 +242,11 @@ ${'' /* fonts that come with the app */}
       const f = String(L.style.font || '');
       return f.startsWith('gfx-') ? `"${f}", sans-serif` : f;
     }
+    function playFail(m, id, e) {
+      const n = e && e.name;
+      if (n === 'NotAllowedError') report('this browser won’t start the video “' + id + '” by itself (it blocks videos from playing on their own).');
+      else if (n === 'NotSupportedError') report('could not play the video “' + id + '” here: this browser can’t play that kind of video file. Save it as an MP4 (H.264), 1080p or smaller.');
+    }
     function mediaEl(L, key, id, kind, fit) {
       const k = L.id + '|' + key;
       let m = media.get(k);
@@ -256,9 +261,14 @@ ${'' /* fonts that come with the app */}
           m.playsInline = true;
           m.setAttribute('muted', '');
           m.src = src;
-          m.addEventListener('error', () => report('could not play the video “' + id + '” here (this browser may not play that kind of video)'));
+          m.addEventListener('error', () => report('could not play the video “' + id + '” here: this browser can’t play that kind of video file. Save it as an MP4 (H.264), 1080p or smaller.'));
           const p = m.play && m.play();
-          if (p && p.catch) p.catch(() => {});
+          if (p && p.catch) p.catch((e) => playFail(m, id, e));
+          // still nothing to show after 12 seconds while it should be playing: too big, or too slow to load
+          setTimeout(() => {
+            if (m.isConnected && m.readyState < 2 && !m.error) report('the video “' + id + '” still hasn’t started after 12 seconds. It may be too big for this browser; try a smaller MP4 (H.264, 1080p or 720p).');
+          }, 12000);
+          m.dataset.vid = id;
         } else {
           m = document.createElement('img');
           m.alt = '';
@@ -873,7 +883,7 @@ ${'' /* fonts that come with the app */}
           slot.replaceWith(m);
           if (m.tagName === 'VIDEO' && m.paused) {
             const pr = m.play();
-            if (pr && pr.catch) pr.catch(() => {});
+            if (pr && pr.catch) pr.catch((e) => playFail(m, m.dataset.vid || 'video', e));
           }
         });
         if (swapNow) c.firstElementChild && c.firstElementChild.classList.add('gx-swap');
@@ -902,7 +912,7 @@ ${'' /* fonts that come with the app */}
         if (el._awake) {
           if (v.paused) {
             const pr = v.play();
-            if (pr && pr.catch) pr.catch(() => {});
+            if (pr && pr.catch) pr.catch((e) => playFail(v, v.dataset.vid || 'video', e));
           }
         } else if (!v.paused) setTimeout(() => !el._awake && v.pause(), (L.animMs || 0) + 60);
       });

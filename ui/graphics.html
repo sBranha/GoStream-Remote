@@ -30,6 +30,32 @@ html,body{margin:0;height:100%;overflow:hidden;background:transparent}
   };
   window.addEventListener('error', (e) => tell('a drawing error: ' + (e.message || 'unknown')));
   const g = GFX.mount(stage, { out, onError: tell });
+  // Once, a few seconds after loading: play three tiny clips (muted, off screen) to learn what this browser can do
+  function tryClip(src) {
+    return new Promise((done) => {
+      const v = document.createElement('video');
+      let end = false;
+      const fin = (r) => { if (end) return; end = true; v.remove(); done(r); };
+      v.muted = true; v.playsInline = true; v.setAttribute('muted', ''); v.preload = 'auto';
+      v.style.cssText = 'position:fixed;left:-10px;top:-10px;width:2px;height:2px;opacity:0';
+      v.addEventListener('error', () => fin(false));
+      v.addEventListener('timeupdate', () => { if (v.currentTime > 0.2) fin(true); });
+      v.src = src;
+      document.body.appendChild(v);
+      const p = v.play();
+      if (p && p.catch) p.catch((e) => fin(e && e.name === 'NotAllowedError' ? 'blocked' : false));
+      setTimeout(() => fin(false), 6000);
+    });
+  }
+  setTimeout(async () => {
+    try {
+      const info = { ua: navigator.userAgent, w: innerWidth, h: innerHeight };
+      info.mp4 = await tryClip('/gfx-test.mp4');
+      info.webm = await tryClip('/gfx-test.webm');
+      info.hevc = await tryClip('/gfx-test-hevc.mp4');
+      fetch('/api/gfx-report' + (out === 'second' ? '?out=2' : ''), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-GSR': '1' }, body: JSON.stringify({ info }) }).catch(() => {});
+    } catch (e) {}
+  }, 3000);
   const KEY = { green: '#00b140', blue: '#0047bb', black: '#000000', transparent: 'transparent' };
   function fit() {
     const k = Math.min(innerWidth / GFX.W, innerHeight / GFX.H);
