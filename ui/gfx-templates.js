@@ -49,7 +49,7 @@
   add('clock', 'c-news', 'News bug (ticker with clock)', 'ticker', { ticker: { clock: true, temp: true, label: 'LIVE' }, style: { font: '$font', bg: '$dark', bg2: '#1b2a4a', tier2Bg: '#1b2a4a', color: '$light', color2: '#9fdcff', accent: '$primary' } });
 
   // ---------- countdowns ----------
-  add('cd', 'd-full', 'Full screen + video', 'countdown', { x: 0, y: 0, w: 1920, h: 1080, anim: 'fade', cd: { label: 'SERVICE STARTS IN', layout: 'plain' }, style: { ...BRAND, fixed: true, bg: '#14102a', bg2: '#0f2a45', gradAngle: 135, bgAlpha: 1, size: 260, size2: 40, spacing: 4, accentW: 0, align: 'center', textFx: 'glow', fxColor: '$primary', fxSize: 6, r: [0, 0, 0, 0], color2: '$light' } });
+  add('cd', 'd-full', 'Full screen countdown', 'countdown', { x: 0, y: 0, w: 1920, h: 1080, anim: 'fade', cd: { label: 'SERVICE STARTS IN', layout: 'plain' }, style: { ...BRAND, fixed: true, bg: '#14102a', bg2: '#0f2a45', gradAngle: 135, bgAlpha: 1, size: 260, size2: 40, spacing: 4, accentW: 0, align: 'center', textFx: 'glow', fxColor: '$primary', fxSize: 6, r: [0, 0, 0, 0], color2: '$light' } });
   add('cd', 'd-ring', 'Progress ring', 'countdown', { w: 340, x: 1530, y: 40, cd: { layout: 'ring', label: 'MINUTES' }, style: { ...BRAND, bgAlpha: 0.9, accentW: 0 } });
   add('cd', 'd-tiles', 'Flip tiles', 'countdown', { w: 700, x: 610, y: 400, cd: { layout: 'tiles', label: 'STARTING IN' }, style: { ...BRAND, size: 150, size2: 30, spacing: 0, boxShadow: true, accentW: 0 } });
   add('cd', 'd-bar', 'Progress bar', 'countdown', { w: 760, x: 580, y: 920, cd: { layout: 'bar', label: 'Starting soon' }, style: { ...BRAND, size: 44, size2: 30, r: [14, 14, 14, 14], accentW: 0 } });

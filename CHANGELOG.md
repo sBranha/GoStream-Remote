@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.8 (test build) — pictures only
+- **Video is taken out of graphics.** The GoStream's media players show pictures and web pages, not video, and the GoStream streams by itself, so there's no OBS or vMix in between. Graphics use pictures only: PNG, JPEG, WebP and **animated GIFs** (which do move on the switcher). The "Graphics go to" choice from 1.8.7 and the video self-test from 1.8.6 are removed. A graphic that had a video shows its color instead, with a note to pick a picture.
+- "Full screen + video" countdown template renamed "Full screen countdown". "Behind the graphics" now reads "Transparent (MP2K key)".
+- **Fixed:** the last row of add buttons (Scoreboard, Weather) was hidden behind the pinned "Tick all" bar.
+
 ## 1.8.7 (test build) — no video on the GoStream
 - New **"Graphics go to"** choice in the Graphics window: **GoStream switcher** (the default) or **OBS, vMix or a computer**.
 - On the GoStream, video is left out, because the switcher's media players only show stills and web pages, not video. The video pickers are hidden, uploads and Browse only offer pictures, and a graphic that already has a video shows its picture or color instead, on the switcher and in the preview. A note in the editor says why.

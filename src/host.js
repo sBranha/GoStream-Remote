@@ -46,8 +46,6 @@ const TYPES = {
   '.ico': 'image/x-icon',
   '.json': 'application/json',
   '.webmanifest': 'application/manifest+json',
-  '.mp4': 'video/mp4',
-  '.webm': 'video/webm',
   '.ttf': 'font/ttf',
   '.otf': 'font/otf',
   '.txt': 'text/plain; charset=utf-8',
@@ -920,10 +918,6 @@ function createHost(opts) {
       req.on('end', () => {
         try {
           const j = JSON.parse(body);
-          if (j.info && typeof j.info === 'object') {
-            graphics.pageInfo(url.searchParams.get('out') === '2' ? 'second' : 'main', j.info);
-            return send(res, 200, { ok: true });
-          }
           graphics.report((url.searchParams.get('out') === '2' ? 'Second graphics page: ' : 'Graphics page: ') + String(j.msg || ''));
         } catch (e) {}
         send(res, 200, { ok: true });
@@ -960,8 +954,6 @@ function createHost(opts) {
       if (p === '/program' || p === '/program/') return serveFile(res, 'program.html');
       if (p === '/graphics' || p === '/graphics/') return serveFile(res, 'graphics.html');
       if (p === '/quick' || p === '/quick/') return serveFile(res, 'quick.html');
-      // tiny test clips the graphics page plays once to learn what the switcher's browser can do
-      if (p === '/gfx-test.mp4' || p === '/gfx-test.webm' || p === '/gfx-test-hevc.mp4') return serveFile(res, p.slice(1));
       if (p === '/host' || p === '/host/') return serveFile(res, 'hostview.html');
       if (/^\/fonts\/[A-Za-z0-9_-]+\.(ttf|otf|txt)$/.test(p)) return serveFile(res, p.slice(1));
       const name = p.replace(/^\/+/, '');

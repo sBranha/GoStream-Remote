@@ -1,3 +1,3 @@
-GoStream Remote 1.8.7 (test build)
+GoStream Remote 1.8.8 (test build)
 
-**New in 1.8.7:** a "Graphics go to" choice. On the GoStream (default) video is left out, since its media players don't play video; pick OBS, vMix or a computer to use video. Includes 1.8.6.
+**New in 1.8.8:** graphics use pictures only (PNG, JPEG, WebP, animated GIF), since the GoStream's media players don't play video; the Scoreboard and Weather add buttons are no longer hidden. Includes 1.8.5 (see-through page, MP2K key) and 1.8.4 (motion).

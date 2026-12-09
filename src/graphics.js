@@ -375,7 +375,7 @@ function nextAt(hm, fromMs) {
 
 function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetchText = null, clients = () => ({}), linkEvery = 3000 } = {}) {
   let data = {
-    page: { bg: 'transparent', target: 'gostream', key: '#00b140', hideOnFtb: false, autoNames: [], brand: { primary: '#ef9f27', secondary: '#d8452f', dark: '#0c0f16', light: '#ffffff', font: FONTS[0], logo: '' }, weather: { place: '', lat: null, lon: null, unit: 'F' }, showTimer: { startAt: 0, running: false, left: 0, wrap: 0 }, groupKeys: {}, paused: false, pausedWhy: '' },
+    page: { bg: 'transparent', key: '#00b140', hideOnFtb: false, autoNames: [], brand: { primary: '#ef9f27', secondary: '#d8452f', dark: '#0c0f16', light: '#ffffff', font: FONTS[0], logo: '' }, weather: { place: '', lat: null, lon: null, unit: 'F' }, showTimer: { startAt: 0, running: false, left: 0, wrap: 0 }, groupKeys: {}, paused: false, pausedWhy: '' },
     layers: [],
     images: [],
     fonts: [],
@@ -407,7 +407,6 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
 
   let saveTimer = null;
   let saveError = '';
-  const pageInfos = {}; // what each graphics page's browser can do (videos it plays, autoplay…)
   const reports = []; // problems the graphics pages told us about (a file that would not load…)
   let savePending = false;
   const writeNow = () => {
@@ -445,12 +444,11 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     clients: clients(),
     seqRun: seqStatus(),
     problems: { save: saveError, reports: reports.slice(-8) },
-    pageInfo: { ...pageInfos },
   });
   // what a graphics page gets (no PIN): only what it needs to draw
   const renderView = () => ({
     layers: data.layers.map(({ sheet: _s, sched: _c, repeat: _r, hotkey: _h, ...L }) => L),
-    page: { bg: data.page.bg, target: data.page.target, key: data.page.key, weather: { place: data.page.weather.place } },
+    page: { bg: data.page.bg, key: data.page.key, weather: { place: data.page.weather.place } },
     weatherNow: data.weatherNow,
     fonts: data.fonts.map((f) => ({ id: f.id, family: f.family })),
     links: data.links.map((f) => ({ id: f.id, kind: f.kind, family: f.family, v: f.v })),
@@ -929,8 +927,6 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
       case 'page': {
         const p = cmd.page || {};
         if ('bg' in p) data.page.bg = pick(p.bg, ['green', 'blue', 'black', 'transparent', 'custom'], data.page.bg);
-        // where the graphics page goes: the GoStream's browser can't play video, OBS / vMix / a computer can
-        if ('target' in p) data.page.target = pick(p.target, ['gostream', 'obs'], data.page.target);
         if ('key' in p) data.page.key = color(p.key, data.page.key);
         if ('hideOnFtb' in p) data.page.hideOnFtb = !!p.hideOnFtb;
         if (Array.isArray(p.autoNames))
@@ -1308,17 +1304,6 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     if (reports.length > 20) reports.shift();
     broadcast('gfx', view());
   }
-  /** what a graphics page found out about its own browser (sent once when it loads) */
-  function pageInfo(out, info) {
-    const yn = (v) => (v === true || v === false || v === 'blocked' ? v : null);
-    pageInfos[out === 'second' ? 'second' : 'main'] = {
-      at: now(),
-      ua: String(info.ua || '').slice(0, 200),
-      mp4: yn(info.mp4), webm: yn(info.webm), hevc: yn(info.hevc),
-      w: Math.round(num(info.w, 0, 10000, 0)), h: Math.round(num(info.h, 0, 10000, 0)),
-    };
-    broadcast('gfx', view());
-  }
   function resetAutoNames() {
     namedOnce.clear();
   }
@@ -1332,7 +1317,7 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     stopAll();
   }
 
-  return { command, addFile, addFileFrom, addLink, fileOf, missing, view, renderView, exportPackage, importPackage, switcherEvent, resetAutoNames, report, pageInfo, stop, notify: changed, filesUsed };
+  return { command, addFile, addFileFrom, addLink, fileOf, missing, view, renderView, exportPackage, importPackage, switcherEvent, resetAutoNames, report, stop, notify: changed, filesUsed };
 }
 
 /** A small CSV reader (quotes, commas and line breaks inside quotes) */
