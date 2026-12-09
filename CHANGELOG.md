@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.4 (test build) — motion
+- **Build:** a new way for any graphic to come in. Its parts move one after another (box, accent line, photo or icon, name, title, then the extras) with a fast start and a soft, bouncy landing, and leave in reverse. Styles: Wipe open, Slide and settle, Pop with bounce, Lines rise up, Drop in, Draw on, Typing, Blur into focus, Flip down. Choose how it goes out, the speed, the gap between parts and how much bounce. **▶ Play** replays it in the preview without going on air. Graphics you already made keep moving as before until you pick a Build.
+- **Live extras** on lower thirds and text: bouncing sound bars, a pulsing dot, a check badge, and a spinning ring around a round photo.
+- **New templates (Podcast & creator):** podcast host with sound bars, guest with photo ring, creator profile card, follow pills, ON AIR badge, live podcast with mic, new episode tag, big bold name, paint stroke, thin line minimal, breaking news, accent line, bright call-out chip, and "now talking about". All original designs.
+- **New show packs:** Podcast pack (moving) and Creator pack (moving).
+- New box options: paint-stroke edges, and a label tab as plain text. New icons: headphones, sound wave, follow, share, sparkle, trophy, coffee.
+- The built-in lower thirds now use a Build too when you add them from Templates.
+
 ## 1.8.3 (test build)
 - **Fixed:** Weather "Find" said "Nothing found" for a town with its state, like "Albertville Alabama". It now finds the town and picks the right state; "Albertville, AL", "Albertville, Alabama" and "Albertville Alabama" all work, and a country works too ("Albertville France").
 

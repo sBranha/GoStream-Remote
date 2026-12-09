@@ -20,6 +20,13 @@
   // Simple icons (24×24, drawn here: no brand logos). Social names use plain symbols; upload a platform's own icon
   // as a picture if you want its exact logo.
   const ICONS = {
+    headphones: 'M12 3a9 9 0 0 0-9 9v7a2 2 0 0 0 2 2h2v-8H5v-1a7 7 0 0 1 14 0v1h-2v8h2a2 2 0 0 0 2-2v-7a9 9 0 0 0-9-9z',
+    wave: 'M3 10h2v4H3zm4-3h2v10H7zm4-4h2v18h-2zm4 4h2v10h-2zm4 3h2v4h-2z',
+    follow: 'M10 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5zm9-6V5h-2v3h-3v2h3v3h2v-3h3V8z',
+    share: 'M18 16a3 3 0 0 0-2.4 1.2l-6.7-3.4a3 3 0 0 0 0-1.6l6.7-3.4A3 3 0 1 0 15 7l-6.7 3.4a3 3 0 1 0 0 3.2L15 17a3 3 0 1 0 3-1z',
+    sparkle: 'M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z',
+    trophy: 'M6 2h12v3h3v3a5 5 0 0 1-5 5h-.3A5 5 0 0 1 13 15.9V19h4v3H7v-3h4v-3.1A5 5 0 0 1 8.3 13H8a5 5 0 0 1-5-5V5h3zm-1 5v1a3 3 0 0 0 1 2.2V7zm14 0v3.2A3 3 0 0 0 19 8V7z',
+    coffee: 'M3 8h14v5a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zm14 1h2a3 3 0 0 1 0 6h-1.3a7 7 0 0 0 .3-2v-1h1a1 1 0 0 0 0-2h-2zM2 20h16v2H2z',
     star: 'M12 2l3 6.9 7.5.6-5.7 4.9 1.8 7.3L12 17.8 5.4 21.7l1.8-7.3L1.5 9.5 9 8.9z',
     heart: 'M12 21s-7.5-4.6-9.6-9.4C.9 8.2 3 4.5 6.6 4.5c2.2 0 3.6 1.2 5.4 3.2 1.8-2 3.2-3.2 5.4-3.2 3.6 0 5.7 3.7 4.2 7.1C19.5 16.4 12 21 12 21z',
     cross: 'M10 2h4v6h6v4h-6v10h-4V12H4V8h6z',
@@ -56,6 +63,37 @@ ${'' /* fonts that come with the app */}
 .gx.a-wipe{opacity:1;clip-path:inset(0 100% 0 0)}.gx.a-wipe.gx-on{clip-path:inset(0 0 0 0)}
 .gx.a-type{opacity:1;clip-path:inset(0 100% 0 0);transition:opacity 1ms,clip-path var(--t) steps(28,end)}.gx.a-type.gx-on{clip-path:inset(0 -20% 0 0)}
 .gx.a-none{transition:none}
+.gx.a-build{transition:none;opacity:0;visibility:hidden}
+.gx.a-build.gx-on,.gx.a-build.gx-leave{opacity:1;visibility:visible}
+.gx-ghost .gx.a-build{visibility:visible}
+.gx.gx-enter .gx-p,.gx.gx-leave .gx-p{animation-duration:var(--tin);animation-timing-function:var(--ease);animation-fill-mode:both;animation-delay:calc(var(--i,0) * var(--st))}
+.gx.gx-enter .gx-p{animation-name:var(--an)}
+.gx.gx-leave .gx-p{animation-name:var(--ao);animation-duration:var(--tout);animation-direction:reverse;animation-delay:calc((var(--n,0) - var(--i,0)) * var(--st) / 2)}
+.gx.gx-enter .gx-p[data-sm],.gx.gx-leave .gx-p[data-sm]{animation-timing-function:cubic-bezier(.65,0,.25,1)}
+.gx.gx-enter .gx-p[data-ty]{animation-timing-function:steps(22,end)}
+.gx .gx-p[data-r=line]{transform-origin:0 50%}.gx .gx-p[data-r=line][data-v]{transform-origin:50% 100%}
+@keyframes gxb-fade{from{opacity:0}}
+@keyframes gxb-slide{from{opacity:0;transform:translateX(-70px)}}
+@keyframes gxb-rise{from{opacity:0;transform:translateY(65%)}}
+@keyframes gxb-drop{from{opacity:0;transform:translateY(-80px)}}
+@keyframes gxb-pop{from{opacity:0;transform:scale(.25)}}
+@keyframes gxb-grow{from{transform:scaleX(0)}}
+@keyframes gxb-growy{from{transform:scaleY(0)}}
+@keyframes gxb-open{from{transform:scale(0,.06)}45%{transform:scale(1,.06)}}
+@keyframes gxb-blur{from{opacity:0;filter:blur(16px);transform:scale(1.08)}}
+@keyframes gxb-flip{from{opacity:0;transform:perspective(900px) rotateX(-95deg)}}
+@keyframes gxb-mask{from{-webkit-mask-image:linear-gradient(90deg,#000 50%,transparent 50%);mask-image:linear-gradient(90deg,#000 50%,transparent 50%);-webkit-mask-size:200% 100%;mask-size:200% 100%;-webkit-mask-position:100% 0;mask-position:100% 0}to{-webkit-mask-image:linear-gradient(90deg,#000 50%,transparent 50%);mask-image:linear-gradient(90deg,#000 50%,transparent 50%);-webkit-mask-size:200% 100%;mask-size:200% 100%;-webkit-mask-position:0 0;mask-position:0 0}}
+.gx .gx-bars{display:inline-flex;align-items:center;gap:.09em;height:.82em;margin-right:.38em;vertical-align:-.1em}
+.gx .gx-bars i{display:block;width:.12em;height:100%;border-radius:.1em;background:currentColor;animation:gxbar .9s ease-in-out infinite}
+.gx .gx-bars i:nth-child(2){animation-duration:.7s;animation-delay:-.3s}.gx .gx-bars i:nth-child(3){animation-duration:1.1s;animation-delay:-.5s}.gx .gx-bars i:nth-child(4){animation-duration:.8s;animation-delay:-.15s}.gx .gx-bars i:nth-child(5){animation-duration:1s;animation-delay:-.6s}
+@keyframes gxbar{0%,100%{transform:scaleY(.28)}50%{transform:scaleY(1)}}
+.gx .gx-dot{display:inline-block;width:.42em;height:.42em;border-radius:50%;margin-right:.38em;vertical-align:.1em;position:relative}
+.gx .gx-dot::after{content:'';position:absolute;inset:0;border-radius:50%;background:inherit;animation:gxdot 1.4s ease-out infinite}
+@keyframes gxdot{from{transform:scale(1);opacity:.75}to{transform:scale(2.8);opacity:0}}
+.gx .gx-chk{display:inline-block;width:.66em;height:.66em;margin-left:.3em;vertical-align:.02em}
+.gx .gx-ringw{position:relative;display:flex;align-self:center;flex:none}
+.gx .gx-ring{position:absolute;inset:-8px;border-radius:50%;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));animation:gxring 3.2s linear infinite;pointer-events:none}
+@keyframes gxring{to{transform:rotate(360deg)}}
 .gx.gx-on.a-slide-left,.gx.gx-on.a-slide-right,.gx.gx-on.a-slide-up,.gx.gx-on.a-slide-down,.gx.gx-on.a-pop{transform:none}
 .gx .gx-tf{position:relative;width:100%;height:100%}
 .gx .gx-e,.gx .gx-ew{position:relative;width:100%;height:100%}
@@ -150,6 +188,17 @@ ${'' /* fonts that come with the app */}
   }
   const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const BRUSH = (() => {
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const top = [], bot = [];
+    for (let x = 10; x <= 990; x += 14) {
+      top.push(`${x},${(14 + rnd() * 16 + (x < 60 ? (60 - x) * 0.5 : 0)).toFixed(1)}`);
+      bot.push(`${1000 - x},${(186 - rnd() * 16 - (x < 50 ? (50 - x) * 0.6 : 0)).toFixed(1)}`);
+    }
+    return `M0,40 L${top.join(' L')} L1000,26 L994,70 L1000,120 L990,180 L${bot.join(' L')} L0,170 L8,120 L2,80 Z`;
+  })();
+  const brushBg = (col) => `url('data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 200" preserveAspectRatio="none"><path fill="${col}" d="${BRUSH}"/></svg>`).replace(/'/g, '%27')}') center/100% 100% no-repeat`;
   const iconSvg = (name, fill) => `<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path fill="${fill}" d="${ICONS[name] || ICONS.star}"/></svg>`;
   // weather: Open-Meteo weather code -> a simple drawn picture
   function weatherSvg(code, c) {
@@ -256,7 +305,7 @@ ${'' /* fonts that come with the app */}
       return parts.join(';');
     }
     function boxCss(S) {
-      const parts = [`background:${boxBg(S)}`, `border-radius:${radii(S)}`];
+      const parts = [S.brush ? `background:${brushBg(rgba(S.bg, S.bgAlpha))}` : `background:${boxBg(S)}`, `border-radius:${S.brush ? '0' : radii(S)}`];
       if (S.border) parts.push(`border:${S.border}px solid ${S.borderColor}`);
       if (S.glass) parts.push('backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)');
       if (S.boxShadow) parts.push('box-shadow:0 10px 30px rgba(0,0,0,.45)');
@@ -300,27 +349,35 @@ ${'' /* fonts that come with the app */}
           ? `<div class="gx-tile" style="width:${lsz}px;background:${S.accent}"><i data-m="logo" style="width:${Math.round(lsz * 0.72)}px;height:${Math.round(lsz * 0.72)}px"></i></div>`
           : `<i data-m="logo" class="gx-logo" style="height:${lsz}px;width:${lsz}px;margin-left:${Math.round(pad * 0.8)}px;${S.logoRound ? 'border-radius:50%;object-fit:cover;' : ''}"></i>`;
       }
+      const D = L.deco || {};
+      if (logo && D.ring && S.logoRound) logo = `<span class="gx-ringw gx-p" data-r="logo" style="margin:${Math.round(pad * 0.5)}px ${Math.round(pad * 0.3)}px ${Math.round(pad * 0.5)}px ${Math.round(pad * 0.9)}px">${logo.replace(/margin-left:\d+px;?/, 'margin-left:0;')}<span class="gx-ring" style="background:conic-gradient(${S.accent},transparent 30%,${S.accent} 50%,transparent 80%,${S.accent})"></span></span>`;
+      else if (logo) logo = logo.replace(/^<(div|i) class="/, '<$1 data-r="logo" class="gx-p ').replace(/^<i data-m="logo" class="/, '<i data-m="logo" data-r="logo" class="gx-p ');
+      const bars = `<span class="gx-bars gx-p" data-r="deco" style="color:${S.accent}"><i></i><i></i><i></i><i></i><i></i></span>`;
+      const dot = D.dot ? `<span class="gx-dot gx-p" data-r="deco" style="background:${S.accent}"></span>` : '';
+      const check = D.check ? `<span class="gx-chk gx-p" data-r="deco"><svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="${S.accent}"/><path d="M6.5 12.5l3.6 3.6 7.4-7.6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>` : '';
+      const barsOn1 = D.bars && !S.tab && !line2;
+      const barsOn2 = D.bars && !S.tab && !!line2;
       const nowrap = S.fitText && L.kind !== 'text' ? ' gx-nowrap' : '';
-      const under = S.accentSide === 'under' && S.accentW ? `<div class="gx-under" style="background:${S.accent};width:${Math.max(40, S.accentW * 8)}px;height:${Math.max(2, Math.round(S.accentW / 2.5))}px"></div>` : '';
-      const l1 = `<div class="gx-l1${nowrap}" style="${textCss(L, true)}">${esc(line1)}</div>`;
-      const l2txt = `<div class="gx-l2${nowrap}" style="${textCss(L, false, true)};margin-top:${o.labelFirst ? 0 : Math.round(S.size2 * 0.12)}px;margin-bottom:${o.labelFirst ? Math.round(S.size2 * 0.1) : 0}px">${esc(line2)}</div>`;
+      const under = S.accentSide === 'under' && S.accentW ? `<div class="gx-under gx-p" data-r="line" style="background:${S.accent};width:${Math.max(40, S.accentW * 8)}px;height:${Math.max(2, Math.round(S.accentW / 2.5))}px"></div>` : '';
+      const l1 = `<div class="gx-l1${nowrap} gx-p" data-r="text" style="${textCss(L, true)}">${dot}${barsOn1 ? bars : ''}${esc(line1)}${check}</div>`;
+      const l2txt = `<div class="gx-l2${nowrap} gx-p" data-r="text2" style="${textCss(L, false, true)};margin-top:${o.labelFirst ? 0 : Math.round(S.size2 * 0.12)}px;margin-bottom:${o.labelFirst ? Math.round(S.size2 * 0.1) : 0}px">${barsOn2 ? bars : ''}${esc(line2)}</div>`;
       const tier = S.tier2 !== 'none' && line2;
       const inner = o.labelFirst ? l2txt + l1 + under : l1 + under + (tier ? '' : l2txt);
       let bar = '';
       if (acc) {
         const side = S.accentSide;
         const pos = side === 'left' ? `left:0;top:0;bottom:0;width:${acc}px` : side === 'right' ? `right:0;top:0;bottom:0;width:${acc}px` : side === 'top' ? `left:0;right:0;top:0;height:${acc}px` : `left:0;right:0;bottom:0;height:${acc}px`;
-        bar = `<div class="gx-bar" style="${pos};background:${S.accent}"></div>`;
+        bar = `<div class="gx-bar gx-p" data-r="line"${side === 'left' || side === 'right' ? ' data-v="1"' : ''} style="${pos};background:${S.accent}"></div>`;
       }
       const fixed = S.fixed;
       const vAl = S.valign === 'top' ? 'flex-start' : S.valign === 'bottom' ? 'flex-end' : 'center';
-      const tab = S.tab ? `<div class="gx-tab" style="background:${S.tabBg};color:${S.tabColor};font-family:${fontOf(L)};font-size:${Math.round(S.size2 * 0.8)}px">${esc(S.tab)}</div>` : '';
+      const tab = S.tab ? `<div class="gx-tab gx-p" data-r="tab" style="background:${S.tabPlain ? 'transparent' : S.tabBg};color:${S.tabColor};font-family:${fontOf(L)};font-size:${Math.round(S.size2 * 0.8)}px;${S.tabPlain ? 'padding-left:0;margin-bottom:.25em;' : ''}">${D.bars ? bars.replace(`color:${S.accent}`, `color:${S.tabPlain ? S.accent : S.tabColor}`) : ''}${esc(S.tab)}</div>` : '';
       const video = L.video ? `<i data-m="video" class="gx-media"></i>` : '';
       const bgPic = L.bgImage && L.bgPlace === 'behind' ? `background-image:url('${fileUrl(L.bgImage)}');background-size:${L.bgFit === 'fill' ? '100% 100%' : L.bgFit};background-position:center;background-repeat:no-repeat;` : '';
       const fill = S.fill || fixed;
-      const box = `<div class="gx-box" style="${boxCss(S)};${fill ? 'flex:1 1 auto;width:100%;' : ''}${fixed ? 'height:100%;' : ''}">${video}${bgPic ? `<div class="gx-media" style="${bgPic}"></div>` : ''}${bar}${logo}<div class="gx-txt" style="padding:${tPad};text-align:${al};align-items:${flexAl};${fill ? 'flex:1 1 auto;' : ''}${fixed ? 'justify-content:' + vAl + ';' : ''}">${inner}</div>${L.shimmer ? '<div class="gx-sh"></div>' : ''}</div>`;
+      const box = `<div class="gx-box gx-p" data-r="box" style="${boxCss(S)};${fill ? 'flex:1 1 auto;width:100%;' : ''}${fixed ? 'height:100%;' : ''}">${video}${bgPic ? `<div class="gx-media" style="${bgPic}"></div>` : ''}${bar}${logo}<div class="gx-txt" style="padding:${tPad};text-align:${al};align-items:${flexAl};${fill ? 'flex:1 1 auto;' : ''}${fixed ? 'justify-content:' + vAl + ';' : ''}">${inner}</div>${L.shimmer ? '<div class="gx-sh"></div>' : ''}</div>`;
       const t2 = tier
-        ? `<div class="gx-t2" style="background:${S.tier2Bg};padding:${Math.round(pad * 0.35)}px ${Math.round(pad * 1.2)}px;${S.tier2 === 'below' ? `margin-left:${S.accentSide === 'left' ? 0 : Math.round(pad * 0.6)}px;` : ''}${S.tier2 === 'beside' && S.slant ? `clip-path:polygon(${S.slant}px 0,100% 0,100% 100%,0 100%);margin-left:-${Math.round(S.slant * 0.6)}px;padding-left:${S.slant + 10}px;` : ''}"><div class="gx-l2${nowrap}" style="${textCss(L, false, true)}">${esc(line2)}</div></div>`
+        ? `<div class="gx-t2 gx-p" data-r="box2" style="background:${S.brush ? brushBg(S.tier2Bg) : S.tier2Bg};padding:${Math.round(pad * 0.35)}px ${Math.round(pad * 1.2)}px;${S.tier2 === 'below' ? `margin-left:${S.accentSide === 'left' ? 0 : Math.round(pad * 0.6)}px;` : ''}${S.tier2 === 'beside' && S.slant ? `clip-path:polygon(${S.slant}px 0,100% 0,100% 100%,0 100%);margin-left:-${Math.round(S.slant * 0.6)}px;padding-left:${S.slant + 10}px;` : ''}"><div class="gx-l2${nowrap}" style="${textCss(L, false, true)}">${barsOn2 ? bars : ''}${esc(line2)}</div></div>`
         : '';
       const side = L.bgImage && (L.bgPlace === 'left' || L.bgPlace === 'right') ? `<i data-m="side" style="flex:none;align-self:flex-end;height:${L.bgSize}px;width:auto"></i>` : '';
       const free = L.bgImage && L.bgPlace === 'free' ? `<i data-m="free" class="gx-side" style="position:absolute;left:${L.bgX}px;top:${L.bgY}px;height:${L.bgSize}px;width:auto;z-index:${L.bgFront === false ? 0 : 4}"></i>` : '';
@@ -672,6 +729,74 @@ ${'' /* fonts that come with the app */}
       return c;
     }
 
+    /* ---------- build: each part moves in on its own ---------- */
+    // which movement each part makes, for each build style ("all" = a graphic with no separate parts)
+    const BUILD = {
+      wipe: { box: 'mask', box2: 'mask', line: 'grow', logo: 'pop', text: 'slide', text2: 'slide', tab: 'mask', li: 'slide', deco: 'pop', all: 'mask' },
+      slide: { box: 'slide', box2: 'slide', line: 'grow', logo: 'slide', text: 'slide', text2: 'slide', tab: 'slide', li: 'slide', deco: 'pop', all: 'slide' },
+      pop: { box: 'pop', box2: 'pop', line: 'grow', logo: 'pop', text: 'rise', text2: 'rise', tab: 'pop', li: 'rise', deco: 'pop', all: 'pop' },
+      rise: { box: 'fade', box2: 'fade', line: 'grow', logo: 'rise', text: 'rise', text2: 'rise', tab: 'rise', li: 'rise', deco: 'pop', all: 'rise' },
+      drop: { box: 'drop', box2: 'drop', line: 'grow', logo: 'drop', text: 'drop', text2: 'drop', tab: 'drop', li: 'drop', deco: 'pop', all: 'drop' },
+      draw: { box: 'open', box2: 'open', line: 'grow', logo: 'pop', text: 'rise', text2: 'rise', tab: 'mask', li: 'rise', deco: 'pop', all: 'open' },
+      type: { box: 'mask', box2: 'mask', line: 'grow', logo: 'pop', text: 'type', text2: 'type', tab: 'mask', li: 'type', deco: 'pop', all: 'type' },
+      blur: { box: 'blur', box2: 'blur', line: 'grow', logo: 'blur', text: 'blur', text2: 'blur', tab: 'blur', li: 'blur', deco: 'pop', all: 'blur' },
+      flip: { box: 'flip', box2: 'flip', line: 'grow', logo: 'flip', text: 'flip', text2: 'flip', tab: 'flip', li: 'flip', deco: 'pop', all: 'flip' },
+    };
+    const RANK = { box: 0, line: 1, box2: 1, logo: 1, tab: 2, text: 2, text2: 3, li: 2, deco: 4, all: 0 };
+    const SMOOTH = ['mask', 'grow', 'growy', 'open', 'fade', 'type'];
+    function motionTimes(L) {
+      const tin = Math.max(150, L.animMs || 550);
+      const st = L.stagger == null ? 90 : L.stagger;
+      return { tin, tout: L.buildOut === 'cut' ? 0 : Math.round(tin * 0.7), st };
+    }
+    // mark the parts: their order, and the movement in and out
+    function markParts(L, c) {
+      let parts = [...c.querySelectorAll('.gx-p')];
+      if (!parts.length && c.firstElementChild) {
+        c.firstElementChild.classList.add('gx-p');
+        c.firstElementChild.dataset.r = 'all';
+        parts = [c.firstElementChild];
+      }
+      c.querySelectorAll('.gx-li').forEach((x, k) => {
+        x.classList.add('gx-p');
+        x.dataset.r = 'li';
+        x.dataset.k = String(k);
+      });
+      parts = [...c.querySelectorAll('.gx-p')];
+      const map = BUILD[L.build] || BUILD.slide;
+      let n = 0;
+      parts.forEach((x) => {
+        const r = x.dataset.r || 'all';
+        let an = map[r] || 'fade';
+        if (an === 'grow' && x.dataset.v) an = 'growy';
+        const outs = { fade: 'fade', slide: 'slide', wipe: r === 'line' ? 'grow' : 'mask', pop: 'pop', drop: 'drop', cut: 'fade' };
+        let ao = L.buildOut === 'reverse' || !outs[L.buildOut] ? an : outs[L.buildOut];
+        if (ao === 'grow' && x.dataset.v) ao = 'growy';
+        const i = (RANK[r] || 0) + (r === 'li' ? +x.dataset.k : 0);
+        n = Math.max(n, i);
+        x.style.setProperty('--i', String(i));
+        x.style.setProperty('--an', 'gxb-' + (an === 'type' ? 'mask' : an));
+        x.style.setProperty('--ao', 'gxb-' + (ao === 'type' ? 'mask' : ao));
+        if (SMOOTH.includes(an)) x.dataset.sm = '1'; else delete x.dataset.sm;
+        if (an === 'type') x.dataset.ty = '1'; else delete x.dataset.ty;
+      });
+      return n;
+    }
+    function startMotion(el, L, dir) {
+      clearTimeout(el._moT);
+      el.classList.remove('gx-enter', 'gx-leave');
+      void el.offsetWidth; // let the last movement end before the next one starts
+      const t = motionTimes(L);
+      const n = el._n || 0;
+      el._mo = dir;
+      const total = dir === 'in' ? t.tin + n * t.st + 80 : t.tout ? t.tout + (n * t.st) / 2 + 80 : 0;
+      el._moEnd = Date.now() + total;
+      el._moT = setTimeout(() => {
+        el._mo = '';
+        el.classList.remove('gx-enter', 'gx-leave');
+      }, total);
+    }
+
     function paint(L, el, force) {
       const S = L.style;
       if (opts.out && L.out !== 'both' && L.out !== opts.out) {
@@ -681,13 +806,29 @@ ${'' /* fonts that come with the app */}
       el.style.display = '';
       // its time to leave has passed: take it down here too, even if the booth computer can't be reached
       const isOn = L.on && !(L.offAt && serverNow() > L.offAt + 1000);
-      el.className = 'gx k-' + L.kind + ' a-' + L.anim + (isOn ? ' gx-on' : '') + (L.id === sel ? ' gx-sel' : '') + (msel.has(L.id) ? ' gx-msel' : '') + (L.kind === 'full' ? ' gx-full' : '') + (L.locked ? ' gx-lock' : '');
+      const build = L.build && !opts.still ? L.build : '';
+      el._L = L;
+      if (build) {
+        if (isOn && !el._on) startMotion(el, L, 'in');
+        else if (!isOn && el._on) startMotion(el, L, 'out');
+        const t = motionTimes(L);
+        el.style.setProperty('--tin', t.tin + 'ms');
+        el.style.setProperty('--tout', t.tout + 'ms');
+        el.style.setProperty('--st', t.st + 'ms');
+        el.style.setProperty('--ease', `cubic-bezier(.18,${(1 + 0.45 * (L.energy == null ? 1 : L.energy)).toFixed(2)},.4,1)`);
+      } else if (el._mo) {
+        clearTimeout(el._moT);
+        el._mo = '';
+      }
+      el._on = isOn;
+      const moCls = build && el._mo === 'in' ? ' gx-enter' : build && el._mo === 'out' ? ' gx-leave' : '';
+      el.className = 'gx k-' + L.kind + (build ? ' a-build' + moCls : ' a-' + L.anim) + (isOn ? ' gx-on' : '') + (L.id === sel ? ' gx-sel' : '') + (msel.has(L.id) ? ' gx-msel' : '') + (L.kind === 'full' ? ' gx-full' : '') + (L.locked ? ' gx-lock' : '');
       el.style.setProperty('--t', (L.animMs || 0) + 'ms');
       // off and faded out: stop its animations and videos so it costs nothing (the designer shows the picked one)
       const awake = isOn || (opts.ghosts && (L.id === sel || msel.has(L.id) || !stage.classList.contains('gx-only')));
       clearTimeout(el._sleep);
       if (awake) el.classList.remove('gx-sleep');
-      else el._sleep = setTimeout(() => el.classList.add('gx-sleep'), (L.animMs || 0) + 60);
+      else el._sleep = setTimeout(() => el.classList.add('gx-sleep'), build ? Math.max(60, (el._moEnd || 0) - Date.now() + 60) : (L.animMs || 0) + 60);
       el._awake = awake;
       el.style.left = L.x + 'px';
       el.style.top = L.y + 'px';
@@ -704,7 +845,7 @@ ${'' /* fonts that come with the app */}
       c.style.filter = warpFilter(L);
       L.shimmer = L.fx.some((f) => f.t === 'shimmer');
       const p = piece(L);
-      const key = p.html + '|' + (p.swap || '');
+      const key = p.html + '|' + (p.swap || '') + '|' + (build ? [build, L.buildOut].join(',') : '');
       el.classList.toggle('gx-empty', !!p.empty);
       if (force || c.dataset.h !== key) {
         const swapNow = p.swap && c.dataset.swap && c.dataset.swap !== p.swap;
@@ -721,6 +862,9 @@ ${'' /* fonts that come with the app */}
           if (!slot) return;
           const m = mediaEl(L, k, id, kind, fit);
           m.className = slot.className;
+          if (slot.dataset.r) m.dataset.r = slot.dataset.r;
+          else delete m.dataset.r;
+          ['--i', '--an', '--ao'].forEach((v) => m.style.removeProperty(v));
           m.style.cssText = slot.style.cssText + `;object-fit:${fit || 'cover'};display:block`;
           if (k === 'pic' || k === 'bgimg' || k === 'video') {
             m.style.width = '100%';
@@ -733,6 +877,11 @@ ${'' /* fonts that come with the app */}
           }
         });
         if (swapNow) c.firstElementChild && c.firstElementChild.classList.add('gx-swap');
+        if (build) {
+          el._n = markParts(L, c);
+          c.style.setProperty('--n', String(el._n));
+          el.style.setProperty('--n', String(el._n));
+        }
         c.querySelectorAll('.gx-ws,.gx-st,.gx-face').forEach((x) => {
           // pictures drawn as backgrounds (wave, 3D) don't say when they fail: check once
           const u = /url\(["']?([^"')]+)["']?\)/.exec(x.style.backgroundImage || '');
@@ -834,6 +983,22 @@ ${'' /* fonts that come with the app */}
         if (state) update(state);
       },
       layerEl: (id) => els.get(id),
+      // play a graphic's way in again (the designer's ▶ button); nothing goes to air
+      replay(id) {
+        const el = els.get(id);
+        if (!el || !el._L) return;
+        const L = el._L;
+        if (L.build) {
+          startMotion(el, L, 'in');
+          el.classList.add('gx-enter');
+        } else {
+          el.style.transition = 'none';
+          el.classList.remove('gx-on');
+          void el.offsetWidth;
+          el.style.transition = '';
+          el.classList.add('gx-on');
+        }
+      },
       fmtLeft,
       fmtUp,
       cdLeft: (L) => cdLeft(L),

@@ -441,3 +441,28 @@ test('1.8.2: weather town search works with the state typed after the town', asy
     await host.close();
   }
 });
+
+test('1.8.4: build motion and live extras are kept, checked and limited', () => {
+  const d = tmp();
+  const g = createGraphics({ file: path.join(d, 'g.json'), dir: path.join(d, 'img') });
+  const id = g.command({ op: 'add', kind: 'lower', patch: { build: 'wipe', buildOut: 'fade', energy: 9, stagger: -5, deco: { bars: true, dot: 1, evil: true }, style: { brush: true, tabPlain: true } } }).id;
+  let L = g.view().layers.find((x) => x.id === id);
+  assert.strictEqual(L.build, 'wipe');
+  assert.strictEqual(L.buildOut, 'fade');
+  assert.strictEqual(L.energy, 3, 'bounce is capped');
+  assert.strictEqual(L.stagger, 0, 'gap is never below zero');
+  assert.deepStrictEqual(L.deco, { bars: true, dot: true, check: false, ring: false });
+  assert.strictEqual(L.style.brush, true);
+  assert.strictEqual(L.style.tabPlain, true);
+  g.command({ op: 'update', id, patch: { build: 'explode', buildOut: 'nope' } });
+  L = g.view().layers.find((x) => x.id === id);
+  assert.strictEqual(L.build, 'wipe', 'unknown build ignored');
+  assert.strictEqual(L.buildOut, 'fade');
+  g.command({ op: 'update', id, patch: { build: '' } });
+  assert.strictEqual(g.view().layers.find((x) => x.id === id).build, '', 'build can be turned off');
+  // graphics made before 1.8.4 move as they always did
+  const old = g.command({ op: 'add', kind: 'text' }).id;
+  assert.strictEqual(g.view().layers.find((x) => x.id === old).build, '');
+  assert.strictEqual(g.renderView().layers.find((x) => x.id === id).deco.bars, true, 'graphics pages get the extras');
+  g.stop();
+});

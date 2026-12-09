@@ -10,6 +10,8 @@ let gfxTab = '', gfxTplCat = 'lower', gfxOffAir = false, gfxDrafts = {}, gfxMiss
 let gfxShowAll = false;
 try { gfxOffAir = localStorage.getItem('gsr-gfx-offair') === '1'; gfxShowAll = localStorage.getItem('gsr-gfx-all') === '1'; } catch (e) {}
 const GFX_KINDS = [['lower', 'Lower third', 'ti-id-badge-2'], ['text', 'Text', 'ti-typography'], ['clock', 'Clock', 'ti-clock'], ['countdown', 'Countdown', 'ti-hourglass'], ['image', 'Picture / logo', 'ti-photo'], ['full', 'Full screen', 'ti-rectangle'], ['ticker', 'Ticker', 'ti-news'], ['shape', 'Shape / icon', 'ti-star'], ['qr', 'QR code', 'ti-qrcode'], ['poll', 'Poll', 'ti-chart-bar'], ['score', 'Scoreboard', 'ti-scoreboard'], ['weather', 'Weather', 'ti-cloud']];
+const GFX_BUILDS = [['', 'Off (whole graphic moves together)'], ['wipe', 'Wipe open'], ['slide', 'Slide and settle'], ['pop', 'Pop with bounce'], ['rise', 'Lines rise up'], ['drop', 'Drop in'], ['draw', 'Draw on (line, then opens)'], ['type', 'Typing'], ['blur', 'Blur into focus'], ['flip', 'Flip down']];
+const GFX_BUILD_OUTS = [['reverse', 'Same way back (reverse)'], ['fade', 'Fade'], ['slide', 'Slide away'], ['wipe', 'Wipe closed'], ['pop', 'Shrink away'], ['drop', 'Drop up'], ['cut', 'Cut (instantly)']];
 const GFX_ANIMS = [['slide-left', 'Slide in from left'], ['slide-right', 'Slide in from right'], ['slide-up', 'Slide up'], ['slide-down', 'Slide down'], ['fade', 'Fade'], ['wipe', 'Wipe'], ['pop', 'Pop (scale up)'], ['blur', 'Blur in'], ['type', 'Type in'], ['none', 'Cut (no animation)']];
 const GFX_FX = [['spin', 'Spin'], ['pulse', 'Pulse'], ['bounce', 'Bounce'], ['float', 'Float'], ['wiggle', 'Wiggle'], ['shimmer', 'Shimmer'], ['glow', 'Glow'], ['breathe', 'Breathe'], ['path', 'Fly across the screen']];
 const GFX_ICONS = ['star', 'heart', 'cross', 'hands', 'mic', 'play', 'video', 'photo', 'music', 'chat', 'globe', 'mail', 'at', 'phone', 'bell', 'check', 'thumb', 'fire', 'gift', 'live', 'arrow', 'pin', 'calendar'];
@@ -328,12 +330,14 @@ function gfxEditor() {
   if (['lower', 'text', 'clock', 'countdown'].includes(k)) cl += f('Accent bar on', sel('style.accentSide', [['left', 'Left'], ['right', 'Right'], ['top', 'Top'], ['bottom', 'Bottom'], ['under', 'Under the name (line)']], S.accentSide));
   cl += `<div class="g2">${f('Outline', num('style.border', S.border, 0, 40))}${f('Outline color', col('style.borderColor', S.borderColor))}</div>`;
   cl += chk('style.glass', S.glass, 'Frosted glass (blurs what is behind)') + chk('style.boxShadow', S.boxShadow, 'Shadow under the box');
+  if (['lower', 'text'].includes(k)) cl += chk('style.brush', S.brush, 'Paint-stroke box (brush edges)');
   cl += gfxCorners(S);
   if (['lower', 'text', 'ticker'].includes(k)) cl += `<div class="g2">${f('Slanted edge', num('style.slant', S.slant, 0, 200))}${f('Slant on', sel('style.slantSide', [['right', 'Right'], ['left', 'Left'], ['both', 'Both']], S.slantSide))}</div>`;
   if (k === 'lower' || k === 'text') {
     cl += f('Second line', sel('style.tier2', [['none', 'In the same box'], ['below', 'Its own block below'], ['beside', 'Its own block beside']], S.tier2));
     if (S.tier2 !== 'none') cl += f('Second block color', col('style.tier2Bg', S.tier2Bg));
     cl += `<div class="g2">${f('Label tab', txt('style.tab', S.tab, 'e.g. GUEST, LIVE'))}${f('Tab color', col('style.tabBg', S.tabBg))}</div>`;
+    if (S.tab) cl += chk('style.tabPlain', S.tabPlain, 'Tab as plain text (no box)');
     cl += chk('style.fill', S.fill, 'Box fills the whole width of its frame') + `<div class="rrow"><button data-a="fullwidth">Full width (edge to edge)</button></div>`;
   }
   if (['lower', 'text', 'countdown', 'clock'].includes(k)) cl += chk('style.fixed', S.fixed, 'Box fills its whole frame (height too)') + (S.fixed ? f('Text up / down', sel('style.valign', [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']], S.valign)) : '');
@@ -372,7 +376,15 @@ function gfxEditor() {
   if (pv) h += gfxSec('pics', 'Pictures and video', pv);
 
   // ----- motion -----
-  let mo = f('Comes in', sel('anim', GFX_ANIMS, L.anim)) + rng('animMs', L.animMs, 0, 3000, 50, 'In / out speed (ms)');
+  const D = L.deco || {};
+  let mo = `<div class="g2">${f('Build (parts come in one after another)', sel('build', GFX_BUILDS, L.build || ''))}<button class="gsm" data-a="replay" title="Play it again in the preview (not on air)" style="align-self:end">▶ Play</button></div>`;
+  if (L.build) {
+    mo += f('Goes out', sel('buildOut', GFX_BUILD_OUTS, L.buildOut || 'reverse'));
+    mo += rng('animMs', L.animMs, 150, 3000, 50, 'Speed of each part (ms)') + rng('stagger', L.stagger == null ? 90 : L.stagger, 0, 400, 10, 'Gap between parts (ms)') + rng('energy', L.energy == null ? 1 : L.energy, 0, 3, 0.1, 'Bounce');
+  } else mo += f('Comes in', sel('anim', GFX_ANIMS, L.anim)) + rng('animMs', L.animMs, 0, 3000, 50, 'In / out speed (ms)');
+  if (['lower', 'text'].includes(k)) {
+    mo += `<div class="gsub">Live extras</div><div class="gdays">${chk('deco.bars', D.bars, 'Sound bars')}${chk('deco.dot', D.dot, 'Pulsing dot')}${chk('deco.check', D.check, 'Check badge')}${L.style.logoRound ? chk('deco.ring', D.ring, 'Spinning ring on photo') : ''}</div>`;
+  }
   mo += `<div class="gsub">Moving effects</div>` + L.fx.map((x, i) => `<div class="gfxrowfx"><b>${esc((GFX_FX.find((q) => q[0] === x.t) || [])[1] || x.t)}</b><label>Speed <input type="range" min="1" max="10" value="${x.speed}" data-fx="${i}" data-fk="speed"></label><label>Size <input type="range" min="1" max="10" value="${x.size}" data-fx="${i}" data-fk="size"></label><button class="gsm" data-a="fxdel" data-v="${i}" aria-label="Remove">✕</button></div>`).join('') + `<label class="gf"><span>Add an effect</span><select data-a="fxadd"><option value="">Pick…</option>${gfxOpt(GFX_FX.filter((x) => !L.fx.some((y) => y.t === x[0])), '')}</select></label>`;
   if (k === 'image') {
     mo += `<div class="gsub">3D shape</div>` + f('Shape', sel('shape3d.t', [['none', 'Flat'], ['can', 'Wrap around a can'], ['globe', 'Globe'], ['coin', 'Coin flip'], ['card', 'Card turn'], ['cube', 'Cube'], ['tilt', '3D tilt']], L.shape3d.t));
@@ -458,7 +470,7 @@ function gfxLiveInfo() {
 setInterval(() => { if (gfxOpen) gfxLiveInfo(); }, 250);
 
 /* ---------- templates row under the preview ---------- */
-const GFX_TPL_CATS = [['lower', 'Lower thirds'], ['clock', 'Clocks'], ['cd', 'Countdowns'], ['text', 'Text & screens'], ['extra', 'Extras'], ['pkg', 'Show packages']];
+const GFX_TPL_CATS = [['lower', 'Lower thirds'], ['pod', 'Podcast & creator'], ['clock', 'Clocks'], ['cd', 'Countdowns'], ['text', 'Text & screens'], ['extra', 'Extras'], ['pkg', 'Show packages']];
 function gfxTemplates() {
   const row = $('gfxtpl');
   if (!row || !window.GFXT) return;
@@ -747,6 +759,7 @@ function gfxInput(e) {
   gfxPatch(L.id, gfxPath(key, v), e.type === 'change');
   if (key === 'name' || key === 'group' || key === 'hotkey') gfxList();
   if (t.type === 'range') { const lb = t.closest('.gf') && t.closest('.gf').querySelector('b'); if (lb) lb.textContent = v; }
+  if (e.type === 'change' && ['build', 'buildOut', 'animMs', 'stagger', 'energy', 'anim'].includes(key)) { const id = L.id; setTimeout(() => gfxView && gfxView.replay(id), 250); }
   if (e.type === 'change' && (t.tagName === 'SELECT' || t.type === 'checkbox')) setTimeout(gfxEditor, 30);
 }
 function gfxRdEdit(i, k, t) {
@@ -872,7 +885,7 @@ function gfxClick(e) {
     case 'browse': gfxBrowse(ds.key, ds.kind); break;
     case 'sendDraft': gfxSendDrafts(ds.id); break;
     case 'dropDraft': delete gfxDrafts[ds.id]; gfxRender(); break;
-    case 'copystyle': if (L) { gfxStyleClip = { style: JSON.parse(JSON.stringify(L.style)), fx: JSON.parse(JSON.stringify(L.fx)), anim: L.anim, animMs: L.animMs }; gfxMsg = 'Style copied: pick other graphics and press Paste style.'; gfxTools(); } break;
+    case 'copystyle': if (L) { gfxStyleClip = { style: JSON.parse(JSON.stringify(L.style)), fx: JSON.parse(JSON.stringify(L.fx)), anim: L.anim, animMs: L.animMs, build: L.build || '', buildOut: L.buildOut || 'reverse', energy: L.energy == null ? 1 : L.energy, stagger: L.stagger == null ? 90 : L.stagger, deco: { ...(L.deco || {}) } }; gfxMsg = 'Style copied: pick other graphics and press Paste style.'; gfxTools(); } break;
     case 'pastestyle': { if (!gfxStyleClip) break; const ids = [...new Set([...gfxMsel, gfxSel].filter(Boolean))]; gfxPatchMany(ids.map((id) => ({ id, patch: gfxStyleClip }))); break; }
     case 'align': gfxAlign(v); break;
     case 'groupit': case 'ungroup': {
@@ -895,6 +908,7 @@ function gfxClick(e) {
       if (picked.some((x) => x.id === gfxSel && !x.locked)) gfxSel = null;
       gfxMsg = ''; break;
     }
+    case 'replay': if (L && gfxView) gfxView.replay(L.id); break;
     case 'untick': gfxMsel.clear(); gfxGName = null; gfxView && gfxView.select(gfxSel, gfxMsel); gfxList(); gfxTools(); break;
     case 'fullwidth': if (L) { gfxPatch(L.id, { x: 0, w: 1920, style: { fill: true } }, true); setTimeout(gfxRender, 60); } break;
     case 'fullscreen': if (L) { gfxPatch(L.id, { x: 0, y: 0, w: 1920, h: 1080, style: { fixed: true, fill: true, size: Math.max(L.style.size, 200), size2: Math.max(L.style.size2, 40), bgAlpha: 1, align: 'center' } }, true); setTimeout(gfxRender, 60); } break;

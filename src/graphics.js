@@ -16,6 +16,9 @@ const crypto = require('crypto');
 
 const KINDS = ['lower', 'text', 'clock', 'countdown', 'image', 'full', 'ticker', 'shape', 'qr', 'poll', 'score', 'weather'];
 const ANIMS = ['fade', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'wipe', 'pop', 'blur', 'type', 'none'];
+// "Build": each part (box, lines, picture, name, title, extras) comes in on its own, one after another
+const BUILDS = ['', 'wipe', 'slide', 'pop', 'rise', 'drop', 'draw', 'type', 'blur', 'flip'];
+const BUILD_OUTS = ['reverse', 'fade', 'slide', 'wipe', 'pop', 'drop', 'cut'];
 const FX = ['spin', 'pulse', 'bounce', 'float', 'wiggle', 'shimmer', 'glow', 'breathe', 'path'];
 const SHAPES3D = ['none', 'can', 'globe', 'coin', 'card', 'cube', 'tilt'];
 const WARPS = ['none', 'wave', 'ripple', 'heat'];
@@ -75,6 +78,8 @@ function baseLayer(kind) {
     x: 96, y: 96, w: 800, h: 160,
     rot: 0, flipX: false, flipY: false, opacity: 1,
     anim: 'fade', animMs: 550,
+    build: '', buildOut: 'reverse', energy: 1, stagger: 90,
+    deco: { bars: false, dot: false, check: false, ring: false },
     autoHide: 0,
     repeat: { every: 0, dur: 8 },
     sched: { at: '', days: '0123456', act: 'show' },
@@ -85,7 +90,8 @@ function baseLayer(kind) {
       accent: '#ef9f27', accentW: 10, accentSide: 'left',
       r: [0, 0, 0, 0], pad: 22, fill: false, fixed: false, valign: 'middle',
       slant: 0, slantSide: 'right',
-      tab: '', tabBg: '#d8452f', tabColor: '#ffffff',
+      tab: '', tabBg: '#d8452f', tabColor: '#ffffff', tabPlain: false,
+      brush: false, // the box (and second line) drawn as a paint stroke
       tier2: 'none', tier2Bg: '#1b2a4a',
       logoTile: false, logoRound: false, logoSize: 0,
     },
@@ -177,7 +183,7 @@ function defaults(kind) {
 function upgrade(L) {
   const base = defaults(pick(L.kind, KINDS, 'text'));
   const out = { ...base, ...L };
-  for (const k of ['style', 'repeat', 'sched', 'shape3d', 'warp', 'clock', 'cd', 'ticker', 'shape', 'qr', 'poll', 'score', 'sheet', 'text']) out[k] = { ...base[k], ...(L[k] || {}) };
+  for (const k of ['deco', 'style', 'repeat', 'sched', 'shape3d', 'warp', 'clock', 'cd', 'ticker', 'shape', 'qr', 'poll', 'score', 'sheet', 'text']) out[k] = { ...base[k], ...(L[k] || {}) };
   const S = out.style;
   const had = L.style && Array.isArray(L.style.r) && L.style.r.length === 4;
   if (!had && L.style && ('radius' in L.style || 'corners' in L.style)) {
@@ -215,6 +221,11 @@ function clean(layer, patch) {
   if ('opacity' in p) L.opacity = Math.round(num(p.opacity, 0, 1, L.opacity) * 100) / 100;
   if ('anim' in p) L.anim = pick(p.anim, ANIMS, L.anim);
   if ('animMs' in p) L.animMs = Math.round(num(p.animMs, 0, 5000, L.animMs));
+  if ('build' in p) L.build = pick(p.build, BUILDS, L.build);
+  if ('buildOut' in p) L.buildOut = pick(p.buildOut, BUILD_OUTS, L.buildOut);
+  if ('energy' in p) L.energy = Math.round(num(p.energy, 0, 3, L.energy) * 10) / 10;
+  if ('stagger' in p) L.stagger = Math.round(num(p.stagger, 0, 600, L.stagger));
+  if (p.deco && typeof p.deco === 'object') for (const k of ['bars', 'dot', 'check', 'ring']) if (k in p.deco) L.deco[k] = !!p.deco[k];
   if ('autoHide' in p) L.autoHide = Math.round(num(p.autoHide, 0, 3600, L.autoHide) * 10) / 10;
   if ('idx' in p) L.idx = Math.round(num(p.idx, 0, 999, L.idx));
   if ('listMode' in p) L.listMode = pick(p.listMode, ['one', 'build', 'cycle'], L.listMode);
@@ -259,7 +270,7 @@ function clean(layer, patch) {
     for (const k of ['size', 'size2']) if (k in s) S[k] = Math.round(num(s[k], 6, 600, S[k]));
     for (const k of ['color', 'color2', 'fxColor', 'bg', 'borderColor', 'accent', 'tabBg', 'tabColor', 'tier2Bg']) if (k in s) S[k] = color(s[k], S[k]);
     if ('bg2' in s) S.bg2 = s.bg2 === '' ? '' : color(s.bg2, S.bg2);
-    for (const k of ['bold', 'italic', 'upper', 'shadow', 'fitText', 'glass', 'boxShadow', 'fill', 'fixed', 'logoTile', 'logoRound']) if (k in s) S[k] = !!s[k];
+    for (const k of ['bold', 'italic', 'upper', 'shadow', 'fitText', 'glass', 'boxShadow', 'fill', 'fixed', 'logoTile', 'logoRound', 'brush', 'tabPlain']) if (k in s) S[k] = !!s[k];
     if ('spacing' in s) S.spacing = num(s.spacing, -5, 40, S.spacing);
     if ('align' in s) S.align = pick(s.align, ['left', 'center', 'right'], S.align);
     if ('valign' in s) S.valign = pick(s.valign, ['top', 'middle', 'bottom'], S.valign);
