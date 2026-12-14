@@ -383,7 +383,7 @@ function camSnapUrl(c){const q=new URLSearchParams({ip:c.ip,path:c.snap||'/snaps
 async function camGrab(c){const r=await fetch(camSnapUrl(c),{cache:'no-store',headers:{'X-GSR':'1'}});
  if(!r.ok){let e='';try{e=(await r.json()).error}catch(x){}throw new Error(e||('the booth computer answered '+r.status))}
  // the booth found the camera's picture at another address: remember it in Edit cameras
- const fp=r.headers.get('X-Snap-Path');if(fp&&fp!==(c.snap||'/snapshot.jpg')&&!/pwd=/.test(fp)){c.snap=fp;keepCams()}
+ const fp=r.headers.get('X-Snap-Path');if(fp&&fp!==(c.snap||'/snapshot.jpg')&&!/pwd=|loginpas=/.test(fp)){c.snap=fp;keepCams()}
  const bmp=await createImageBitmap(await r.blob());const h=Math.max(2,Math.round(FW*bmp.height/bmp.width));
  const cv=camGrab.cv||(camGrab.cv=document.createElement('canvas'));cv.width=FW;cv.height=h;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(bmp,0,0,FW,h);
  const img=x.getImageData(0,0,FW,h);return {bmp,gray:toGray(img.data,FW,h),W:FW,H:h}}
@@ -1811,7 +1811,8 @@ function renderCams(d){
  const removed=load('gsr-removed',[]).filter(x=>x.kind==='camera');
  const html=`<aside class="drawer" aria-label="PTZ cameras"><div class="ph"><h2>PTZ cameras</h2><button data-act="closedrawer">Close</button></div>
  <p class="hint">The app sends camera commands straight to each camera, so it works whichever GoStream you use. PTZOptics cameras: use UDP 1259 unless you changed it. Saved on this device.</p>
- ${cams.map(c=>`<div class="card" style="padding:12px;gap:8px">
+ ${cams.map((c,k)=>`<div class="card" style="padding:12px;gap:8px">
+  <div class="row" style="gap:6px;align-items:center"><b style="flex:1">${k+1}. ${esc(c.name)}</b><button data-act="camup" data-i="${c.id}" ${k===0?'disabled':''} aria-label="Move ${esc(c.name)} up" title="Move up">▲</button><button data-act="camdown" data-i="${c.id}" ${k===cams.length-1?'disabled':''} aria-label="Move ${esc(c.name)} down" title="Move down">▼</button></div>
   <label class="hint" for="cn${c.id}">Name</label><input type="text" id="cn${c.id}" data-camf="name" data-id="${c.id}" value="${esc(c.name)}">
   <label class="hint" for="ci${c.id}">IP address</label><input type="text" inputmode="decimal" id="ci${c.id}" data-camf="ip" data-id="${c.id}" value="${esc(c.ip)}">
   <label class="hint" for="cp${c.id}">Control protocol</label><select id="cp${c.id}" data-camf="proto" data-id="${c.id}">${Object.entries(PROTOS).map(([k,p])=>`<option value="${k}" ${c.proto===k?'selected':''}>${esc(p.label)}</option>`).join('')}</select>
@@ -2010,6 +2011,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
    if(FOLLOW[c.id]&&FOLLOW[c.id].on)followStop(c,'');
    removedLog('camera',c.name,{cam:JSON.parse(JSON.stringify(c)),presets:camPresets[i]||null});
    cams=cams.filter(x=>x.id!==i);delete camPresets[i];if(camSel===i)camSel=(cams[0]||{}).id;keepCams();render();break}
+  case'camup':case'camdown':{const k=cams.findIndex(x=>x.id===i),j=a==='camup'?k-1:k+1;if(k<0||j<0||j>=cams.length)break;const t=cams[k];cams[k]=cams[j];cams[j]=t;keepCams();render();break}
   case'camrestore':{const l=load('gsr-removed',[]),k=l.findIndex(x=>x.kind==='camera'&&String(x.at)===b.dataset.at);if(k<0)break;const x=l[k];
    const c={...x.data.cam};if(cams.some(y=>y.id===c.id))c.id=Math.max(0,...cams.map(y=>y.id))+1;c.tracking=false;cams.push(c);if(x.data.presets)camPresets[c.id]=x.data.presets;
    l.splice(k,1);save('gsr-removed',l);camSel=c.id;keepCams();render();break}

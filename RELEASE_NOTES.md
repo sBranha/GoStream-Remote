@@ -1,4 +1,6 @@
-GoStream Remote 1.8.13 (test build, Windows)
+GoStream Remote 1.8.14 (test build, Windows)
+
+**Fixed in 1.8.14:** Follow a person asks the camera for its picture the way a web browser does (some PTZOptics cameras answered "400" otherwise), and shows the camera's own reason if it still refuses.
 
 **Fixed in 1.8.13:** Follow a person finds the camera's picture by itself. PTZOptics models use different picture addresses, so the app now tries all the usual ones (with the camera's login) and remembers the one that works. If none do, it lists what the camera answered for each.
 

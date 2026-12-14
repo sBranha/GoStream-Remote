@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.14 (test build, Windows only)
+- Follow a person: the camera picture is asked for with the headers a web browser sends (User-Agent, Accept, Referer); some camera web servers answer "400" without them.
+- When a camera still refuses, the message includes the start of the camera's own answer.
+- Logins with characters like ! or * now work in the "login in the address" try; also tries /cgi-bin/snapshot.cgi?loginuse=&loginpas=.
+
 ## 1.8.13 (test build, Windows only)
 - **Follow a person finds the camera's picture by itself:** the booth computer tries the picture address set in Edit cameras, then the other usual ones (/snapshot.jpg, /snapshot1.jpg, /snapshot0.jpg, /cgi-bin/snapshot.cgi, …, and the login in the address, ?user=&pwd=). The one that works is remembered and shown in Edit cameras. Fixes "the camera answered 400".
 - Cameras that answer 400 to the simple login are asked again so they can request their own (Digest) login.

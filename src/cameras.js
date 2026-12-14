@@ -71,11 +71,19 @@ function cameraSnapshot(ip, pathAndQuery, user, pass) {
   if (!/^\/[A-Za-z0-9_.\-/]*(\?[A-Za-z0-9_&=.\-%]*)?$/.test(p) || p.includes('..') || p.length > 200) return Promise.resolve({ ok: false, error: 'not allowed' });
   const get = (auth) =>
     new Promise((resolve) => {
-      const headers = auth ? { Authorization: auth } : {};
+      // Ask the way a web browser does: some cameras' web servers answer 400 to requests without these
+      const headers = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 GoStreamRemote',
+        Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8', 'Accept-Language': 'en-US,en;q=0.9', Connection: 'close', Referer: 'http://' + m[1] + (port !== 80 ? ':' + port : '') + '/' };
+      if (auth) headers.Authorization = auth;
       const req = http.get({ host: m[1], port, path: p, timeout: 3000, headers }, (res) => {
         if (res.statusCode !== 200) {
-          res.resume();
-          return resolve({ status: res.statusCode, www: String(res.headers['www-authenticate'] || '') });
+          // keep the start of what the camera said: it often says why
+          let body = '';
+          res.setEncoding('latin1');
+          res.on('data', (d) => { if (body.length < 300) body += d; });
+          res.on('end', () => resolve({ status: res.statusCode, www: String(res.headers['www-authenticate'] || ''), body: body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) }));
+          res.on('error', () => resolve({ status: res.statusCode, www: String(res.headers['www-authenticate'] || '') }));
+          return;
         }
         const parts = [];
         let n = 0;
@@ -102,7 +110,7 @@ function cameraSnapshot(ip, pathAndQuery, user, pass) {
     if (r.status === 401 && user && /^digest/i.test(r.www)) r = await get(digestAuth(r.www, String(user), String(pass || ''), 'GET', p));
     if (r.error) return { ok: false, error: r.error };
     if (r.status === 401) return { ok: false, error: user ? 'the camera did not accept the user name and password' : 'the camera wants a user name and password' };
-    if (r.status !== 200) return { ok: false, error: 'the camera answered ' + r.status };
+    if (r.status !== 200) return { ok: false, error: 'the camera answered ' + r.status + (r.body ? ' ("' + r.body + '")' : '') };
     const buf = r.buf;
     if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return { ok: false, error: 'the camera did not send a JPEG picture' + (r.type ? ' (' + r.type.slice(0, 40) + ')' : '') };
     return { ok: true, buf };
@@ -117,11 +125,13 @@ const snapFound = new Map(); // "ip|user" -> the address that worked
 /** Like cameraSnapshot, but if the address given doesn't work, tries the other usual ones (also with the login in
  *  the address, ?user=&pwd=, which some PTZOptics cameras want) and remembers what worked for that camera.
  *  On failure, error lists what each address answered. */
+const enc = (x) => encodeURIComponent(String(x)).replace(/[!'()*~]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
 async function cameraSnapshotAuto(ip, wanted, user, pass) {
   const key = ip + '|' + (user || '');
   const first = [snapFound.get(key), wanted].filter(Boolean);
   const list = [...new Set([...first, ...SNAP_PATHS])];
-  if (user) for (const p of ['/snapshot.jpg', '/snapshot1.jpg']) list.push(p + '?user=' + encodeURIComponent(user) + '&pwd=' + encodeURIComponent(pass || ''));
+  if (user) for (const p of ['/cgi-bin/snapshot.cgi']) list.push(p + '?loginuse=' + enc(user) + '&loginpas=' + enc(pass || ''));
+  if (user) for (const p of ['/snapshot.jpg', '/snapshot1.jpg']) list.push(p + '?user=' + enc(user) + '&pwd=' + enc(pass || ''));
   const tried = [];
   for (const p of list) {
     const r = await cameraSnapshot(ip, p, user, pass);
@@ -129,7 +139,7 @@ async function cameraSnapshotAuto(ip, wanted, user, pass) {
       snapFound.set(key, p);
       return { ok: true, buf: r.buf, path: p };
     }
-    tried.push(p.replace(/pwd=[^&]*/, 'pwd=…') + ': ' + r.error.replace(/^the camera /, ''));
+    tried.push(p.replace(/(pwd|loginpas)=[^&]*/, '$1=…') + ': ' + r.error.replace(/^the camera /, ''));
     // the camera can't be reached at all: no point trying more addresses
     if (/not a local address|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|did not answer|ETIMEDOUT/.test(r.error) && tried.length === 1) break;
     if (tried.length >= 16) break;
