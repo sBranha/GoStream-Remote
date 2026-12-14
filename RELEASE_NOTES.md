@@ -1,4 +1,6 @@
-GoStream Remote 1.8.12 (test build, Windows)
+GoStream Remote 1.8.13 (test build, Windows)
+
+**Fixed in 1.8.13:** Follow a person finds the camera's picture by itself. PTZOptics models use different picture addresses, so the app now tries all the usual ones (with the camera's login) and remembers the one that works. If none do, it lists what the camera answered for each.
 
 **Fixed in 1.8.12:** the Edit cameras list no longer jumps around while you use it, and removing a camera now asks first. Anything removed is kept under "Recently removed" so you can put it back. Saved lower-third pages and saved layouts also ask before they are deleted.
 

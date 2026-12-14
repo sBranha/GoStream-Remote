@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.13 (test build, Windows only)
+- **Follow a person finds the camera's picture by itself:** the booth computer tries the picture address set in Edit cameras, then the other usual ones (/snapshot.jpg, /snapshot1.jpg, /snapshot0.jpg, /cgi-bin/snapshot.cgi, …, and the login in the address, ?user=&pwd=). The one that works is remembered and shown in Edit cameras. Fixes "the camera answered 400".
+- Cameras that answer 400 to the simple login are asked again so they can request their own (Digest) login.
+- Clearer messages: a wrong user name or password says so; otherwise the message lists what the camera answered for each address.
+
 ## 1.8.12 (test build, Windows only)
 - **Fixed:** the Edit cameras list was rebuilt every time the screen refreshed (many times a second), so it jumped while you used it and a click could land on "Remove Camera 1". It is now only rebuilt when something in it changes, and keeps its scroll place.
 - **Removing a camera asks first** ("Remove the camera "Camera 1" (192.168.70.173)?"). Removed cameras are kept, with their settings and presets, under **Recently removed** at the bottom of Edit cameras, with **Put back**.

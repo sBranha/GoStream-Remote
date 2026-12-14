@@ -382,6 +382,8 @@ function viscaCam(c,cmd,label){if(!c)return;const k=camSel;camSel=c.id;try{visca
 function camSnapUrl(c){const q=new URLSearchParams({ip:c.ip,path:c.snap||'/snapshot.jpg',t:Date.now()});if(c.snapUser){q.set('user',c.snapUser);q.set('pass',c.snapPass||'')}if(boothPin)q.set('pin',boothPin);return '/api/camsnap?'+q}
 async function camGrab(c){const r=await fetch(camSnapUrl(c),{cache:'no-store',headers:{'X-GSR':'1'}});
  if(!r.ok){let e='';try{e=(await r.json()).error}catch(x){}throw new Error(e||('the booth computer answered '+r.status))}
+ // the booth found the camera's picture at another address: remember it in Edit cameras
+ const fp=r.headers.get('X-Snap-Path');if(fp&&fp!==(c.snap||'/snapshot.jpg')&&!/pwd=/.test(fp)){c.snap=fp;keepCams()}
  const bmp=await createImageBitmap(await r.blob());const h=Math.max(2,Math.round(FW*bmp.height/bmp.width));
  const cv=camGrab.cv||(camGrab.cv=document.createElement('canvas'));cv.width=FW;cv.height=h;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(bmp,0,0,FW,h);
  const img=x.getImageData(0,0,FW,h);return {bmp,gray:toGray(img.data,FW,h),W:FW,H:h}}

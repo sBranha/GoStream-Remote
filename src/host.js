@@ -703,9 +703,9 @@ function createHost(opts) {
       // A still picture from a PTZ camera, for following a person (local cameras only)
       if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
       const q = (k) => String(url.searchParams.get(k) || '');
-      cameras.cameraSnapshot(q('ip'), q('path') || '/snapshot.jpg', q('user'), q('pass')).then((r) => {
+      cameras.cameraSnapshotAuto(q('ip'), q('path') || '/snapshot.jpg', q('user'), q('pass')).then((r) => {
         if (!r.ok) return send(res, 502, { error: r.error });
-        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': r.buf.length, 'Cache-Control': 'no-store' });
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': r.buf.length, 'Cache-Control': 'no-store', 'X-Snap-Path': r.path });
         res.end(r.buf);
       });
       return;

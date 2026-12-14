@@ -93,6 +93,11 @@ function cameraSnapshot(ip, pathAndQuery, user, pass) {
   const basic = user ? 'Basic ' + Buffer.from(String(user) + ':' + String(pass || '')).toString('base64') : '';
   return (async () => {
     let r = await get(basic);
+    // Some cameras answer 400 to the simple login instead of asking for theirs: ask again without one
+    if (r.status === 400 && basic) {
+      const r0 = await get('');
+      if (r0.status === 200 || r0.status === 401) r = r0;
+    }
     // Many cameras ask for "Digest" login instead of the simple kind: answer their challenge once
     if (r.status === 401 && user && /^digest/i.test(r.www)) r = await get(digestAuth(r.www, String(user), String(pass || ''), 'GET', p));
     if (r.error) return { ok: false, error: r.error };
@@ -102,6 +107,36 @@ function cameraSnapshot(ip, pathAndQuery, user, pass) {
     if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return { ok: false, error: 'the camera did not send a JPEG picture' + (r.type ? ' (' + r.type.slice(0, 40) + ')' : '') };
     return { ok: true, buf };
   })();
+}
+
+// Picture addresses used by PTZOptics and similar cameras, in the order they are tried
+const SNAP_PATHS = ['/snapshot.jpg', '/snapshot1.jpg', '/snapshot0.jpg', '/cgi-bin/snapshot.cgi', '/snapshot.jpg?strm=1', '/snapshot.jpg?strm=0',
+  '/tmpfs/auto.jpg', '/tmpfs/snap.jpg', '/cgi-bin/snapshot.cgi?stream=1', '/jpg/image.jpg', '/image.jpg', '/cgi-bin/snapshot.cgi?chn=1'];
+const snapFound = new Map(); // "ip|user" -> the address that worked
+
+/** Like cameraSnapshot, but if the address given doesn't work, tries the other usual ones (also with the login in
+ *  the address, ?user=&pwd=, which some PTZOptics cameras want) and remembers what worked for that camera.
+ *  On failure, error lists what each address answered. */
+async function cameraSnapshotAuto(ip, wanted, user, pass) {
+  const key = ip + '|' + (user || '');
+  const first = [snapFound.get(key), wanted].filter(Boolean);
+  const list = [...new Set([...first, ...SNAP_PATHS])];
+  if (user) for (const p of ['/snapshot.jpg', '/snapshot1.jpg']) list.push(p + '?user=' + encodeURIComponent(user) + '&pwd=' + encodeURIComponent(pass || ''));
+  const tried = [];
+  for (const p of list) {
+    const r = await cameraSnapshot(ip, p, user, pass);
+    if (r.ok) {
+      snapFound.set(key, p);
+      return { ok: true, buf: r.buf, path: p };
+    }
+    tried.push(p.replace(/pwd=[^&]*/, 'pwd=…') + ': ' + r.error.replace(/^the camera /, ''));
+    // the camera can't be reached at all: no point trying more addresses
+    if (/not a local address|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|did not answer|ETIMEDOUT/.test(r.error) && tried.length === 1) break;
+    if (tried.length >= 16) break;
+  }
+  if (tried.length > 1 && tried.filter((t) => /did not accept the user name/.test(t)).length >= tried.length / 2) return { ok: false, error: 'the camera did not accept the user name and password (check them in Edit cameras)' };
+  if (tried.length > 1 && tried.every((t) => /wants a user name/.test(t))) return { ok: false, error: 'the camera wants a user name and password (add them in Edit cameras)' };
+  return { ok: false, error: tried.length > 1 ? 'no picture address worked. Tried ' + tried.join('; ') : tried[0] || 'no answer' };
 }
 
 /** HTTP Digest login (RFC 2617 / 7616, MD5, qop=auth) */
@@ -133,4 +168,4 @@ function closeAll() {
   }
 }
 
-module.exports = { sendVisca, cameraHttp, cameraSnapshot, digestAuth, isLocalIp, closeAll };
+module.exports = { sendVisca, cameraHttp, cameraSnapshot, cameraSnapshotAuto, digestAuth, isLocalIp, closeAll };
