@@ -1,4 +1,6 @@
-GoStream Remote 1.8.14 (test build, Windows)
+GoStream Remote 1.8.15 (test build, Windows)
+
+**New in 1.8.15:** put your cameras in order. In Edit cameras, each camera has ▲ / ▼ to move it up or down; the PTZ Cameras buttons follow that order.
 
 **Fixed in 1.8.14:** Follow a person asks the camera for its picture the way a web browser does (some PTZOptics cameras answered "400" otherwise), and shows the camera's own reason if it still refuses.
 

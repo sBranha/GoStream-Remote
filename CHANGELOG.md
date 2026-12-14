@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.15 (test build, Windows only)
+- **Camera order:** Edit cameras numbers the cameras and gives each ▲ / ▼ to move it. The camera buttons in PTZ Cameras (and scenes' camera lists) follow the same order, on every screen.
+
 ## 1.8.14 (test build, Windows only)
 - Follow a person: the camera picture is asked for with the headers a web browser sends (User-Agent, Accept, Referer); some camera web servers answer "400" without them.
 - When a camera still refuses, the message includes the start of the camera's own answer.
