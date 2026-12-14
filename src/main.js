@@ -6,7 +6,7 @@
  *            network and shares the control screen with other computers and phones.
  *   remote - another computer that controls the switcher through the host.
  */
-const { app, BrowserWindow, ipcMain, dialog, powerSaveBlocker, shell, screen, session, systemPreferences } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, powerSaveBlocker, shell, screen, session, systemPreferences, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -241,6 +241,60 @@ function showSetup(extra) {
 function localPanelUrl() {
   return 'http://127.0.0.1:' + activePort + '/';
 }
+
+// ---------- camera pictures for "Follow a person" ----------
+// Asked with Chrome's own network code, so the camera sees exactly what the Chrome browser sends (some PTZOptics
+// cameras refuse anything else). The camera's login is answered when it asks for one (simple or Digest).
+function chromeCameraPicture(host, port, p, user, pass) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (r) => {
+      if (!done) {
+        done = true;
+        clearTimeout(timer);
+        resolve(r);
+      }
+    };
+    let req;
+    try {
+      req = net.request({ method: 'GET', url: 'http://' + host + (port && port !== 80 ? ':' + port : '') + p, redirect: 'error', cache: 'no-store', useSessionCookies: true });
+    } catch (e) {
+      return resolve({ ok: false, error: e.message });
+    }
+    const timer = setTimeout(() => {
+      try {
+        req.abort();
+      } catch (e) {}
+      finish({ ok: false, error: 'the camera did not answer' });
+    }, 4000);
+    let asked = 0;
+    req.on('login', (authInfo, callback) => {
+      if (asked++ || !user) return callback();
+      callback(String(user), String(pass || ''));
+    });
+    req.on('response', (res) => {
+      const parts = [];
+      let n = 0;
+      res.on('data', (d) => {
+        n += d.length;
+        if (n <= 8 * 1024 * 1024) parts.push(d);
+      });
+      res.on('end', () => {
+        const buf = Buffer.concat(parts);
+        if (res.statusCode === 401) return finish({ ok: false, error: user ? 'the camera did not accept the user name and password' : 'the camera wants a user name and password' });
+        if (res.statusCode !== 200) {
+          const body = buf.toString('latin1').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+          return finish({ ok: false, error: 'the camera answered ' + res.statusCode + (body ? ' ("' + body + '")' : '') });
+        }
+        finish({ ok: true, buf });
+      });
+      res.on('error', (e) => finish({ ok: false, error: e.message }));
+    });
+    req.on('error', (e) => finish({ ok: false, error: e.message }));
+    req.end();
+  });
+}
+require('./cameras').useChromeFetch(chromeCameraPicture);
 
 // ---------- host mode ----------
 async function startHost() {

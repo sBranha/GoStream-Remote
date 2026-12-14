@@ -1,4 +1,6 @@
-GoStream Remote 1.8.15 (test build, Windows)
+GoStream Remote 1.8.16 (test build, Windows)
+
+**Fixed in 1.8.16:** Follow a person now gets the camera's picture with the same network code as the Chrome browser, which your camera accepts, answering the camera's login the same way Chrome does.
 
 **New in 1.8.15:** put your cameras in order. In Edit cameras, each camera has ▲ / ▼ to move it up or down; the PTZ Cameras buttons follow that order.
 

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.16 (test build, Windows only)
+- Follow a person: the booth computer asks the camera for its picture with Chrome's own network code (Electron net), so the camera sees exactly what the Chrome browser sends, and the camera's login (simple or Digest) is answered when the camera asks. The plain way stays as a fallback.
+
 ## 1.8.15 (test build, Windows only)
 - **Camera order:** Edit cameras numbers the cameras and gives each ▲ / ▼ to move it. The camera buttons in PTZ Cameras (and scenes' camera lists) follow the same order, on every screen.
 

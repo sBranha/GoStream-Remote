@@ -100,6 +100,12 @@ function cameraSnapshot(ip, pathAndQuery, user, pass) {
     });
   const basic = user ? 'Basic ' + Buffer.from(String(user) + ':' + String(pass || '')).toString('base64') : '';
   return (async () => {
+    let chromeErr = '';
+    if (chromeFetch) {
+      const c = await chromeFetch(m[1], port, p, user, pass).catch((e) => ({ ok: false, error: e.message }));
+      if (c.ok && c.buf && c.buf.length > 3 && c.buf[0] === 0xff && c.buf[1] === 0xd8) return { ok: true, buf: c.buf };
+      chromeErr = c.ok ? 'the camera did not send a JPEG picture' : c.error;
+    }
     let r = await get(basic);
     // Some cameras answer 400 to the simple login instead of asking for theirs: ask again without one
     if (r.status === 400 && basic) {
@@ -108,6 +114,7 @@ function cameraSnapshot(ip, pathAndQuery, user, pass) {
     }
     // Many cameras ask for "Digest" login instead of the simple kind: answer their challenge once
     if (r.status === 401 && user && /^digest/i.test(r.www)) r = await get(digestAuth(r.www, String(user), String(pass || ''), 'GET', p));
+    if (chromeErr && (r.error || r.status !== 200)) return { ok: false, error: chromeErr };
     if (r.error) return { ok: false, error: r.error };
     if (r.status === 401) return { ok: false, error: user ? 'the camera did not accept the user name and password' : 'the camera wants a user name and password' };
     if (r.status !== 200) return { ok: false, error: 'the camera answered ' + r.status + (r.body ? ' ("' + r.body + '")' : '') };
@@ -115,6 +122,13 @@ function cameraSnapshot(ip, pathAndQuery, user, pass) {
     if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return { ok: false, error: 'the camera did not send a JPEG picture' + (r.type ? ' (' + r.type.slice(0, 40) + ')' : '') };
     return { ok: true, buf };
   })();
+}
+
+// The desktop app can fetch pictures with Chrome's own network code (exactly like the Chrome browser, which
+// cameras accept); set with useChromeFetch(fn). fn(host, port, path, user, pass) -> { ok, buf } | { ok: false, error }
+let chromeFetch = null;
+function useChromeFetch(fn) {
+  chromeFetch = fn;
 }
 
 // Picture addresses used by PTZOptics and similar cameras, in the order they are tried
@@ -141,7 +155,7 @@ async function cameraSnapshotAuto(ip, wanted, user, pass) {
     }
     tried.push(p.replace(/(pwd|loginpas)=[^&]*/, '$1=…') + ': ' + r.error.replace(/^the camera /, ''));
     // the camera can't be reached at all: no point trying more addresses
-    if (/not a local address|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|did not answer|ETIMEDOUT/.test(r.error) && tried.length === 1) break;
+    if (/not a local address|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|did not answer|ETIMEDOUT|ERR_CONNECTION|ERR_ADDRESS_UNREACHABLE|ERR_TIMED_OUT|ERR_NETWORK/.test(r.error) && tried.length === 1) break;
     if (tried.length >= 16) break;
   }
   if (tried.length > 1 && tried.filter((t) => /did not accept the user name/.test(t)).length >= tried.length / 2) return { ok: false, error: 'the camera did not accept the user name and password (check them in Edit cameras)' };
@@ -178,4 +192,4 @@ function closeAll() {
   }
 }
 
-module.exports = { sendVisca, cameraHttp, cameraSnapshot, cameraSnapshotAuto, digestAuth, isLocalIp, closeAll };
+module.exports = { sendVisca, cameraHttp, cameraSnapshot, cameraSnapshotAuto, useChromeFetch, digestAuth, isLocalIp, closeAll };
