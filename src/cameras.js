@@ -63,39 +63,63 @@ function cameraHttp(ip, path) {
 /** One JPEG picture from a camera on the local network, e.g. http://<ip>/snapshot.jpg (PTZOptics).
  *  Optional user/password (Basic login). Resolves { ok, buf, type } or { ok: false, error }. */
 function cameraSnapshot(ip, pathAndQuery, user, pass) {
-  return new Promise((resolve) => {
-    let p = String(pathAndQuery || '/snapshot.jpg');
-    if (!p.startsWith('/')) p = '/' + p;
-    let port = 80;
-    const m = /^(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?$/.exec(String(ip));
-    if (!m || !isLocalIp(m[1])) return resolve({ ok: false, error: 'not a local address' });
-    if (m[2]) port = Number(m[2]);
-    if (!/^\/[A-Za-z0-9_.\-/]*(\?[A-Za-z0-9_&=.\-%]*)?$/.test(p) || p.includes('..') || p.length > 200) return resolve({ ok: false, error: 'not allowed' });
-    const headers = {};
-    if (user) headers.Authorization = 'Basic ' + Buffer.from(String(user) + ':' + String(pass || '')).toString('base64');
-    const req = http.get({ host: m[1], port, path: p, timeout: 3000, headers }, (res) => {
-      const type = String(res.headers['content-type'] || '');
-      if (res.statusCode !== 200) {
-        res.resume();
-        return resolve({ ok: false, error: res.statusCode === 401 ? 'the camera wants a user name and password' : 'the camera answered ' + res.statusCode });
-      }
-      const parts = [];
-      let n = 0;
-      res.on('data', (d) => {
-        n += d.length;
-        if (n > 8 * 1024 * 1024) req.destroy(new Error('picture too big'));
-        else parts.push(d);
+  let p = String(pathAndQuery || '/snapshot.jpg');
+  if (!p.startsWith('/')) p = '/' + p;
+  const m = /^(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?$/.exec(String(ip));
+  if (!m || !isLocalIp(m[1])) return Promise.resolve({ ok: false, error: 'not a local address' });
+  const port = m[2] ? Number(m[2]) : 80;
+  if (!/^\/[A-Za-z0-9_.\-/]*(\?[A-Za-z0-9_&=.\-%]*)?$/.test(p) || p.includes('..') || p.length > 200) return Promise.resolve({ ok: false, error: 'not allowed' });
+  const get = (auth) =>
+    new Promise((resolve) => {
+      const headers = auth ? { Authorization: auth } : {};
+      const req = http.get({ host: m[1], port, path: p, timeout: 3000, headers }, (res) => {
+        if (res.statusCode !== 200) {
+          res.resume();
+          return resolve({ status: res.statusCode, www: String(res.headers['www-authenticate'] || '') });
+        }
+        const parts = [];
+        let n = 0;
+        res.on('data', (d) => {
+          n += d.length;
+          if (n > 8 * 1024 * 1024) req.destroy(new Error('picture too big'));
+          else parts.push(d);
+        });
+        res.on('end', () => resolve({ status: 200, buf: Buffer.concat(parts), type: String(res.headers['content-type'] || '') }));
+        res.on('error', (e) => resolve({ error: e.message }));
       });
-      res.on('end', () => {
-        const buf = Buffer.concat(parts);
-        if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return resolve({ ok: false, error: 'the camera did not send a JPEG picture' + (type ? ' (' + type.slice(0, 40) + ')' : '') });
-        resolve({ ok: true, buf });
-      });
-      res.on('error', (e) => resolve({ ok: false, error: e.message }));
+      req.on('timeout', () => req.destroy(new Error('the camera did not answer')));
+      req.on('error', (e) => resolve({ error: e.message }));
     });
-    req.on('timeout', () => req.destroy(new Error('the camera did not answer')));
-    req.on('error', (e) => resolve({ ok: false, error: e.message }));
-  });
+  const basic = user ? 'Basic ' + Buffer.from(String(user) + ':' + String(pass || '')).toString('base64') : '';
+  return (async () => {
+    let r = await get(basic);
+    // Many cameras ask for "Digest" login instead of the simple kind: answer their challenge once
+    if (r.status === 401 && user && /^digest/i.test(r.www)) r = await get(digestAuth(r.www, String(user), String(pass || ''), 'GET', p));
+    if (r.error) return { ok: false, error: r.error };
+    if (r.status === 401) return { ok: false, error: user ? 'the camera did not accept the user name and password' : 'the camera wants a user name and password' };
+    if (r.status !== 200) return { ok: false, error: 'the camera answered ' + r.status };
+    const buf = r.buf;
+    if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return { ok: false, error: 'the camera did not send a JPEG picture' + (r.type ? ' (' + r.type.slice(0, 40) + ')' : '') };
+    return { ok: true, buf };
+  })();
+}
+
+/** HTTP Digest login (RFC 2617 / 7616, MD5, qop=auth) */
+function digestAuth(www, user, pass, method, uri) {
+  const crypto = require('crypto');
+  const f = {};
+  String(www).replace(/^digest\s+/i, '').replace(/(\w+)=("([^"]*)"|[^,\s]*)/g, (_, k, v, q) => (f[k.toLowerCase()] = q !== undefined ? q : v));
+  const md5 = (x) => crypto.createHash('md5').update(x).digest('hex');
+  const realm = f.realm || '', nonce = f.nonce || '';
+  const qop = (f.qop || '').split(',').map((x) => x.trim()).includes('auth') ? 'auth' : '';
+  const nc = '00000001', cnonce = crypto.randomBytes(8).toString('hex');
+  const ha1 = md5(user + ':' + realm + ':' + pass), ha2 = md5(method + ':' + uri);
+  const response = qop ? md5([ha1, nonce, nc, cnonce, qop, ha2].join(':')) : md5(ha1 + ':' + nonce + ':' + ha2);
+  let h = 'Digest username="' + user + '", realm="' + realm + '", nonce="' + nonce + '", uri="' + uri + '", response="' + response + '"';
+  if (f.opaque) h += ', opaque="' + f.opaque + '"';
+  if (f.algorithm) h += ', algorithm=' + f.algorithm;
+  if (qop) h += ', qop=' + qop + ', nc=' + nc + ', cnonce="' + cnonce + '"';
+  return h;
 }
 
 function closeAll() {
@@ -109,4 +133,4 @@ function closeAll() {
   }
 }
 
-module.exports = { sendVisca, cameraHttp, cameraSnapshot, isLocalIp, closeAll };
+module.exports = { sendVisca, cameraHttp, cameraSnapshot, digestAuth, isLocalIp, closeAll };

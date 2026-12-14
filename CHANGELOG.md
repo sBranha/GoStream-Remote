@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.11 (test build, Windows only)
+- **Fixed:** in Edit cameras, the camera user name and password boxes (for Follow a person) lost what you typed whenever the screen refreshed, so you couldn't type in them.
+- Follow a person: cameras that ask for a **Digest** login (not just the simple kind) now send their picture once the user name and password are filled in. A wrong login now says "the camera did not accept the user name and password".
+- Test builds now make the Windows installer only. Mac, Android and the Stream Deck plugin are built for the real release.
+
 ## 1.8.10 (test build) — recordings folders, ISO channels, follow a person
 - **Recordings, like File Explorer:** the Recordings window now opens the switcher's drive one folder at a time, only when you click into it. Before, it read the whole drive at once (Downloads, the Recycle Bin, every service) and the switcher stopped answering part way ("timeout"). Breadcrumbs, Up, Refresh, search and sort in each folder, folder dates, and an **ISO recordings** button that jumps straight to ISO_record. The Recycle Bin and System Volume Information are hidden.
 - **Download whole folders:** tick folders (CC, CC_2, a dated folder…) and/or files and press Download selected, or use Download folder on a line. A folder is copied with everything in it (folders inside too) into a folder of the same name, so CC/In1.mp4 and CC_2/In1.mp4 never get mixed up. The download list shows one line per folder with its total progress; Retry failed retries just the files that didn't copy. A slow switcher is asked again (up to 3 times) instead of stopping.

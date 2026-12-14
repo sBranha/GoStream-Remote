@@ -48,13 +48,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            target: --win
-            files: dist/*.exe
-          - os: macos-latest
-            target: --mac
-            files: dist/*.dmg
+        # Test builds (test/* branches) are Windows only; everything is built for real releases (main)
+        include: ${{ fromJSON(github.ref == 'refs/heads/main' && '[{"os":"windows-latest","target":"--win","files":"dist/*.exe"},{"os":"macos-latest","target":"--mac","files":"dist/*.dmg"}]' || '[{"os":"windows-latest","target":"--win","files":"dist/*.exe"}]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -78,6 +73,7 @@ jobs:
 
   android:
     needs: release
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -119,6 +115,7 @@ jobs:
 
   streamdeck:
     needs: release
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
