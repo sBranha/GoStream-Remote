@@ -376,6 +376,8 @@ let followPick=null;     // camera id whose "pick the person" window is open
 let followPickBox=null;  // the rectangle being drawn (preview only)
 let followShowDot=false;
 const FW=480;            // pictures are looked at 480 pixels wide (fast, plenty for one person)
+/* Everything removed by hand is written down (newest 30), so a slip can be put back */
+function removedLog(kind,name,data){const l=load('gsr-removed',[]);l.push({kind,name:String(name||''),data,at:Date.now()});while(l.length>30)l.shift();save('gsr-removed',l)}
 function viscaCam(c,cmd,label){if(!c)return;const k=camSel;camSel=c.id;try{visca(cmd,label)}finally{camSel=k}}
 function camSnapUrl(c){const q=new URLSearchParams({ip:c.ip,path:c.snap||'/snapshot.jpg',t:Date.now()});if(c.snapUser){q.set('user',c.snapUser);q.set('pass',c.snapPass||'')}if(boothPin)q.set('pin',boothPin);return '/api/camsnap?'+q}
 async function camGrab(c){const r=await fetch(camSnapUrl(c),{cache:'no-store',headers:{'X-GSR':'1'}});
@@ -1804,7 +1806,8 @@ function bindInputs(){
 
 /* ---------- Layout drawer ---------- */
 function renderCams(d){
- d.innerHTML=`<aside class="drawer" aria-label="PTZ cameras"><div class="ph"><h2>PTZ cameras</h2><button data-act="closedrawer">Close</button></div>
+ const removed=load('gsr-removed',[]).filter(x=>x.kind==='camera');
+ const html=`<aside class="drawer" aria-label="PTZ cameras"><div class="ph"><h2>PTZ cameras</h2><button data-act="closedrawer">Close</button></div>
  <p class="hint">The app sends camera commands straight to each camera, so it works whichever GoStream you use. PTZOptics cameras: use UDP 1259 unless you changed it. Saved on this device.</p>
  ${cams.map(c=>`<div class="card" style="padding:12px;gap:8px">
   <label class="hint" for="cn${c.id}">Name</label><input type="text" id="cn${c.id}" data-camf="name" data-id="${c.id}" value="${esc(c.name)}">
@@ -1816,15 +1819,22 @@ function renderCams(d){
   <label class="row" style="gap:10px;font-size:14px"><input type="checkbox" data-camf="track" data-id="${c.id}" ${c.track?'checked':''} style="width:22px;height:22px">Auto-tracking camera (PTZOptics Move SE / Move)</label>
   ${c.track?`<label class="hint" for="ct${c.id}">Tracking on/off command</label><select id="ct${c.id}" data-camf="trackCmd" data-id="${c.id}">
    <option value="preset" ${c.trackCmd!=='http'?'selected':''}>Presets 150 / 151 (firmware from Jan 2026)</option><option value="http" ${c.trackCmd==='http'?'selected':''}>Web command (older firmware)</option></select>`:''}
-  <button data-act="delcam" data-i="${c.id}" class="ftb">Remove ${esc(c.name)}</button></div>`).join('')}
+  <button data-act="delcam" data-i="${c.id}" class="ftb" style="margin-top:6px">Remove ${esc(c.name)}…</button></div>`).join('')}
  <button class="on-green" data-act="addcam">Add a camera</button>
- <p class="hint">The cameras listed when you first open this are samples. Change them to yours.</p></aside>`;
+ <p class="hint">The cameras listed when you first open this are samples. Change them to yours.</p>
+ ${removed.length?`<div class="card" style="padding:12px;gap:6px"><b>Recently removed</b><span class="hint">Removed by mistake? Put it back with all its settings and presets.</span>
+  ${removed.slice().reverse().map(x=>`<div class="row" style="gap:6px"><span style="flex:1 1 140px;font-size:14px">${esc(x.name)} · ${esc(x.data&&x.data.cam&&x.data.cam.ip||'')}<br><small class="hint">removed ${esc(new Date(x.at).toLocaleString())}</small></span><button data-act="camrestore" data-at="${x.at}">Put back</button></div>`).join('')}</div>`:''}</aside>`;
+ // Live updates redraw the screen many times a second: only rebuild this list when something in it changed,
+ // and keep where it was scrolled to, so nothing moves under the mouse
+ if(d._camHtml===html&&d.querySelector('aside'))return;
+ const old=d.querySelector('aside'),top=old?old.scrollTop:0;d._camHtml=html;d.innerHTML=html;const nw=d.querySelector('aside');if(nw)nw.scrollTop=top;
  d.querySelectorAll('[data-camf]').forEach(f=>f.onchange=()=>{const c=cams.find(x=>x.id===+f.dataset.id);if(!c)return;let v=f.value.trim();
   if(f.dataset.camf==='ip'&&!/^\d{1,3}(\.\d{1,3}){3}$/.test(v)){f.style.borderColor='var(--pgm)';return}
   if(f.dataset.camf==='snap'){v=v||'/snapshot.jpg';if(!v.startsWith('/'))v='/'+v;if(!/^\/[A-Za-z0-9_.\-\/]*(\?[A-Za-z0-9_&=.\-%]*)?$/.test(v)||v.includes('..')){f.style.borderColor='var(--pgm)';return}}
   f.style.borderColor='';if(f.dataset.camf==='name')v=v.slice(0,20)||c.name;if(f.type==='checkbox'){v=f.checked;if(!v)c.tracking=false;setTimeout(()=>{if(drawerOpen)renderDrawer()},0)}c[f.dataset.camf]=v;keepCams();setTimeout(()=>{if(sw)render()},0)})}
-function renderDrawer(){const d=$('drawer');if(!drawerOpen||!sw){d.innerHTML='';return}
+function renderDrawer(){const d=$('drawer');if(!drawerOpen||!sw){d.innerHTML='';d._camHtml='';return}
  if(drawerMode==='cams'){renderCams(d);return}
+ d._camHtml='';
  const seg=(key,opts)=>`<div class="seg">${opts.map(([v,lab])=>`<button data-set="${key}" data-v="${v}" class="${String(key==='topon'?!!(L.top&&L.top.on):L[key])===String(v)?'on-white':''}">${lab}</button>`).join('')}</div>`;
  d.innerHTML=`<aside class="drawer" aria-label="Layout settings"><div class="ph"><h2>Layout</h2><button data-act="layout">Close</button></div>
  <p class="hint">Saved on this screen only, for ${esc(dev.name)} (${esc(dev.ip)}). Other screens keep their own layout.</p>
@@ -1930,7 +1940,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'websave':{const u=($('weburl').value||'').trim()||(s.web&&s.web.url)||'',n=($('webname').value||'').trim();if(!/^https?:\/\/\S+$/i.test(u)){$('weberr').style.display='';break}
    const ps=load('gsr-webpages',[]);ps.push({name:(n||u.replace(/^https?:\/\//,'')).slice(0,30),url:u.slice(0,500)});save('gsr-webpages',ps);render();break}
   case'webload':{const p=load('gsr-webpages',[])[i];if(p)webSend(p.url);break}
-  case'webdel':{const ps=load('gsr-webpages',[]);ps.splice(i,1);save('gsr-webpages',ps);render();break}
+  case'webdel':{const ps=load('gsr-webpages',[]);if(!ps[i]||!confirm('Delete the saved page “'+ps[i].name+'”?'))break;removedLog('page',ps[i].name,ps[i]);ps.splice(i,1);save('gsr-webpages',ps);render();break}
   case'webmp':{const m=(s.web.mp[i]||{});sw.send('mediaPlayer','set',[i,m.type==='Browser'?'Still':'Browser',0]);break}
   case'webdsk':{const bp=s.web.mp.findIndex(x=>x&&x.type==='Browser'),id=mpSourceId(bp);if(id!==undefined){sw.send('dskFillSource','set',[i,id]);sw.send('dskKeySource','set',[i,id])}break}
   case'mvtab':mvTab=b.dataset.v;render();break;
@@ -1982,7 +1992,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'msimport':{const f=$('msimportfile');if(f){f.value='';f.click()}break}
   case'msexport':{const ps=msPresets(),list=i>=0?[ps[i]].filter(Boolean):ps;if(!list.length)break;msExport(list,i>=0?list[0].name:'GoStream Remote layouts');break}
   case'msunhide':save('gsr-mshidden',[]);render();break;
-  case'msdelp':{const ps=msPresets();ps.splice(i,1);save('gsr-mspresets',ps);render();break}
+  case'msdelp':{const ps=msPresets();if(!ps[i]||!confirm('Delete your saved layout “'+ps[i].name+'”?'))break;removedLog('layout',ps[i].name,ps[i]);ps.splice(i,1);save('gsr-mspresets',ps);render();break}
   case'msload':case'msanim':{const p=msPresets()[i];if(p){msLastName=p.name;msCur={kind:'mine',name:p.name}}if(p)msApply(p,a==='msanim'?+load('gsr-animdur',1.5):0);break}
   case'track':{const c=curCam();if(!c.tracking&&FOLLOW[c.id]&&FOLLOW[c.id].on)followStop(c,'Stopped: the camera\'s own tracking was turned on');setTracking(c,!c.tracking);render();break}
   case'followopen':followOpen(curCam());break;
@@ -1993,7 +2003,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'cams':drawerMode='cams';drawerOpen=true;editNames=false;render();break;
   case'closedrawer':drawerOpen=false;render();break;
   case'addcam':{const id=Math.max(0,...cams.map(c=>c.id))+1;cams.push({id,name:'Camera '+id,ip:'192.168.1.'+(59+id),proto:'ptzo_udp'});camSel=id;keepCams();render();const f=$('cn'+id);if(f){f.focus();f.select()}break}
-  case'delcam':cams=cams.filter(c=>c.id!==i);delete camPresets[i];if(camSel===i)camSel=(cams[0]||{}).id;keepCams();render();break;
+  case'delcam':{const c=cams.find(x=>x.id===i);if(!c)break;
+   if(!confirm('Remove the camera “'+c.name+'” ('+c.ip+')?\n\nIts settings and presets in GoStream Remote go with it. You can put it back from “Recently removed” in Edit cameras.'))break;
+   if(FOLLOW[c.id]&&FOLLOW[c.id].on)followStop(c,'');
+   removedLog('camera',c.name,{cam:JSON.parse(JSON.stringify(c)),presets:camPresets[i]||null});
+   cams=cams.filter(x=>x.id!==i);delete camPresets[i];if(camSel===i)camSel=(cams[0]||{}).id;keepCams();render();break}
+  case'camrestore':{const l=load('gsr-removed',[]),k=l.findIndex(x=>x.kind==='camera'&&String(x.at)===b.dataset.at);if(k<0)break;const x=l[k];
+   const c={...x.data.cam};if(cams.some(y=>y.id===c.id))c.id=Math.max(0,...cams.map(y=>y.id))+1;c.tracking=false;cams.push(c);if(x.data.presets)camPresets[c.id]=x.data.presets;
+   l.splice(k,1);save('gsr-removed',l);camSel=c.id;keepCams();render();break}
   case'menu':menuOpen=!menuOpen;menuQ='';renderMenu();break;
   case'ftbafv':L.ftbSound=!ftbSoundOn();keep();render();break;
   case'stillsopen':stillsOpen=true;stillsRender();break;

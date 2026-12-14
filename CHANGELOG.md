@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.12 (test build, Windows only)
+- **Fixed:** the Edit cameras list was rebuilt every time the screen refreshed (many times a second), so it jumped while you used it and a click could land on "Remove Camera 1". It is now only rebuilt when something in it changes, and keeps its scroll place.
+- **Removing a camera asks first** ("Remove the camera "Camera 1" (192.168.70.173)?"). Removed cameras are kept, with their settings and presets, under **Recently removed** at the bottom of Edit cameras, with **Put back**.
+- Deleting a saved lower-third page or a saved Multi Source layout now asks first too, and is written to the same removed log (last 30).
+
 ## 1.8.11 (test build, Windows only)
 - **Fixed:** in Edit cameras, the camera user name and password boxes (for Follow a person) lost what you typed whenever the screen refreshed, so you couldn't type in them.
 - Follow a person: cameras that ask for a **Digest** login (not just the simple kind) now send their picture once the user name and password are filled in. A wrong login now says "the camera did not accept the user name and password".
