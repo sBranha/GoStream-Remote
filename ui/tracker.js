@@ -1,0 +1,288 @@
+/*
+ * Person following for any PTZ camera (no box drawn anywhere, nothing added to the video).
+ *
+ *  GSRTracker: a correlation-filter tracker (MOSSE). You show it the person once; on every new picture it
+ *  looks for that same person near where they were last, so it never jumps to somebody across the room.
+ *  It also says how sure it is (PSR). When it isn't sure (someone walks in front, the person leaves the
+ *  shot) it reports "lost" and the camera holds still; it picks the person up again when they reappear
+ *  close to where they were.
+ *
+ *  GSRFollow: turns "the person is a bit right of centre" into gentle pan/tilt speeds, with a dead zone so
+ *  the camera doesn't hunt, and never touches the zoom (the operator's framing stays as it is).
+ *
+ * Plain JavaScript, no libraries, runs in the booth window. Exported on window and for Node tests.
+ */
+(function (root) {
+  'use strict';
+
+  // ---------- FFT (radix 2, in place) ----------
+  function fft1(re, im, n, inv) {
+    for (let i = 1, j = 0; i < n; i++) {
+      let bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) {
+        let t = re[i]; re[i] = re[j]; re[j] = t;
+        t = im[i]; im[i] = im[j]; im[j] = t;
+      }
+    }
+    for (let len = 2; len <= n; len <<= 1) {
+      const ang = ((inv ? 2 : -2) * Math.PI) / len;
+      const wr = Math.cos(ang), wi = Math.sin(ang);
+      for (let i = 0; i < n; i += len) {
+        let cr = 1, ci = 0;
+        for (let k = 0; k < len / 2; k++) {
+          const a = i + k, b = a + len / 2;
+          const xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr;
+          re[b] = re[a] - xr; im[b] = im[a] - xi;
+          re[a] += xr; im[a] += xi;
+          const nr = cr * wr - ci * wi;
+          ci = cr * wi + ci * wr;
+          cr = nr;
+        }
+      }
+    }
+    if (inv) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+  }
+  function fft2(re, im, N, inv) {
+    const r = new Float64Array(N), m = new Float64Array(N);
+    for (let y = 0; y < N; y++) {
+      const o = y * N;
+      for (let x = 0; x < N; x++) { r[x] = re[o + x]; m[x] = im[o + x]; }
+      fft1(r, m, N, inv);
+      for (let x = 0; x < N; x++) { re[o + x] = r[x]; im[o + x] = m[x]; }
+    }
+    for (let x = 0; x < N; x++) {
+      for (let y = 0; y < N; y++) { r[y] = re[y * N + x]; m[y] = im[y * N + x]; }
+      fft1(r, m, N, inv);
+      for (let y = 0; y < N; y++) { re[y * N + x] = r[y]; im[y * N + x] = m[y]; }
+    }
+  }
+
+  /** Grey picture from RGBA pixels (ImageData.data) */
+  function toGray(rgba, w, h) {
+    const g = new Float32Array(w * h);
+    for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = 0.299 * rgba[j] + 0.587 * rgba[j + 1] + 0.114 * rgba[j + 2];
+    return g;
+  }
+
+  class GSRTracker {
+    constructor(opts = {}) {
+      this.N = opts.size || 64;
+      this.rate = opts.rate || 0.1; // how fast it learns the person's changing look
+      this.goodPsr = opts.goodPsr || 7; // sure enough to learn from this picture
+      this.lostPsr = opts.lostPsr || 5; // below this: not the person (or not sure)
+      this.findPsr = opts.findPsr || 8.5; // needed to pick the person up again after losing them
+      const N = this.N;
+      this.win = new Float64Array(N * N);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        this.win[y * N + x] = (0.5 - 0.5 * Math.cos((2 * Math.PI * x) / (N - 1))) * (0.5 - 0.5 * Math.cos((2 * Math.PI * y) / (N - 1)));
+      }
+      // the answer we want from the filter: a sharp peak in the middle
+      const s = opts.sigma || 2.0;
+      const gr = new Float64Array(N * N), gi = new Float64Array(N * N);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const dx = x - N / 2, dy = y - N / 2;
+        gr[y * N + x] = Math.exp(-(dx * dx + dy * dy) / (2 * s * s));
+      }
+      fft2(gr, gi, N, false);
+      this.Gr = gr; this.Gi = gi;
+      this.ready = false;
+    }
+
+    /** Sample the region around (cx, cy), size rw x rh, turned by ang and scaled by sc, into N x N (bilinear) */
+    sample(gray, W, H, cx, cy, rw, rh, ang = 0, sc = 1) {
+      const N = this.N, out = new Float64Array(N * N);
+      const ca = Math.cos(ang) * sc, sa = Math.sin(ang) * sc;
+      let sum = 0;
+      for (let y = 0; y < N; y++) {
+        const v = (y + 0.5) / N - 0.5;
+        for (let x = 0; x < N; x++) {
+          const u = (x + 0.5) / N - 0.5;
+          const px = cx + (u * rw) * ca - (v * rh) * sa;
+          const py = cy + (u * rw) * sa + (v * rh) * ca;
+          const x0 = Math.max(0, Math.min(W - 2, Math.floor(px))), y0 = Math.max(0, Math.min(H - 2, Math.floor(py)));
+          const fx = Math.max(0, Math.min(1, px - x0)), fy = Math.max(0, Math.min(1, py - y0));
+          const i = y0 * W + x0;
+          const val = gray[i] * (1 - fx) * (1 - fy) + gray[i + 1] * fx * (1 - fy) + gray[i + W] * (1 - fx) * fy + gray[i + W + 1] * fx * fy;
+          const l = Math.log(1 + val);
+          out[y * N + x] = l;
+          sum += l;
+        }
+      }
+      const mean = sum / (N * N);
+      let vs = 0;
+      for (let i = 0; i < out.length; i++) { out[i] -= mean; vs += out[i] * out[i]; }
+      const sd = Math.sqrt(vs / out.length) || 1;
+      for (let i = 0; i < out.length; i++) out[i] = (out[i] / sd) * this.win[i];
+      return out;
+    }
+
+    _fft(p) {
+      const im = new Float64Array(p.length);
+      const re = Float64Array.from(p);
+      fft2(re, im, this.N, false);
+      return [re, im];
+    }
+
+    /** Start on a person: box = { x, y, w, h } in picture pixels */
+    init(gray, W, H, box) {
+      const N = this.N;
+      this.W = W; this.H = H;
+      this.cx = box.x + box.w / 2; this.cy = box.y + box.h / 2;
+      this.bw = box.w; this.bh = box.h;
+      // look at a bit more than the person so their movement stays inside the window
+      this.rw = Math.min(W, box.w * 2.2);
+      this.rh = Math.min(H, box.h * 1.5);
+      this.Ar = new Float64Array(N * N); this.Ai = new Float64Array(N * N); this.B = new Float64Array(N * N);
+      // learn from the picture and from slightly turned / resized copies, so small changes don't throw it
+      const tries = [[0, 1], [0.12, 1], [-0.12, 1], [0, 0.92], [0, 1.08], [0.06, 0.96], [-0.06, 1.04], [0.18, 1.0]];
+      for (const [a, s] of tries) this._learn(this._fft(this.sample(gray, W, H, this.cx, this.cy, this.rw, this.rh, a, s)), 1);
+      this.ready = true;
+      this.lost = false;
+      this.lostFor = 0;
+      this.psr = 99;
+      return { x: this.cx, y: this.cy, psr: this.psr, lost: false };
+    }
+
+    _learn([Fr, Fi], weight) {
+      const { Gr, Gi } = this;
+      const k = weight;
+      for (let i = 0; i < Fr.length; i++) {
+        // A += G * conj(F); B += F * conj(F)
+        const ar = Gr[i] * Fr[i] + Gi[i] * Fi[i];
+        const ai = Gi[i] * Fr[i] - Gr[i] * Fi[i];
+        const b = Fr[i] * Fr[i] + Fi[i] * Fi[i];
+        if (k === 1) { this.Ar[i] += ar; this.Ai[i] += ai; this.B[i] += b; }
+        else {
+          this.Ar[i] = k * ar + (1 - k) * this.Ar[i];
+          this.Ai[i] = k * ai + (1 - k) * this.Ai[i];
+          this.B[i] = k * b + (1 - k) * this.B[i];
+        }
+      }
+    }
+
+    /** How well the region at (cx, cy) matches: { dx, dy (picture pixels), psr } */
+    _respond(gray, W, H, cx, cy, sc = 1) {
+      const N = this.N;
+      const [Fr, Fi] = this._fft(this.sample(gray, W, H, cx, cy, this.rw * sc, this.rh * sc));
+      const re = new Float64Array(N * N), im = new Float64Array(N * N);
+      const eps = 1e-3;
+      for (let i = 0; i < re.length; i++) {
+        const b = this.B[i] + eps;
+        const hr = this.Ar[i] / b, hi = this.Ai[i] / b;
+        re[i] = hr * Fr[i] - hi * Fi[i];
+        im[i] = hr * Fi[i] + hi * Fr[i];
+      }
+      fft2(re, im, N, true);
+      let best = -Infinity, bx = 0, by = 0;
+      for (let i = 0; i < re.length; i++) if (re[i] > best) { best = re[i]; bx = i % N; by = (i / N) | 0; }
+      // peak-to-sidelobe ratio: how much the best spot stands out from the rest
+      let s = 0, s2 = 0, n = 0;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        if (Math.abs(x - bx) <= 5 && Math.abs(y - by) <= 5) continue;
+        const v = re[y * N + x];
+        s += v; s2 += v * v; n++;
+      }
+      const mean = s / n, sd = Math.sqrt(Math.max(1e-12, s2 / n - mean * mean));
+      return { dx: ((bx - N / 2) * this.rw * sc) / N, dy: ((by - N / 2) * this.rh * sc) / N, psr: (best - mean) / sd };
+    }
+
+    /** A new picture: where is the person now? { x, y, psr, lost } */
+    update(gray, W, H) {
+      if (!this.ready) return null;
+      if (W !== this.W || H !== this.H) {
+        // the picture size changed (camera setting): scale the positions with it
+        const fx = W / this.W, fy = H / this.H;
+        this.cx *= fx; this.cy *= fy; this.rw *= fx; this.rh *= fy; this.bw *= fx; this.bh *= fy;
+        this.W = W; this.H = H;
+      }
+      let r;
+      if (!this.lost) {
+        r = this._respond(gray, W, H, this.cx, this.cy);
+        // the person may have come closer or gone further away
+        for (const sc of [0.95, 1.05]) {
+          const q = this._respond(gray, W, H, this.cx, this.cy, sc);
+          if (q.psr > r.psr * 1.04) { r = q; r.sc = sc; }
+        }
+      } else {
+        // lost: look again near the last spot, a little wider each time, but never across the whole room
+        const reach = Math.min(3, 1 + this.lostFor * 0.25);
+        let best = null;
+        for (const ox of [0, -0.5, 0.5, -1, 1]) for (const oy of [0, -0.3, 0.3]) {
+          const cx = this.cx + ox * this.rw * 0.5 * reach, cy = this.cy + oy * this.rh * 0.5 * reach;
+          if (cx < 0 || cx > W || cy < 0 || cy > H) continue;
+          const q = this._respond(gray, W, H, cx, cy);
+          q.dx += cx - this.cx; q.dy += cy - this.cy;
+          if (!best || q.psr > best.psr) best = q;
+        }
+        r = best || { dx: 0, dy: 0, psr: 0 };
+      }
+      this.psr = r.psr;
+      const sure = this.lost ? r.psr >= this.findPsr : r.psr >= this.lostPsr;
+      if (!sure) {
+        this.lost = true;
+        this.lostFor++;
+        return { x: this.cx, y: this.cy, psr: r.psr, lost: true };
+      }
+      this.lost = false;
+      this.lostFor = 0;
+      this.cx = Math.max(0, Math.min(W, this.cx + r.dx));
+      this.cy = Math.max(0, Math.min(H, this.cy + r.dy));
+      if (r.sc) {
+        const k = 0.5 + 0.5 * r.sc; // follow size changes slowly
+        this.rw *= k; this.rh *= k; this.bw *= k; this.bh *= k;
+        this.rw = Math.min(W, Math.max(24, this.rw)); this.rh = Math.min(H, Math.max(32, this.rh));
+      }
+      if (r.psr >= this.goodPsr) this._learn(this._fft(this.sample(gray, W, H, this.cx, this.cy, this.rw, this.rh)), this.rate);
+      return { x: this.cx, y: this.cy, psr: r.psr, lost: false };
+    }
+  }
+
+  /**
+   * Turns where the person is into camera moves. Positions are 0..1 across and down the picture.
+   * target: { x: 0.5 (centre), y: where the person was when picked, so the operator's headroom stays }
+   * Returns { pan: -1|0|1, tilt: -1|0|1 (1 = right / down), ps, ts } speeds for VISCA (pan 1..24, tilt 1..20).
+   */
+  class GSRFollow {
+    constructor(opts = {}) {
+      this.setSpeed(opts.speed || 'normal');
+      this.tilt = opts.tilt !== false;
+      this.tx = 0.5; this.ty = 0.5;
+      this.movingX = false; this.movingY = false;
+    }
+    setSpeed(s) {
+      this.speed = s;
+      this.k = { gentle: { gain: 20, max: 6 }, normal: { gain: 32, max: 10 }, fast: { gain: 48, max: 16 } }[s] || { gain: 32, max: 10 };
+    }
+    step(px, py, lost) {
+      if (lost) {
+        this.movingX = this.movingY = false;
+        return { pan: 0, tilt: 0, ps: 1, ts: 1 };
+      }
+      const ex = px - this.tx, ey = py - this.ty;
+      // start moving outside the dead zone, keep going until nearly centred (no hunting back and forth)
+      const ax = Math.abs(ex), ay = Math.abs(ey);
+      this.movingX = this.movingX ? ax > 0.03 : ax > 0.07;
+      this.movingY = this.tilt && (this.movingY ? ay > 0.05 : ay > 0.12);
+      const sp = (e, max) => Math.max(1, Math.min(max, Math.round(Math.abs(e) * this.k.gain)));
+      return {
+        pan: this.movingX ? (ex > 0 ? 1 : -1) : 0,
+        tilt: this.movingY ? (ey > 0 ? 1 : -1) : 0,
+        ps: this.movingX ? sp(ex, this.k.max) : 1,
+        ts: this.movingY ? sp(ey * 0.8, Math.min(this.k.max, 14)) : 1,
+      };
+    }
+  }
+
+  /** VISCA Pan-tiltDrive bytes for a follow step */
+  function viscaDrive(m) {
+    const h = m.pan > 0 ? 2 : m.pan < 0 ? 1 : 3;
+    const v = m.tilt > 0 ? 2 : m.tilt < 0 ? 1 : 3;
+    return [0x81, 1, 6, 1, Math.max(1, Math.min(24, m.ps | 0)), Math.max(1, Math.min(20, m.ts | 0)), h, v, 0xff];
+  }
+
+  const api = { GSRTracker, GSRFollow, toGray, viscaDrive, fft2 };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else Object.assign(root, api);
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -4,6 +4,7 @@
  *  - VISCA over IP: PTZOptics UDP 1259 / TCP 5678, Sony VISCA over IP UDP 52381
  *    (the control screen builds the bytes, including the Sony header when needed)
  *  - HTTP: PTZOptics auto-tracking on/off for older Move SE firmware (/cgi-bin/ptzctrl.cgi)
+ *  - HTTP: one still picture from the camera (PTZOptics: /snapshot.jpg) for the app's own person following
  * Only addresses on the local network are allowed.
  */
 const dgram = require('dgram');
@@ -59,6 +60,44 @@ function cameraHttp(ip, path) {
   });
 }
 
+/** One JPEG picture from a camera on the local network, e.g. http://<ip>/snapshot.jpg (PTZOptics).
+ *  Optional user/password (Basic login). Resolves { ok, buf, type } or { ok: false, error }. */
+function cameraSnapshot(ip, pathAndQuery, user, pass) {
+  return new Promise((resolve) => {
+    let p = String(pathAndQuery || '/snapshot.jpg');
+    if (!p.startsWith('/')) p = '/' + p;
+    let port = 80;
+    const m = /^(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?$/.exec(String(ip));
+    if (!m || !isLocalIp(m[1])) return resolve({ ok: false, error: 'not a local address' });
+    if (m[2]) port = Number(m[2]);
+    if (!/^\/[A-Za-z0-9_.\-/]*(\?[A-Za-z0-9_&=.\-%]*)?$/.test(p) || p.includes('..') || p.length > 200) return resolve({ ok: false, error: 'not allowed' });
+    const headers = {};
+    if (user) headers.Authorization = 'Basic ' + Buffer.from(String(user) + ':' + String(pass || '')).toString('base64');
+    const req = http.get({ host: m[1], port, path: p, timeout: 3000, headers }, (res) => {
+      const type = String(res.headers['content-type'] || '');
+      if (res.statusCode !== 200) {
+        res.resume();
+        return resolve({ ok: false, error: res.statusCode === 401 ? 'the camera wants a user name and password' : 'the camera answered ' + res.statusCode });
+      }
+      const parts = [];
+      let n = 0;
+      res.on('data', (d) => {
+        n += d.length;
+        if (n > 8 * 1024 * 1024) req.destroy(new Error('picture too big'));
+        else parts.push(d);
+      });
+      res.on('end', () => {
+        const buf = Buffer.concat(parts);
+        if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return resolve({ ok: false, error: 'the camera did not send a JPEG picture' + (type ? ' (' + type.slice(0, 40) + ')' : '') });
+        resolve({ ok: true, buf });
+      });
+      res.on('error', (e) => resolve({ ok: false, error: e.message }));
+    });
+    req.on('timeout', () => req.destroy(new Error('the camera did not answer')));
+    req.on('error', (e) => resolve({ ok: false, error: e.message }));
+  });
+}
+
 function closeAll() {
   tcp.forEach((s) => s.destroy());
   tcp.clear();
@@ -70,4 +109,4 @@ function closeAll() {
   }
 }
 
-module.exports = { sendVisca, cameraHttp, isLocalIp, closeAll };
+module.exports = { sendVisca, cameraHttp, cameraSnapshot, isLocalIp, closeAll };

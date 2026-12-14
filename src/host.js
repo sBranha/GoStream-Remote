@@ -512,7 +512,12 @@ function createHost(opts) {
         return { ok: true, ip };
       }
       case 'recQueue':
-        return recordings.queue({ ip: cmd.ip, files: cmd.files, confirmIdle: !!cmd.confirmIdle, switcherName: cmd.switcherName || switcher.status().name });
+        return recordings.queue({ ip: cmd.ip, files: cmd.files, dirs: cmd.dirs, confirmIdle: !!cmd.confirmIdle, switcherName: cmd.switcherName || switcher.status().name });
+      case 'recBrowse': {
+        const ip = String(cmd.ip || switcher.status().ip || '').trim();
+        if (!ip) return { ok: false, error: 'Connect to a switcher first, or type its address.' };
+        return recordings.browse(ip, cmd.dir || '/');
+      }
       case 'recCancel':
         return recordings.cancel(cmd.id);
       case 'recRetry':
@@ -691,6 +696,17 @@ function createHost(opts) {
           pushFrame(buf);
         }
         send(res, 200, { ok: true, viewers: videoClients.size, pgmViewers: pgmClients.size, pgmListeners: pgmAudioClients.size });
+      });
+      return;
+    }
+    if (req.method === 'GET' && p === '/api/camsnap') {
+      // A still picture from a PTZ camera, for following a person (local cameras only)
+      if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
+      const q = (k) => String(url.searchParams.get(k) || '');
+      cameras.cameraSnapshot(q('ip'), q('path') || '/snapshot.jpg', q('user'), q('pass')).then((r) => {
+        if (!r.ok) return send(res, 502, { error: r.error });
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': r.buf.length, 'Cache-Control': 'no-store' });
+        res.end(r.buf);
       });
       return;
     }

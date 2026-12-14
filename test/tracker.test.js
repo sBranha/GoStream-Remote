@@ -1,0 +1,108 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const { GSRTracker, GSRFollow, viscaDrive, fft2 } = require('../ui/tracker');
+
+// a repeatable "random" picture
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+const W = 320, H = 180;
+function background(seed = 1) {
+  const r = rng(seed), g = new Float32Array(W * H);
+  // smooth-ish texture: a stage with soft shapes
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) g[y * W + x] = 60 + 40 * Math.sin(x / 17) * Math.cos(y / 23) + 20 * r();
+  return g;
+}
+function person(g, cx, cy, look) {
+  // a person-like figure: head + body with its own pattern
+  for (let y = -28; y < 28; y++) for (let x = -10; x < 10; x++) {
+    const px = Math.round(cx + x), py = Math.round(cy + y);
+    if (px < 0 || py < 0 || px >= W || py >= H) continue;
+    const head = y < -16 && x * x + (y + 22) * (y + 22) < 40;
+    const body = y >= -16;
+    if (!head && !body) continue;
+    g[py * W + px] = look === 'a' ? (head ? 210 : ((x >> 2) & 1 ? 180 : 40) + (y > 10 ? 30 : 0)) : head ? 120 : ((y >> 2) & 1 ? 230 : 15);
+  }
+}
+
+test('FFT forward then back gives the same numbers', () => {
+  const N = 16, re = new Float64Array(N * N).map((_, i) => Math.sin(i) * 3), im = new Float64Array(N * N);
+  const keep = Float64Array.from(re);
+  fft2(re, im, N, false);
+  fft2(re, im, N, true);
+  for (let i = 0; i < re.length; i++) assert.ok(Math.abs(re[i] - keep[i]) < 1e-9);
+});
+
+test('follows a walking person and does not jump to someone else crossing in front', () => {
+  const bg = background(3);
+  const t = new GSRTracker();
+  let ax = 80;
+  const ay = 100;
+  let g = Float32Array.from(bg);
+  person(g, ax, ay, 'a');
+  t.init(g, W, H, { x: ax - 12, y: ay - 30, w: 24, h: 60 });
+  let lostFrames = 0, maxErr = 0;
+  for (let f = 1; f <= 70; f++) {
+    ax += 2; // the pastor walks to the right
+    const bx = 260 - f * 4; // someone else walks the other way, in front of them for a few pictures
+    g = Float32Array.from(bg);
+    person(g, ax, ay, 'a');
+    person(g, bx, ay + 2, 'b');
+    const r = t.update(g, W, H);
+    if (r.lost) lostFrames++;
+    else {
+      const err = Math.hypot(r.x - ax, r.y - ay);
+      maxErr = Math.max(maxErr, err);
+      assert.ok(Math.abs(r.x - bx) > 6 || Math.abs(ax - bx) < 8, 'frame ' + f + ': it is on the other person (' + r.x.toFixed(0) + ' vs ' + bx + ')');
+    }
+  }
+  const end = t.update(g, W, H);
+  assert.ok(!end.lost, 'has the person at the end');
+  assert.ok(Math.abs(end.x - ax) < 8, 'ends on the right person: ' + end.x.toFixed(1) + ' vs ' + ax);
+  assert.ok(maxErr < 12, 'stays on them: worst ' + maxErr.toFixed(1) + ' px');
+  assert.ok(lostFrames < 20);
+});
+
+test('when the person leaves, it says lost and does not grab someone else', () => {
+  const bg = background(5);
+  const t = new GSRTracker();
+  let g = Float32Array.from(bg);
+  person(g, 160, 100, 'a');
+  t.init(g, W, H, { x: 148, y: 70, w: 24, h: 60 });
+  let grabbed = false;
+  for (let f = 0; f < 20; f++) {
+    g = Float32Array.from(bg);
+    person(g, 230, 100, 'b'); // only another person is in the picture
+    const r = t.update(g, W, H);
+    if (!r.lost && Math.abs(r.x - 230) < 10) grabbed = true;
+  }
+  assert.ok(!grabbed, 'did not follow the other person');
+  // the person comes back near where they were: picked up again
+  let back = null;
+  for (let f = 0; f < 6; f++) {
+    g = Float32Array.from(bg);
+    person(g, 165, 100, 'a');
+    person(g, 260, 100, 'b');
+    back = t.update(g, W, H);
+  }
+  assert.ok(!back.lost && Math.abs(back.x - 165) < 8, 'picked up again: ' + JSON.stringify(back));
+});
+
+test('camera moves: dead zone, direction, gentle speeds, stop when lost', () => {
+  const f = new GSRFollow({ speed: 'normal' });
+  f.ty = 0.4;
+  assert.deepStrictEqual(f.step(0.52, 0.41, false), { pan: 0, tilt: 0, ps: 1, ts: 1 }, 'small offsets: stay still');
+  const m = f.step(0.75, 0.4, false);
+  assert.strictEqual(m.pan, 1, 'person right of centre: pan right');
+  assert.ok(m.ps >= 6 && m.ps <= 10);
+  assert.strictEqual(f.step(0.54, 0.4, false).pan, 1, 'keeps going until nearly centred');
+  assert.strictEqual(f.step(0.51, 0.4, false).pan, 0);
+  assert.strictEqual(f.step(0.2, 0.4, false).pan, -1);
+  assert.deepStrictEqual(f.step(0.2, 0.4, true), { pan: 0, tilt: 0, ps: 1, ts: 1 }, 'lost: hold still');
+  assert.deepStrictEqual(viscaDrive({ pan: 1, tilt: 0, ps: 8, ts: 1 }), [0x81, 1, 6, 1, 8, 1, 2, 3, 0xff]);
+  assert.deepStrictEqual(viscaDrive({ pan: 0, tilt: 0, ps: 1, ts: 1 }), [0x81, 1, 6, 1, 1, 1, 3, 3, 0xff]);
+  const noTilt = new GSRFollow({ tilt: false });
+  assert.strictEqual(noTilt.step(0.5, 0.95, false).tilt, 0);
+});
