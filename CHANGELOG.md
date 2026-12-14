@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.17 (test build, Windows only)
+- **Follow a person on live video:** the booth computer reads each camera's RTSP stream with FFmpeg (now bundled with the app) and keeps the newest frame (about 10 a second, 640 wide). Tries /2 (the smaller second stream), /1, /stream2, /stream1 and remembers what works. One reader per camera, stopped 20 s after the last use; restarts by itself if the stream drops. Edit cameras: "Video for Follow a person" (Live video from the camera (RTSP), the default, or Still pictures), RTSP port, stream, and a login only if RTSP authentication is on.
+- **Tells people apart by colour:** the colours of the picked person are kept; a spot that doesn't match isn't followed, and the tracker only learns from clear pictures of the right person, so someone walking in front no longer takes over.
+- **Safety stops:** the camera stops turning if the video stops coming (0.7 s), if what it follows reaches the edge of the shot, and if it keeps turning but the person only gets further away while the tracker isn't sure ("Not sure it's still the right person: holding the shot").
+- Only one picture loop per camera, and pictures asked for before the person was picked are ignored (they could send the tracker the wrong way at the start).
+
 ## 1.8.16 (test build, Windows only)
 - Follow a person: the booth computer asks the camera for its picture with Chrome's own network code (Electron net), so the camera sees exactly what the Chrome browser sends, and the camera's login (simple or Digest) is answered when the camera asks. The plain way stays as a fallback.
 

@@ -28,6 +28,7 @@ const path = require('path');
 const { Switcher } = require('./switcher');
 const finder = require('./finder');
 const cameras = require('./cameras');
+const { createCamVideo } = require('./camvideo');
 const gsp = require('./gsp');
 const { createLayouts } = require('./layouts');
 const { createRecordings } = require('./recordings');
@@ -88,6 +89,7 @@ function createHost(opts) {
   const switcher = opts.switcher || new Switcher();
   const find = opts.find || finder.findSwitchers;
   const clients = new Set();
+  let camVideo = null; // live camera video readers (Follow a person)
   const failedPins = new Map();
   let found = [];
   let scanning = false;
@@ -703,6 +705,16 @@ function createHost(opts) {
       // A still picture from a PTZ camera, for following a person (local cameras only)
       if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
       const q = (k) => String(url.searchParams.get(k) || '');
+      if (q('src') === 'rtsp') {
+        // the camera's live video (RTSP), newest frame
+        camVideo = camVideo || (opts.camVideo || createCamVideo());
+        camVideo.frame(q('ip'), q('rport'), q('rpath'), 6000, q('ruser'), q('rpass')).then((r) => {
+          if (!r.ok) return send(res, 502, { error: r.error });
+          res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': r.buf.length, 'Cache-Control': 'no-store', 'X-Frame': String(r.seq) });
+          res.end(r.buf);
+        });
+        return;
+      }
       cameras.cameraSnapshotAuto(q('ip'), q('path') || '/snapshot.jpg', q('user'), q('pass')).then((r) => {
         if (!r.ok) return send(res, 502, { error: r.error });
         res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': r.buf.length, 'Cache-Control': 'no-store', 'X-Snap-Path': r.path });
@@ -1002,6 +1014,7 @@ function createHost(opts) {
       clearInterval(videoWatch);
       if (graphics) graphics.stop();
       if (recordings) recordings.stop();
+      if (camVideo) camVideo.stopAll();
       videoClients.forEach((res) => res.end());
       videoClients.clear();
       clients.forEach((res) => res.end());

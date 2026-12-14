@@ -1,4 +1,6 @@
-GoStream Remote 1.8.16 (test build, Windows)
+GoStream Remote 1.8.17 (test build, Windows)
+
+**New in 1.8.17:** Follow a person uses the camera's **live video** (RTSP), about 10 pictures a second, instead of still pictures. It tells people apart by their colours too, so someone walking in front doesn't take over, and it has safety stops: the camera stops turning if the video stalls, if what it follows reaches the edge of the shot, or if it isn't sure it still has the right person. Edit cameras: "Video for Follow a person" (live video by default, or still pictures), RTSP port (554) and stream (found by itself).
 
 **Fixed in 1.8.16:** Follow a person now gets the camera's picture with the same network code as the Chrome browser, which your camera accepts, answering the camera's login the same way Chrome does.
 

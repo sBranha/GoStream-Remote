@@ -106,3 +106,22 @@ test('camera moves: dead zone, direction, gentle speeds, stop when lost', () => 
   const noTilt = new GSRFollow({ tilt: false });
   assert.strictEqual(noTilt.step(0.5, 0.95, false).tilt, 0);
 });
+
+test('safety: never chases something to the edge, and stops if the camera turning only makes it worse', () => {
+  const f = new GSRFollow({ speed: 'normal' });
+  f.ty = 0.5;
+  assert.strictEqual(f.step(0.98, 0.5, false, 0).pan, 0, 'at the edge: hold');
+  let t = 1000;
+  assert.strictEqual(f.step(0.7, 0.5, false, t).pan, 1);
+  // keeps turning right, but the point keeps moving further right: the wrong thing
+  let m;
+  for (let k = 1; k <= 8; k++) m = f.step(0.7 + k * 0.025, 0.5, false, t + k * 400);
+  assert.strictEqual(m.pan, 0, 'stopped turning');
+  assert.ok(m.blocked);
+  // a real person being followed: the gap closes, it keeps following
+  const g = new GSRFollow({ speed: 'normal' });
+  g.ty = 0.5;
+  let n;
+  for (let k = 0; k <= 10; k++) n = g.step(0.75 - k * 0.015, 0.5, false, 1000 + k * 400);
+  assert.strictEqual(n.pan, 1, 'still following');
+});

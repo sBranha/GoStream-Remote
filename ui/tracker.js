@@ -66,6 +66,31 @@
     return g;
   }
 
+  /** Colour of a person: a small histogram (4 x 4 x 4 colour bins) of the box around (cx, cy), middle counts most */
+  function colourHist(rgba, W, H, cx, cy, bw, bh) {
+    const h = new Float64Array(64);
+    const x0 = Math.max(0, Math.round(cx - bw / 2)), x1 = Math.min(W - 1, Math.round(cx + bw / 2));
+    const y0 = Math.max(0, Math.round(cy - bh / 2)), y1 = Math.min(H - 1, Math.round(cy + bh / 2));
+    const step = Math.max(1, Math.round(Math.min(bw, bh) / 24));
+    let tot = 0;
+    for (let y = y0; y <= y1; y += step) for (let x = x0; x <= x1; x += step) {
+      const dx = (x - cx) / (bw / 2), dy = (y - cy) / (bh / 2);
+      const w = Math.max(0, 1 - (dx * dx + dy * dy) * 0.5);
+      if (!w) continue;
+      const i = (y * W + x) * 4;
+      h[((rgba[i] >> 6) << 4) | ((rgba[i + 1] >> 6) << 2) | (rgba[i + 2] >> 6)] += w;
+      tot += w;
+    }
+    if (tot) for (let i = 0; i < 64; i++) h[i] /= tot;
+    return h;
+  }
+  /** 1 = the same colours, 0 = nothing in common */
+  function colourMatch(a, b) {
+    let s = 0;
+    for (let i = 0; i < 64; i++) s += Math.sqrt(a[i] * b[i]);
+    return s;
+  }
+
   class GSRTracker {
     constructor(opts = {}) {
       this.N = opts.size || 64;
@@ -126,7 +151,7 @@
     }
 
     /** Start on a person: box = { x, y, w, h } in picture pixels */
-    init(gray, W, H, box) {
+    init(gray, W, H, box, rgba) {
       const N = this.N;
       this.W = W; this.H = H;
       this.cx = box.x + box.w / 2; this.cy = box.y + box.h / 2;
@@ -138,6 +163,9 @@
       // learn from the picture and from slightly turned / resized copies, so small changes don't throw it
       const tries = [[0, 1], [0.12, 1], [-0.12, 1], [0, 0.92], [0, 1.08], [0.06, 0.96], [-0.06, 1.04], [0.18, 1.0]];
       for (const [a, s] of tries) this._learn(this._fft(this.sample(gray, W, H, this.cx, this.cy, this.rw, this.rh, a, s)), 1);
+      // what the person looks like in colour, to tell them apart from someone walking past (picked frame only)
+      if (rgba) this.colour = colourHist(rgba, W, H, this.cx, this.cy, this.bw, this.bh);
+      this.psrAvg = 0;
       this.ready = true;
       this.lost = false;
       this.lostFor = 0;
@@ -189,7 +217,7 @@
     }
 
     /** A new picture: where is the person now? { x, y, psr, lost } */
-    update(gray, W, H) {
+    update(gray, W, H, rgba) {
       if (!this.ready) return null;
       if (W !== this.W || H !== this.H) {
         // the picture size changed (camera setting): scale the positions with it
@@ -219,11 +247,18 @@
         r = best || { dx: 0, dy: 0, psr: 0 };
       }
       this.psr = r.psr;
-      const sure = this.lost ? r.psr >= this.findPsr : r.psr >= this.lostPsr;
+      let sure = this.lost ? r.psr >= this.findPsr : r.psr >= this.lostPsr;
+      // Is it still the same person? Compare colours at the new spot with the person that was picked.
+      let match = 1;
+      if (sure && rgba && this.colour) {
+        match = colourMatch(this.colour, colourHist(rgba, W, H, this.cx + r.dx, this.cy + r.dy, this.bw, this.bh));
+        if (match < (this.lost ? 0.8 : 0.7)) sure = false;
+      }
+      this.match = match;
       if (!sure) {
         this.lost = true;
         this.lostFor++;
-        return { x: this.cx, y: this.cy, psr: r.psr, lost: true };
+        return { x: this.cx, y: this.cy, psr: r.psr, lost: true, match: this.match };
       }
       this.lost = false;
       this.lostFor = 0;
@@ -234,8 +269,11 @@
         this.rw *= k; this.rh *= k; this.bw *= k; this.bh *= k;
         this.rw = Math.min(W, Math.max(24, this.rw)); this.rh = Math.min(H, Math.max(32, this.rh));
       }
-      if (r.psr >= this.goodPsr) this._learn(this._fft(this.sample(gray, W, H, this.cx, this.cy, this.rw, this.rh)), this.rate);
-      return { x: this.cx, y: this.cy, psr: r.psr, lost: false };
+      // only learn from clear pictures of the right person (not while someone walks in front)
+      const clear = r.psr >= this.goodPsr && (!this.psrAvg || r.psr >= this.psrAvg * 0.6) && match >= 0.85;
+      this.psrAvg = this.psrAvg ? this.psrAvg * 0.9 + r.psr * 0.1 : r.psr;
+      if (clear) this._learn(this._fft(this.sample(gray, W, H, this.cx, this.cy, this.rw, this.rh)), this.rate);
+      return { x: this.cx, y: this.cy, psr: r.psr, lost: false, match };
     }
   }
 
@@ -255,15 +293,36 @@
       this.speed = s;
       this.k = { gentle: { gain: 20, max: 6 }, normal: { gain: 32, max: 10 }, fast: { gain: 48, max: 16 } }[s] || { gain: 32, max: 10 };
     }
-    step(px, py, lost) {
+    step(px, py, lost, t = Date.now(), sure = false) {
+      const hold = { pan: 0, tilt: 0, ps: 1, ts: 1 };
+      // Safety: what it follows is right at the edge of the picture: don't chase it out of the shot
+      if (!lost && (px < 0.04 || px > 0.96 || py < 0.03 || py > 0.97)) lost = true;
       if (lost) {
         this.movingX = this.movingY = false;
-        return { pan: 0, tilt: 0, ps: 1, ts: 1 };
+        this.run = null;
+        return hold;
       }
       const ex = px - this.tx, ey = py - this.ty;
+      // Safety: the camera has been turning one way but the person only gets further from the middle.
+      // That is what happens when it is following the wrong thing (the room moves with the camera), so stop
+      // and hold the shot rather than swing away.
+      const dir = Math.abs(ex) > 0.03 ? Math.sign(ex) : 0;
+      if (this.movingX && dir && this.run && this.run.dir === dir) {
+        // (a person who simply walks faster than the camera turns is fine when the tracker is sure of them)
+        if (!sure && t - this.run.t0 > 2500 && Math.abs(ex) > this.run.e0 + 0.12) {
+          this.blocked = t + 3000;
+          this.run = null;
+        }
+      } else this.run = this.movingX && dir ? { dir, t0: t, e0: Math.abs(ex) } : null;
+      if (this.blocked && t < this.blocked) {
+        this.movingX = this.movingY = false;
+        return Object.assign(hold, { blocked: true });
+      }
       // start moving outside the dead zone, keep going until nearly centred (no hunting back and forth)
       const ax = Math.abs(ex), ay = Math.abs(ey);
+      const wasMoving = this.movingX;
       this.movingX = this.movingX ? ax > 0.03 : ax > 0.07;
+      if (this.movingX && !wasMoving) this.run = { dir: Math.sign(ex), t0: t, e0: ax };
       this.movingY = this.tilt && (this.movingY ? ay > 0.05 : ay > 0.12);
       const sp = (e, max) => Math.max(1, Math.min(max, Math.round(Math.abs(e) * this.k.gain)));
       return {
@@ -282,7 +341,7 @@
     return [0x81, 1, 6, 1, Math.max(1, Math.min(24, m.ps | 0)), Math.max(1, Math.min(20, m.ts | 0)), h, v, 0xff];
   }
 
-  const api = { GSRTracker, GSRFollow, toGray, viscaDrive, fft2 };
+  const api = { GSRTracker, GSRFollow, toGray, viscaDrive, fft2, colourHist, colourMatch };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else Object.assign(root, api);
 })(typeof window !== 'undefined' ? window : globalThis);
