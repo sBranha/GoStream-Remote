@@ -1,4 +1,6 @@
-GoStream Remote 1.8.18 (test build, Windows)
+GoStream Remote 1.8.19 (test build, Windows)
+
+**Fixed in 1.8.19:** Follow a person finds the person again after losing them. If they go behind something (like the Christmas tree) and come out somewhere else, it now searches the whole picture for someone in their colours after about a second, and only locks on when it's a strong match, so it still won't jump to someone else. Bending down no longer loses them for long, and it remembers what they looked like when you picked them.
 
 **Fixed in 1.8.18:** Follow a person on older PTZ cameras. Older cameras hardly move at the slowest speeds, so each camera now has a "Slowest speed that moves this camera" (3 to start) with Test buttons, and commands are sent at a pace older cameras keep up with. The Follow window has a log of what was sent and what the camera answered.
 

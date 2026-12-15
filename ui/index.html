@@ -423,6 +423,7 @@ async function followLoop(c){const f=followState(c);if(!f.on&&followPick!==c.id)
    const was=f.status;
    if(r.lost){f.lostMs=(f.lostMs||0)+(Date.now()-(f.lastT||t0));f.status='Lost them for a moment: holding the shot';}
    else{f.lostMs=0;f.status='Following'}
+   if(f.status!==was&&!r.lost&&/^Lost/.test(was||'')&&f.tracker.found)followLog(c,'found them again '+(f.tracker.found==='wide'?'(searched the whole picture)':'(near where they were lost)'));
    if(f.status!==was)followLog(c,f.status+' (sure '+r.psr.toFixed(0)+(r.match!=null?', colours '+Math.round(r.match*100)+'%':'')+', at '+Math.round(r.x/p.W*100)+'% across)');
    f.lastT=Date.now();
    const m=f.ctl.step(r.x/p.W,r.y/p.H,r.lost,Date.now(),r.psr>=12&&(r.match==null||r.match>=0.85));if(m.blocked)f.status='Not sure it\'s still the right person: holding the shot';

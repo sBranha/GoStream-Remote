@@ -163,6 +163,8 @@
       // learn from the picture and from slightly turned / resized copies, so small changes don't throw it
       const tries = [[0, 1], [0.12, 1], [-0.12, 1], [0, 0.92], [0, 1.08], [0.06, 0.96], [-0.06, 1.04], [0.18, 1.0]];
       for (const [a, s] of tries) this._learn(this._fft(this.sample(gray, W, H, this.cx, this.cy, this.rw, this.rh, a, s)), 1);
+      // what the person looked like when picked: never changes, so hiding or bending down can't spoil it
+      this.A0r = Float64Array.from(this.Ar); this.A0i = Float64Array.from(this.Ai); this.B0 = Float64Array.from(this.B);
       // what the person looks like in colour, to tell them apart from someone walking past (picked frame only)
       if (rgba) this.colour = colourHist(rgba, W, H, this.cx, this.cy, this.bw, this.bh);
       this.psrAvg = 0;
@@ -191,14 +193,15 @@
     }
 
     /** How well the region at (cx, cy) matches: { dx, dy (picture pixels), psr } */
-    _respond(gray, W, H, cx, cy, sc = 1) {
+    _respond(gray, W, H, cx, cy, sc = 1, orig = false, sy = 1) {
       const N = this.N;
-      const [Fr, Fi] = this._fft(this.sample(gray, W, H, cx, cy, this.rw * sc, this.rh * sc));
+      const [Fr, Fi] = this._fft(this.sample(gray, W, H, cx, cy, this.rw * sc, this.rh * sc * sy));
+      const Ar = orig ? this.A0r : this.Ar, Ai = orig ? this.A0i : this.Ai, B = orig ? this.B0 : this.B;
       const re = new Float64Array(N * N), im = new Float64Array(N * N);
       const eps = 1e-3;
       for (let i = 0; i < re.length; i++) {
-        const b = this.B[i] + eps;
-        const hr = this.Ar[i] / b, hi = this.Ai[i] / b;
+        const b = B[i] + eps;
+        const hr = Ar[i] / b, hi = Ai[i] / b;
         re[i] = hr * Fr[i] - hi * Fi[i];
         im[i] = hr * Fi[i] + hi * Fr[i];
       }
@@ -213,7 +216,7 @@
         s += v; s2 += v * v; n++;
       }
       const mean = s / n, sd = Math.sqrt(Math.max(1e-12, s2 / n - mean * mean));
-      return { dx: ((bx - N / 2) * this.rw * sc) / N, dy: ((by - N / 2) * this.rh * sc) / N, psr: (best - mean) / sd };
+      return { dx: ((bx - N / 2) * this.rw * sc) / N, dy: ((by - N / 2) * this.rh * sc * sy) / N, psr: (best - mean) / sd };
     }
 
     /** A new picture: where is the person now? { x, y, psr, lost } */
@@ -225,41 +228,75 @@
         this.cx *= fx; this.cy *= fy; this.rw *= fx; this.rh *= fy; this.bw *= fx; this.bh *= fy;
         this.W = W; this.H = H;
       }
+      const hasColour = !!(rgba && this.colour);
+      const colourAt = (x, y) => (hasColour ? colourMatch(this.colour, colourHist(rgba, W, H, x, y, this.bw, this.bh)) : 1);
+      // try a spot with the current look and the picked look, standing and bent down; keep the best
+      const tryAt = (cx, cy, list) => {
+        let best = null;
+        for (const [sc, orig, sy] of list) {
+          const yy = sy < 1 ? cy + this.rh * (1 - sy) * 0.5 : cy;
+          const q = this._respond(gray, W, H, cx, yy, sc, orig, sy);
+          q.dx += cx - this.cx; q.dy += yy - this.cy;
+          if (sc !== 1) q.sc = sc;
+          if (!best || q.psr > best.psr) best = q;
+        }
+        return best;
+      };
       let r;
       if (!this.lost) {
-        r = this._respond(gray, W, H, this.cx, this.cy);
+        r = tryAt(this.cx, this.cy, [[1, false, 1]]);
         // the person may have come closer or gone further away
         for (const sc of [0.95, 1.05]) {
-          const q = this._respond(gray, W, H, this.cx, this.cy, sc);
-          if (q.psr > r.psr * 1.04) { r = q; r.sc = sc; }
+          const q = tryAt(this.cx, this.cy, [[sc, false, 1]]);
+          if (q.psr > r.psr * 1.04) r = q;
+        }
+        // not clear: maybe they bent down, or the current look drifted; try the picked look too
+        if (r.psr < this.goodPsr) {
+          const q = tryAt(this.cx, this.cy, [[1, true, 1], [1, false, 0.8], [1, true, 0.8]]);
+          if (q.psr > r.psr) r = q;
         }
       } else {
-        // lost: look again near the last spot, a little wider each time, but never across the whole room
+        // lost: look again near the last spot, a little wider each time
         const reach = Math.min(3, 1 + this.lostFor * 0.25);
+        const list = [[1, false, 1], [1, true, 1], [1, true, 0.8]];
         let best = null;
         for (const ox of [0, -0.5, 0.5, -1, 1]) for (const oy of [0, -0.3, 0.3]) {
           const cx = this.cx + ox * this.rw * 0.5 * reach, cy = this.cy + oy * this.rh * 0.5 * reach;
           if (cx < 0 || cx > W || cy < 0 || cy > H) continue;
-          const q = this._respond(gray, W, H, cx, cy);
-          q.dx += cx - this.cx; q.dy += cy - this.cy;
+          const q = tryAt(cx, cy, list);
           if (!best || q.psr > best.psr) best = q;
+        }
+        // lost for a moment (about a second): look across the whole picture for someone in their colours
+        if (rgba && this.colour && this.lostFor >= 8 && (!best || best.psr < this.findPsr)) {
+          const cands = [];
+          const sx = Math.max(6, this.bw * 0.5), syy = Math.max(6, this.bh * 0.25);
+          for (let y = this.bh / 2; y <= H - this.bh / 2 + 1; y += syy) for (let x = this.bw / 2; x <= W - this.bw / 2 + 1; x += sx) {
+            const m = colourAt(x, y);
+            if (m >= 0.78) cands.push({ x, y, m });
+          }
+          cands.sort((p, q) => q.m - p.m);
+          for (const c of cands.slice(0, 5)) {
+            const q = tryAt(c.x, c.y, list);
+            q.wide = true;
+            if (!best || q.psr > best.psr) best = q;
+          }
         }
         r = best || { dx: 0, dy: 0, psr: 0 };
       }
       this.psr = r.psr;
-      let sure = this.lost ? r.psr >= this.findPsr : r.psr >= this.lostPsr;
       // Is it still the same person? Compare colours at the new spot with the person that was picked.
-      let match = 1;
-      if (sure && rgba && this.colour) {
-        match = colourMatch(this.colour, colourHist(rgba, W, H, this.cx + r.dx, this.cy + r.dy, this.bw, this.bh));
-        if (match < (this.lost ? 0.8 : 0.7)) sure = false;
-      }
+      const match = colourAt(this.cx + r.dx, this.cy + r.dy);
+      let sure;
+      if (!this.lost) sure = r.psr >= this.lostPsr && match >= 0.7;
+      // coming back needs a clear match: either a clear picture, or their colours plus a good-enough picture
+      else sure = match >= 0.8 && (r.psr >= this.findPsr || (hasColour && match >= 0.9 && r.psr >= 6.5));
       this.match = match;
       if (!sure) {
         this.lost = true;
         this.lostFor++;
         return { x: this.cx, y: this.cy, psr: r.psr, lost: true, match: this.match };
       }
+      if (this.lost) this.found = r.wide ? 'wide' : 'near';
       this.lost = false;
       this.lostFor = 0;
       this.cx = Math.max(0, Math.min(W, this.cx + r.dx));

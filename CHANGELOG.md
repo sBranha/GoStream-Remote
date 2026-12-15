@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.19 (test build, Windows only)
+- **Follow a person finds them again:** after about a second without them, it looks across the whole picture for someone in the picked person's colours (best 5 places) and checks each against their look; it locks back on only with a strong match (their colours and a clear picture), so it still never jumps to someone else. Before, it only looked near where they were lost, so someone coming out the other side of the Christmas tree wasn't found.
+- **Remembers the picked look:** the person's look from when you picked them is kept as well as the learned one, so hiding, turning or bending down can't spoil it; both are tried when the picture isn't clear.
+- **Bending down:** a shorter (crouched) version of the person is tried too, so bending down no longer loses them for long.
+- The Follow window's log says when it found them again and how (nearby / searched the whole picture).
+
 ## 1.8.18 (test build, Windows only)
 - **Follow a person on older cameras:** the Move SE moved but older PTZOptics cameras sat still, while their arrows worked. Following used speeds down to 1, which older cameras barely move at, and sent a new command for every small speed change (up to 10 a second). Now:
   - **Slowest speed that moves this camera** (per camera, 1–10, starts at 3) in the Follow window, with **◀ Test 1 s / Test 1 s ▶** buttons that turn the camera at that speed so you can see it move.
