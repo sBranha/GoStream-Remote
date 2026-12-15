@@ -1,4 +1,6 @@
-GoStream Remote 1.8.19 (test build, Windows)
+GoStream Remote 1.8.20 (test build, Windows)
+
+**New in 1.8.20:** Graphics opens in its own window. Run the switcher in the main window while you build and fire graphics in the other — put it on a second monitor if you have one. It remembers where you put it and reopens there next time. On a phone it still opens over the screen like before.
 
 **Fixed in 1.8.19:** Follow a person finds the person again after losing them. If they go behind something (like the Christmas tree) and come out somewhere else, it now searches the whole picture for someone in their colours after about a second, and only locks on when it's a strong match, so it still won't jump to someone else. Bending down no longer loses them for long, and it remembers what they looked like when you picked them.
 

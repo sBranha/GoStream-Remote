@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.20 (test build, Windows only)
+- **Graphics in its own window:** the Graphics button opens Graphics in a separate window (desktop app: a real window you can move to another monitor; browser: a pop-up window), so the switcher stays usable in the main window at the same time. Pressing Graphics again brings the same window forward; Close shuts the window. Its size and place are remembered, and it reopens if it was open when the app was closed. Phones and narrow screens keep the old view over the screen.
+
 ## 1.8.19 (test build, Windows only)
 - **Follow a person finds them again:** after about a second without them, it looks across the whole picture for someone in the picked person's colours (best 5 places) and checks each against their look; it locks back on only with a strong match (their colours and a clear picture), so it still never jumps to someone else. Before, it only looked near where they were lost, so someone coming out the other side of the Christmas tree wasn't found.
 - **Remembers the picked look:** the person's look from when you picked them is kept as well as the learned one, so hiding, turning or bending down can't spoil it; both are tried when the picture isn't clear.

@@ -861,7 +861,7 @@ function gfxClick(e) {
   if (!b) return;
   const ds = b.dataset;
   const L = gfxCur();
-  if (ds.gclose) { gfxOpen = false; gfxRender(); return; }
+  if (ds.gclose) { if (GSR.ownWindow) { GSR.closeWin(); return; } gfxOpen = false; gfxRender(); return; }
   if (ds.gtog) { e.stopPropagation(); const T = gfxFind(ds.gtog); if (T) { T.on = !T.on; if (!T.on && gfxDrafts[T.id]) gfxSendDrafts(T.id); gfxView && gfxView.update(gfxShown(gfxState)); gfxList(); gfxEditor(); } gfxCmd({ op: 'toggle', id: ds.gtog, start: true }); return; }
   if (ds.gup || ds.gdown) { e.stopPropagation(); const ids = gfxState.layers.map((l) => l.id), id = ds.gup || ds.gdown, i = ids.indexOf(id), j = ds.gup ? i + 1 : i - 1; if (j < 0 || j >= ids.length) return; [ids[i], ids[j]] = [ids[j], ids[i]]; gfxCmd({ op: 'order', ids }); return; }
   if (ds.gsel) { gfxSel = ds.gsel; gfxView && gfxView.select(gfxSel, gfxMsel); gfxList(); gfxEditor(); gfxTools(); gfxHandle(); return; }

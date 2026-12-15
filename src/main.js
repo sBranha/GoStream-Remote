@@ -38,6 +38,7 @@ const PANEL_TITLES = {
   audio: 'Audio',
   mv: 'Multi Source & multiview',
   mvv: 'Multiview',
+  gfx: 'Graphics',
 };
 
 // ---------- settings ----------
@@ -132,7 +133,7 @@ function openPanel(id) {
   }
   const saved = settings.panels.bounds[id];
   const pw = new BrowserWindow(
-    Object.assign(visibleBounds(saved), {
+    Object.assign(visibleBounds(saved || (id === 'gfx' ? { width: 1280, height: 860 } : null)), {
       minWidth: 320,
       minHeight: 240,
       backgroundColor: '#0F1216',

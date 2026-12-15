@@ -135,6 +135,7 @@ body.pdragging,body.pdragging *{cursor:grabbing!important;user-select:none}secti
 .scard{border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}.scard.onmp{border-color:var(--pvw)}.scard .hint{word-break:break-all;margin:0}.scard button{min-height:32px;font-size:12px}
 .ftbrow{display:flex;gap:8px;align-items:stretch}.ftbrow .ftb{flex:1}.ftbafv{flex:none;font-size:13px;white-space:nowrap}
 .isogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.isoch{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;text-align:left}.isoch span{font-weight:700}.isoch b{font-size:12px;opacity:.85}
+body.gfxwin #app{display:none}body.gfxwin #gfxdlg{position:static;background:none;padding:0 0 12px;overflow:visible}body.gfxwin #gfxdlg .rbox{width:100%;max-width:none;border:0;border-radius:0;background:none;padding:6px 12px}
 .recdlg{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto}
 .recdlg .rbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(1100px,100%);padding:16px;display:flex;flex-direction:column;gap:12px}
 .recdlg h2{margin:0;font-size:18px}.recdlg .rrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.recdlg input[type=text],.recdlg input[type=search]{min-height:38px;flex:1 1 180px}
@@ -592,9 +593,11 @@ const isPoppedOut=p=>appPanels.has(p)||!!(browserPops[p]&&!browserPops[p].closed
 setInterval(()=>{let ch=false;Object.keys(browserPops).forEach(p=>{if(browserPops[p].closed){delete browserPops[p];ch=true}});if(ch){mvvOwner();if(sw)render()}},1000);
 function openPanelWindow(p){
  if(GSAPP&&GSAPP.openPanel){GSAPP.openPanel(p);appPanels.add(p);mvvOwner();render();return true}
- const w=window.open('/?panel='+p,'gsr-panel-'+p,'popup=yes,width=760,height=600');if(!w)return false;browserPops[p]=w;mvvOwner();render();return true}
+ const w=window.open('/?panel='+p,'gsr-panel-'+p,p==='gfx'?'popup=yes,width=1280,height=860':'popup=yes,width=760,height=600');if(!w)return false;browserPops[p]=w;mvvOwner();render();return true}
 function dockPanelWindow(p){if(GSAPP&&GSAPP.dockPanel){GSAPP.dockPanel(p);appPanels.delete(p);mvvOwner();render()}else if(browserPops[p]){browserPops[p].close();delete browserPops[p];mvvOwner();render()}}
-function renderPanelOnly(){const p=PANEL_ONLY;document.body.classList.add('panelonly');document.title=(PANELS[p]||'Panel')+' · GoStream Remote';
+function renderPanelOnly(){const p=PANEL_ONLY;document.body.classList.add('panelonly');
+ if(p==='gfx'){document.body.classList.add('gfxwin');document.title='Graphics · GoStream Remote';const lost=sw.real&&!sw.link;$('conn').innerHTML=`<span class="chip"><span class="dot" style="${lost?'background:var(--pgm)':''}"></span>Graphics${lost?' · <b style="color:var(--pgm)">reconnecting…</b>':''}</span>`;$('topbtns').innerHTML='';$('app').innerHTML='';if(!$('gfxdlg'))gfxOpenDlg();return}
+document.title=(PANELS[p]||'Panel')+' · GoStream Remote';
  const lost=sw.real&&!sw.link;$('conn').innerHTML=`<span class="chip"><span class="dot" style="${lost?'background:var(--pgm)':''}"></span>${esc(PANELS[p]||p)}${lost?' · <b style="color:var(--pgm)">reconnecting…</b>':''}</span>`;
  $('topbtns').innerHTML=`<button data-act="dockself" title="Put this panel back in the main window">Dock</button>`;
  $('app').innerHTML=PANEL_FN[p]?`<div class="grid single">${PANEL_FN[p]().replace('<section class="panel','<section data-p="'+p+'" class="panel')}</div>`:'<p class="hint">Unknown panel.</p>';
@@ -605,7 +608,7 @@ let HOSTED=false,hostInfo=null,boothFound=[],boothScan={scanning:false},boothSta
 try{boothPin=sessionStorage.getItem('gsr-pin')||''}catch(e){}
 const apiCmd=(cmd)=>fetch('/api/cmd',{method:'POST',headers:{'Content-Type':'application/json','X-GSR':'1','X-PIN':boothPin},body:JSON.stringify(cmd)}).then(r=>r.status===401?(pinNeeded=true,renderConnect(),{ok:false}):r.json()).catch(()=>({ok:false}));
 // the Graphics window (gfx-designer.js) lives outside this block: give it what it needs
-window.GSR={api:c=>apiCmd(c),get hostInfo(){return hostInfo},get pin(){return boothPin},get sw(){return sw}};
+window.GSR={ownWindow:PANEL_ONLY==='gfx',closeWin(){if(GSAPP&&GSAPP.dockPanel)GSAPP.dockPanel('gfx');else window.close()},api:c=>apiCmd(c),get hostInfo(){return hostInfo},get pin(){return boothPin},get sw(){return sw}};
 const storeTimers={};
 const storeSentAt={};
 function pushStore(k,v){if(!HOSTED||!/^[a-zA-Z0-9_.:-]{1,80}$/.test(k))return;clearTimeout(storeTimers[k]);storeSentAt[k]=Date.now()+300;storeTimers[k]=setTimeout(()=>{storeTimers[k]=null;storeSentAt[k]=Date.now();apiCmd({type:'store',key:k,value:v})},300)}
@@ -818,7 +821,7 @@ function renderConnect(){keepTyping(renderConnectNow)}
 function renderConnectNow(){if(HOSTED)return renderRealConnect();renderDemoConnect()}
 function renderRealConnect(){
  if(PANEL_ONLY){$('topbtns').innerHTML='<button data-act="dockself">Dock</button>';$('conn').innerHTML='';$('demobadge').style.display='none';$('log').style.display='none';
-  $('app').innerHTML='<p class="hint" style="font-size:16px">Waiting for the switcher… This window shows the '+esc(PANELS[PANEL_ONLY]||'panel')+' panel once the booth computer is connected.</p>';return}
+  $('app').innerHTML='<p class="hint" style="font-size:16px">Waiting for the switcher… This window shows the '+esc(PANEL_ONLY==='gfx'?'Graphics':PANELS[PANEL_ONLY]||'panel')+' panel once the booth computer is connected.</p>';return}
  $('floats').innerHTML='';$('conn').innerHTML='';$('topbtns').innerHTML=window.gsapp&&window.gsapp.openSetup?'<button data-act="setup">Setup</button>':'';$('demobadge').style.display='none';$('log').style.display='none';
  if(pinNeeded){$('app').innerHTML=`<section style="display:flex;flex-direction:column;gap:14px;max-width:420px">
   <h1 style="font:700 32px/1.1 'Space Grotesk',sans-serif">Enter the PIN</h1><p class="hint" style="font-size:15px">The booth computer asks for a PIN before this device can control the switcher.</p>
@@ -2065,7 +2068,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'menu':menuOpen=!menuOpen;menuQ='';renderMenu();break;
   case'ftbafv':L.ftbSound=!ftbSoundOn();keep();render();break;
   case'stillsopen':stillsOpen=true;stillsRender();break;
-  case'gfxopen':gfxOpenDlg();break;
+  case'gfxopen':if(canRealWindows()&&openPanelWindow('gfx'))break;gfxOpenDlg();break;
   case'isoopen':isoOpen=true;ISO.now={};ISO.msg='';ISO.bad=false;if(sw.real)mList('recordISOChannelList').forEach(c=>sw.raw('recordISOChannel','get',[c.v]));isoRender();break;
   case'recopen':recOpen=true;recIp='';recRender();if(!recEntries&&!recLoading&&recIp)recBrowse(recDir||'/');break;
   case'layout':drawerMode='layout';drawerOpen=!drawerOpen;if(!drawerOpen)editNames=false;render();break;
