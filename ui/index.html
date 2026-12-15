@@ -392,7 +392,24 @@ async function camGrab(c){const r=await fetch(camSnapUrl(c),{cache:'no-store',he
  const cv=camGrab.cv||(camGrab.cv=document.createElement('canvas'));cv.width=FW;cv.height=h;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(bmp,0,0,FW,h);
  const img=x.getImageData(0,0,FW,h);return {bmp,seq,rgba:img.data,gray:toGray(img.data,FW,h),W:FW,H:h}}
 function followState(c){return FOLLOW[c.id]||(FOLLOW[c.id]={on:false,status:'',err:''})}
-function followDrive(c,f,m){const key=m.pan+','+m.tilt+','+m.ps+','+m.ts;if(key===f.cmd)return;f.cmd=key;viscaCam(c,viscaDrive(m),m.pan||m.tilt?'follow: move':'follow: hold')}
+/* Send a move to the camera. Older cameras ignore or choke on a flood of commands, so: a change of direction
+   (or stopping) goes at once; a speed change only if it's a real change, at most 5 a second; a move is repeated
+   every 1.5 s so a camera that missed it still gets it. Every move is written in the window's log. */
+function followDrive(c,f,m){const now=Date.now(),dir=m.pan+','+m.tilt,last=f.sent||{};
+ const turned=dir!==last.dir,moving=m.pan||m.tilt;
+ const faster=moving&&(Math.abs((m.ps||1)-(last.ps||1))>=2||Math.abs((m.ts||1)-(last.ts||1))>=2);
+ const again=moving&&now-(last.t||0)>1500;
+ if(!turned&&!faster&&!again)return;
+ if(!turned&&now-(last.t||0)<200)return;
+ f.sent={dir,ps:m.ps,ts:m.ts,t:now};
+ const words=moving?[m.pan?'pan '+(m.pan>0?'right':'left')+' speed '+m.ps:'',m.tilt?'tilt '+(m.tilt>0?'down':'up')+' speed '+m.ts:''].filter(Boolean).join(', '):'stop';
+ viscaCam(c,viscaDrive(m),'follow: '+words);followLog(c,'sent: '+words+' ['+hex(viscaDrive(m))+']')}
+/* The window's log: what was sent, what the camera answered, and what the tracker saw */
+function followLog(c,t){const f=followState(c);f.log=f.log||[];const line=new Date().toLocaleTimeString()+'  '+t;if(f.log[f.log.length-1]&&f.log[f.log.length-1].slice(12)===line.slice(12))return;f.log.push(line);if(f.log.length>60)f.log.shift();
+ const el=$('flog');if(el&&followPick===c.id){el.textContent=f.log.join('\n');el.scrollTop=el.scrollHeight}}
+function followReplies(c){const f=followState(c);if(!HOSTED||followPick!==c.id)return;
+ apiCmd({type:'viscaReplies',ip:c.ip,since:f.repSince||0}).then(r=>{if(!r||!r.ok)return;for(const x of r.replies||[]){f.repSince=Math.max(f.repSince||0,x.t);followLog(c,'camera: '+x.text)}})}
+setInterval(()=>{const c=followPick!=null&&camById(followPick);if(c)followReplies(c)},1000);
 /* One picture loop per camera, never two: two loops would hand the tracker pictures out of order */
 function followKick(c){const f=followState(c);if(f.looping)return;f.looping=true;followLoop(c)}
 async function followLoop(c){const f=followState(c);if(!f.on&&followPick!==c.id){f.looping=false;return}
@@ -403,8 +420,10 @@ async function followLoop(c){const f=followState(c);if(!f.on&&followPick!==c.id)
    // same picture as last time: nothing new to look at. Safety: if pictures stop coming, the camera stops turning.
    if(Date.now()-(f.lastProc||0)>700)followDrive(c,f,{pan:0,tilt:0,ps:1,ts:1})}
   else if(f.on&&f.tracker){f.seq=p.seq||0;f.lastProc=Date.now();const r=f.tracker.update(p.gray,p.W,p.H,p.rgba);f.last=r;
+   const was=f.status;
    if(r.lost){f.lostMs=(f.lostMs||0)+(Date.now()-(f.lastT||t0));f.status='Lost them for a moment: holding the shot';}
    else{f.lostMs=0;f.status='Following'}
+   if(f.status!==was)followLog(c,f.status+' (sure '+r.psr.toFixed(0)+(r.match!=null?', colours '+Math.round(r.match*100)+'%':'')+', at '+Math.round(r.x/p.W*100)+'% across)');
    f.lastT=Date.now();
    const m=f.ctl.step(r.x/p.W,r.y/p.H,r.lost,Date.now(),r.psr>=12&&(r.match==null||r.match>=0.85));if(m.blocked)f.status='Not sure it\'s still the right person: holding the shot';
    followDrive(c,f,m)}
@@ -417,11 +436,11 @@ function followStart(c,p,box){const f=followState(c);
  // the Move SE's own tracking would fight ours: turn it off first
  if(c.track&&c.tracking)setTracking(c,false);
  f.tracker=new GSRTracker();f.tracker.init(p.gray,p.W,p.H,box,p.rgba);
- f.ctl=new GSRFollow({speed:c.followSpeed||'normal',tilt:c.followTilt!==false});
+ f.ctl=new GSRFollow({speed:c.followSpeed||'normal',tilt:c.followTilt!==false,min:c.followMin||3});followLog(c,'picked a person at '+Math.round((box.x+box.w/2)/p.W*100)+'% across; speed '+(c.followSpeed||'normal')+', slowest '+(c.followMin||3)+' (camera '+c.ip+', '+(PROTOS[c.proto]||PROTOS.ptzo_udp).label+')');
  f.ctl.ty=Math.min(0.8,Math.max(0.2,(box.y+box.h/2)/p.H));   // keep the headroom the operator framed
- f.on=true;f.cmd='';f.lostMs=0;f.seq=p.seq||0;f.startedAt=Date.now();f.lastProc=Date.now();f.status='Following';followKick(c);render()}
+ f.on=true;f.sent=null;f.lostMs=0;f.seq=p.seq||0;f.startedAt=Date.now();f.lastProc=Date.now();f.status='Following';followKick(c);render()}
 function followStop(c,why){const f=FOLLOW[c.id];if(!f||!f.on)return;f.on=false;f.tracker=null;f.status=why||'';
- f.cmd='';viscaCam(c,viscaDrive({pan:0,tilt:0,ps:1,ts:1}),'follow: stop');render()}
+ f.sent=null;viscaCam(c,viscaDrive({pan:0,tilt:0,ps:1,ts:1}),'follow: stop');followLog(c,'sent: stop (following ended'+(why?': '+why:'')+')');render()}
 function followStopAll(){cams.forEach(c=>followStop(c))}
 window.addEventListener('beforeunload',followStopAll);
 /* The pick window: the camera's live picture; draw a box around the person (or tap them) */
@@ -432,7 +451,12 @@ function followRender(){let d=$('followdlg');const c=followPick!=null?camById(fo
   d.addEventListener('click',e=>{const b=e.target.closest('button,input');if(!b)return;const a=b.dataset.fa,cc=camById(followPick);if(!cc)return;
    if(a==='close')followClose();else if(a==='stop'){followStop(cc,'Stopped');followRender()}else if(a==='dot'){followShowDot=b.checked}
    else if(a==='speed'){cc.followSpeed=b.dataset.v;keepCams();const f=followState(cc);if(f.ctl)f.ctl.setSpeed(cc.followSpeed);followRender()}
-   else if(a==='tilt'){cc.followTilt=b.checked;keepCams();const f=followState(cc);if(f.ctl)f.ctl.tilt=b.checked}});
+   else if(a==='tilt'){cc.followTilt=b.checked;keepCams();const f=followState(cc);if(f.ctl)f.ctl.tilt=b.checked}
+   else if(a==='test'){const f=followState(cc);if(f.on)return;const dir=+b.dataset.v,sp=cc.followMin||3,m={pan:dir,tilt:0,ps:sp,ts:1};
+    f.sent=null;viscaCam(cc,viscaDrive(m),'follow test');followLog(cc,'test: pan '+(dir>0?'right':'left')+' speed '+sp+' for 1 s ['+hex(viscaDrive(m))+']');
+    setTimeout(()=>{viscaCam(cc,viscaDrive({pan:0,tilt:0,ps:1,ts:1}),'follow test stop');followLog(cc,'test: stop')},1000)}});
+  d.addEventListener('input',e=>{if(e.target.dataset.fa!=='min')return;const cc=camById(followPick);if(!cc)return;cc.followMin=+e.target.value;const v=$('fminv');if(v)v.textContent=cc.followMin;const f=followState(cc);if(f.ctl)f.ctl.min=cc.followMin});
+  d.addEventListener('change',e=>{if(e.target.dataset.fa==='min')keepCams()});
   bindFollowCanvas(d)}
  const f=followState(c),sp=c.followSpeed||'normal';
  d.innerHTML=`<div class="rbox" style="width:min(980px,100%)"><div class="rrow"><h2 style="flex:1">Follow a person · ${esc(c.name)}</h2>${f.on?'<button data-fa="stop" class="ftb">Stop following</button>':''}<button data-fa="close">${f.on?'Done':'Close'}</button></div>
@@ -442,6 +466,10 @@ function followRender(){let d=$('followdlg');const c=followPick!=null?camById(fo
   <div class="rrow"><span class="hint">Speed</span><div class="seg">${[['gentle','Gentle'],['normal','Normal'],['fast','Fast']].map(([v,l])=>`<button data-fa="speed" data-v="${v}" class="${sp===v?'on-white':''}" aria-pressed="${sp===v}">${l}</button>`).join('')}</div>
    <label class="hint"><input type="checkbox" data-fa="tilt" ${c.followTilt!==false?'checked':''}> Follow up and down too</label>
    <label class="hint"><input type="checkbox" data-fa="dot" ${followShowDot?'checked':''}> Show a small dot on who it's following (this window only)</label></div>
+  <div class="rrow"><label class="hint" for="fmin">Slowest speed that moves this camera</label><input type="range" id="fmin" data-fa="min" min="1" max="10" step="1" value="${c.followMin||3}" style="flex:1 1 140px"><b id="fminv">${c.followMin||3}</b>
+   <button data-fa="test" data-v="-1" ${f.on?'disabled':''}>◀ Test 1 s</button><button data-fa="test" data-v="1" ${f.on?'disabled':''}>Test 1 s ▶</button></div>
+  <span class="hint" style="margin-top:-6px">Older cameras hardly move at the slowest speeds. Press Test: if the camera doesn't turn, raise the slowest speed and test again.</span>
+  <details ${f.log&&f.log.length?'open':''}><summary class="hint">Log: what was sent to the camera and what it answered</summary><pre id="flog" style="white-space:pre-wrap;max-height:22vh;overflow:auto;margin:6px 0 0;font-size:12px">${esc((f.log||[]).join('\n'))}</pre></details>
   <p class="hint" style="margin:0">Moving the camera by hand (arrows, zoom or a preset) stops following. Keep this screen open while it follows.</p></div>`;
  followPaint(c)}
 function followPaint(c){const cv=$('fcv');if(!cv)return;const f=followState(c),b=f.frame;const st=$('fstat');

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.18 (test build, Windows only)
+- **Follow a person on older cameras:** the Move SE moved but older PTZOptics cameras sat still, while their arrows worked. Following used speeds down to 1, which older cameras barely move at, and sent a new command for every small speed change (up to 10 a second). Now:
+  - **Slowest speed that moves this camera** (per camera, 1–10, starts at 3) in the Follow window, with **◀ Test 1 s / Test 1 s ▶** buttons that turn the camera at that speed so you can see it move.
+  - Commands: a change of direction or a stop goes at once; a speed change only when it changes by 2 or more, at most 5 a second; a move is repeated every 1.5 s in case the camera missed it.
+- **Log** in the Follow window: each move sent (with its bytes), what the camera answered (OK / done / error such as "busy" or "not understood"), and what the tracker saw (Following / Lost, how sure, colour match, where across the picture).
+
 ## 1.8.17 (test build, Windows only)
 - **Follow a person on live video:** the booth computer reads each camera's RTSP stream with FFmpeg (now bundled with the app) and keeps the newest frame (about 10 a second, 640 wide). Tries /2 (the smaller second stream), /1, /stream2, /stream1 and remembers what works. One reader per camera, stopped 20 s after the last use; restarts by itself if the stream drops. Edit cameras: "Video for Follow a person" (Live video from the camera (RTSP), the default, or Still pictures), RTSP port, stream, and a login only if RTSP authentication is on.
 - **Tells people apart by colour:** the colours of the picked person are kept; a spot that doesn't match isn't followed, and the tracker only learns from clear pictures of the right person, so someone walking in front no longer takes over.

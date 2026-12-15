@@ -284,6 +284,8 @@
    */
   class GSRFollow {
     constructor(opts = {}) {
+      // the slowest speed that really moves this camera (older cameras barely move at 1-2)
+      this.min = Math.max(1, Math.min(12, opts.min || 1));
       this.setSpeed(opts.speed || 'normal');
       this.tilt = opts.tilt !== false;
       this.tx = 0.5; this.ty = 0.5;
@@ -324,7 +326,10 @@
       this.movingX = this.movingX ? ax > 0.03 : ax > 0.07;
       if (this.movingX && !wasMoving) this.run = { dir: Math.sign(ex), t0: t, e0: ax };
       this.movingY = this.tilt && (this.movingY ? ay > 0.05 : ay > 0.12);
-      const sp = (e, max) => Math.max(1, Math.min(max, Math.round(Math.abs(e) * this.k.gain)));
+      const sp = (e, max) => {
+        const top = Math.max(this.min, max);
+        return Math.max(this.min, Math.min(top, Math.round(this.min - 1 + Math.abs(e) * this.k.gain)));
+      };
       return {
         pan: this.movingX ? (ex > 0 ? 1 : -1) : 0,
         tilt: this.movingY ? (ey > 0 ? 1 : -1) : 0,

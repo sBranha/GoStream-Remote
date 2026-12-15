@@ -20,6 +20,28 @@ function isLocalIp(ip) {
 let udp = null;
 const tcp = new Map(); // "ip:port" -> socket
 
+// What each camera answered lately (VISCA ACK / done / error), so "Follow a person" can show it
+const replies = new Map(); // ip -> [{ t, text }]
+const VERR = { 1: 'message length error', 2: 'not understood (syntax error)', 3: 'busy (command buffer full)', 4: 'cancelled', 5: 'no socket', 0x41: 'not possible right now' };
+function noteReply(ip, buf) {
+  let b = [...buf];
+  if (b.length > 8 && b[0] === 0x01 && (b[1] === 0x11 || b[1] === 0x00)) b = b.slice(8); // VISCA over IP header
+  const out = [];
+  for (let i = 0; i < b.length; i++) {
+    if ((b[i] & 0xf0) !== 0x90) continue;
+    const k = b[i + 1] & 0xf0, e = b[i + 2];
+    out.push(k === 0x40 ? 'OK (received)' : k === 0x50 ? 'done' : k === 0x60 ? 'error: ' + (VERR[e] || 'code ' + e) : 'answer ' + (b[i + 1] || 0).toString(16));
+  }
+  if (!out.length) return;
+  const l = replies.get(ip) || [];
+  for (const text of out) l.push({ t: Date.now(), text });
+  while (l.length > 30) l.shift();
+  replies.set(ip, l);
+}
+function viscaReplies(ip, since) {
+  return (replies.get(String(ip)) || []).filter((r) => r.t > (Number(since) || 0));
+}
+
 function sendVisca(ip, port, proto, bytes) {
   if (!isLocalIp(ip)) return 'not a local address';
   port = Number(port);
@@ -33,7 +55,7 @@ function sendVisca(ip, port, proto, bytes) {
       s = net.connect({ host: ip, port });
       s.setNoDelay(true);
       s.on('error', () => {});
-      s.on('data', () => {}); // camera replies (ACK/completion) are not needed
+      s.on('data', (d) => noteReply(ip, d)); // camera replies (ACK / done / error), shown in Follow a person
       s.on('close', () => tcp.get(key) === s && tcp.delete(key));
       tcp.set(key, s);
     }
@@ -43,6 +65,7 @@ function sendVisca(ip, port, proto, bytes) {
   if (!udp) {
     udp = dgram.createSocket('udp4');
     udp.on('error', () => {});
+    udp.on('message', (msg, rinfo) => noteReply(rinfo.address, msg));
   }
   udp.send(buf, port, ip, () => {});
   return null;
@@ -192,4 +215,4 @@ function closeAll() {
   }
 }
 
-module.exports = { sendVisca, cameraHttp, cameraSnapshot, cameraSnapshotAuto, useChromeFetch, digestAuth, isLocalIp, closeAll };
+module.exports = { viscaReplies, sendVisca, cameraHttp, cameraSnapshot, cameraSnapshotAuto, useChromeFetch, digestAuth, isLocalIp, closeAll };

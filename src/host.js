@@ -470,6 +470,8 @@ function createHost(opts) {
         const err = cameras.sendVisca(String(cmd.ip || ''), cmd.port, cmd.proto === 'tcp' ? 'tcp' : 'udp', cmd.bytes);
         return err ? { ok: false, error: err } : { ok: true };
       }
+      case 'viscaReplies':
+        return { ok: true, replies: cameras.viscaReplies(cmd.ip, cmd.since) };
       case 'camhttp':
         return cameras.cameraHttp(String(cmd.ip || ''), String(cmd.path || ''));
       case 'store': {

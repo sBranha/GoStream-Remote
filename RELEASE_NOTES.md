@@ -1,4 +1,6 @@
-GoStream Remote 1.8.17 (test build, Windows)
+GoStream Remote 1.8.18 (test build, Windows)
+
+**Fixed in 1.8.18:** Follow a person on older PTZ cameras. Older cameras hardly move at the slowest speeds, so each camera now has a "Slowest speed that moves this camera" (3 to start) with Test buttons, and commands are sent at a pace older cameras keep up with. The Follow window has a log of what was sent and what the camera answered.
 
 **New in 1.8.17:** Follow a person uses the camera's **live video** (RTSP), about 10 pictures a second, instead of still pictures. It tells people apart by their colours too, so someone walking in front doesn't take over, and it has safety stops: the camera stops turning if the video stalls, if what it follows reaches the edge of the shot, or if it isn't sure it still has the right person. Edit cameras: "Video for Follow a person" (live video by default, or still pictures), RTSP port (554) and stream (found by itself).
 
