@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.21 (test build, Windows only)
+- **"File not found" in Graphics can be cleared:** each missing file gets its own line saying which graphics use it (or that none do), a **Show me** button that selects the graphic that uses it, and **Forget it**, which (after asking) stops the app looking for the file. Graphics that used it keep everything else. The file itself is never deleted. Before, there was no way to remove a file you'd browsed to once, so the warning stayed for good.
+
 ## 1.8.20 (test build, Windows only)
 - **Graphics in its own window:** the Graphics button opens Graphics in a separate window (desktop app: a real window you can move to another monitor; browser: a pop-up window), so the switcher stays usable in the main window at the same time. Pressing Graphics again brings the same window forward; Close shuts the window. Its size and place are remembered, and it reopens if it was open when the app was closed. Phones and narrow screens keep the old view over the screen.
 

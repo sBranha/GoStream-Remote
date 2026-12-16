@@ -1,4 +1,6 @@
-GoStream Remote 1.8.20 (test build, Windows)
+GoStream Remote 1.8.21 (test build, Windows)
+
+**Fixed in 1.8.21:** the yellow "File not found" bar in Graphics can now be cleared. It says which graphics use the missing file (or that none do), **Show me** jumps to that graphic, and **Forget it** stops the app looking for the file. Nothing is deleted from the computer.
 
 **New in 1.8.20:** Graphics opens in its own window. Run the switcher in the main window while you build and fire graphics in the other — put it on a second monitor if you have one. It remembers where you put it and reopens there next time. On a phone it still opens over the screen like before.
 

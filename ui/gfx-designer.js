@@ -257,6 +257,11 @@ function gfxLibrary(kinds) {
   const all = [...(s.images || []).map((x) => ({ ...x, kind: x.kind || (/\.(mp4|webm|mov)$/.test(x.id) ? 'video' : 'image') })), ...(s.links || [])];
   return all.filter((x) => kinds.includes(x.kind));
 }
+// graphics that use a file (picture, video, font, list picture...)
+function gfxUsersOf(id) {
+  const l = (gfxState.links || []).find((x) => x.id === id);
+  return (gfxState.layers || []).filter((L) => { const j = JSON.stringify(L); return j.includes('"' + id + '"') || (l && l.family && j.includes('"' + l.family + '"')); });
+}
 // a picture / video chooser: the library, Upload…, Browse this computer…
 function gfxPicker(label, key, cur, kinds) {
   const list = gfxLibrary(kinds);
@@ -662,7 +667,13 @@ function gfxHead() {
     if (P.paused) h += `<div class="galert red"><b>Automation is paused</b><span>${P.pausedWhy === 'ftb' ? 'You faded to black.' : 'Clear All was pressed.'} Sequences, repeats, schedules and camera names won't bring graphics back until you resume. You can still show graphics yourself.</span><button class="on-green" data-a="resume">Resume</button></div>`;
     if (run.length) h += `<div class="galert"><b>Running:</b>${run.map(([id, st]) => { const q = (gfxState.seqs || []).find((x) => x.id === id); return `<span class="gchip">${esc(q ? q.name : 'Sequence')}${st === 'paused' ? ' (paused)' : ''} <button class="gsm" data-a="${st === 'paused' ? 'seqresume' : 'seqpause'}" data-v="${id}">${st === 'paused' ? 'Resume' : 'Pause'}</button><button class="gsm" data-a="seqstop" data-v="${id}">Stop</button></span>`; }).join('')}</div>`;
     if (pr.save) h += `<div class="galert red"><b>Not saved</b><span>${esc(pr.save)}</span></div>`;
-    if (gfxMissing.size) h += `<div class="galert"><b>File not found</b><span>${[...gfxMissing].map((id) => { const l = (gfxState.links || []).find((x) => x.id === id); return esc(l ? l.name : id); }).join(', ')} — moved or renamed on this computer. Browse to it again.</span></div>`;
+    if (gfxMissing.size) h += [...gfxMissing].map((id) => {
+      const l = (gfxState.links || []).find((x) => x.id === id);
+      const users = gfxUsersOf(id);
+      const where = users.length ? 'Used by: ' + users.map((x) => esc(x.name)).join(', ') + '.' : 'No graphic uses it, so you can forget it.';
+      const find = users.length ? `<button class="gsm" data-a="missfind" data-v="${esc(id)}">Show me</button>` : '';
+      return `<div class="galert"><b>File not found</b><span>${esc(l ? l.name : id)} was moved or renamed on this computer. ${where}</span>${find}<button class="gsm" data-a="missforget" data-v="${esc(id)}">Forget it</button></div>`;
+    }).join('');
     const recent = (pr.reports || []).filter((r) => gfxState.now - r.at < 15 * 60000);
     if (recent.length) h += `<div class="galert"><b>The graphics page had a problem</b><span>${esc(recent[recent.length - 1].msg)}${recent.length > 1 ? ' (and ' + (recent.length - 1) + ' more)' : ''}</span></div>`;
     al.innerHTML = h;
@@ -893,6 +904,13 @@ function gfxClick(e) {
     case 'wizgo': gfxWizardGo(); break;
     case 'upload': { const key = ds.key; gfxFile(GFX_ACCEPT[ds.kind] || GFX_ACCEPT.image, (r) => gfxSetFile(key, r.id)); break; }
     case 'browse': gfxBrowse(ds.key, ds.kind); break;
+    case 'missfind': { const u = gfxUsersOf(v)[0]; if (u) gfxPick(u.id, {}); break; }
+    case 'missforget': {
+      const l = (gfxState.links || []).find((x) => x.id === v), users = gfxUsersOf(v);
+      const msg = 'Forget “' + (l ? l.name : v) + '”?\n\nThe app stops looking for it. The file itself is not deleted.' + (users.length ? '\n\nThese graphics lose it (their other settings stay): ' + users.map((x) => x.name).join(', ') : '');
+      if (confirm(msg)) gfxCmd({ op: 'linkRemove', id: v });
+      break;
+    }
     case 'sendDraft': gfxSendDrafts(ds.id); break;
     case 'dropDraft': delete gfxDrafts[ds.id]; gfxRender(); break;
     case 'copystyle': if (L) { gfxStyleClip = { style: JSON.parse(JSON.stringify(L.style)), fx: JSON.parse(JSON.stringify(L.fx)), anim: L.anim, animMs: L.animMs, build: L.build || '', buildOut: L.buildOut || 'reverse', energy: L.energy == null ? 1 : L.energy, stagger: L.stagger == null ? 90 : L.stagger, deco: { ...(L.deco || {}) } }; gfxMsg = 'Style copied: pick other graphics and press Paste style.'; gfxTools(); } break;

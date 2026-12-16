@@ -478,3 +478,21 @@ test('1.8.5: a new graphics setup is see-through; a saved green setting is kept'
   assert.strictEqual(g2.view().page.bg, 'green', 'someone already keying green keeps green');
   g2.stop();
 });
+
+test('1.8.21: a missing linked file can be forgotten; graphics using it keep everything else', async () => {
+  const d = tmp();
+  const g = createGraphics({ file: path.join(d, 'g.json'), dir: path.join(d, 'img'), linkEvery: 80 });
+  const fp = path.join(d, 'Compassion City Church-854x480-avc1-opus.mp4');
+  fs.writeFileSync(fp, PNG);
+  const id = g.addLink(fp).id;
+  const L = g.command({ op: 'add', kind: 'image', patch: { image: id, name: 'Intro' } });
+  fs.unlinkSync(fp);
+  await new Promise((r) => setTimeout(r, 250));
+  assert.strictEqual(g.view().links[0].missing, true);
+  assert.strictEqual(g.command({ op: 'linkRemove', id }).ok, true);
+  assert.strictEqual(g.view().links.length, 0, 'no longer looked for');
+  const lay = g.view().layers[0];
+  assert.strictEqual(lay.image, '', 'the graphic lets go of it');
+  assert.ok(lay, 'the graphic itself stays');
+  g.stop();
+});
