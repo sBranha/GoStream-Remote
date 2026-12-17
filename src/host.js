@@ -718,7 +718,10 @@ function createHost(opts) {
         }
         persons = persons || (opts.persons || createPersons());
         const key = q('ip') + '|' + (q('src') || 'snap');
-        persons.find(key, r.buf, r.seq || 0, r.at || Date.now()).then((found) => {
+        // hint=x,y,w,h (0..1): where the person being followed is, for a closer look there (1.8.24)
+        const hv = q('hint').split(',').map(Number);
+        const hint = hv.length === 4 && hv.every((v) => Number.isFinite(v) && v >= 0 && v <= 1) ? { x: hv[0], y: hv[1], w: hv[2], h: hv[3] } : null;
+        persons.find(key, r.buf, r.seq || 0, r.at || Date.now(), hint).then((found) => {
           const body = { ok: true, seq: r.seq || 0, jpg: r.buf.toString('base64'), people: null };
           if (found && found.ok) Object.assign(body, packPeople(found), { ok: true });
           else body.peopleError = (found && found.error) || 'the person finder did not answer';

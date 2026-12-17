@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.24 (test build, Windows only)
+- **Fixed: Follow a person went to the Christmas tree.** The person finder sometimes mistakes a decorated tree for a person, and 1.8.23 was too forgiving about taking it. Now:
+  - anything the finder isn't sure is a person is only taken if it clearly looks like the person you picked;
+  - one fixed limit on how different someone may look (1.8.23 allowed far more after a moment's gap);
+  - everyone is also checked against how the person looked when you tapped them, so the learned look can't drift onto something else;
+  - it only learns more of their look from pictures that clearly match.
+- **Loses the pastor less:** each picture it takes a second, closer look around where the person is, so someone far from the camera (small in the shot) is found much more reliably.
+- **Keeps up with a pastor who moves fast:** when it loses sight of someone who was walking, it keeps turning with them for up to 1.5 s (easing off) instead of stopping after 0.6 s; near the edge of the shot it may turn faster than usual to keep them in.
+
 ## 1.8.23 (test build, Windows only)
 - **Fixed: Follow a person flung the camera off the person the moment it started.** 1.8.22 assumed a wide camera view and turned zoomed-in church cameras several times too fast. Now it:
   - starts by assuming a zoomed-in view and turns slowly for the first moment, then opens up gradually;

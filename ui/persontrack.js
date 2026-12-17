@@ -1,5 +1,5 @@
 /*
- * Follow a person (1.8.22): the camera keeps one person in shot, the way a camera operator would.
+ * Follow a person (1.8.22, 1.8.24): the camera keeps one person in shot, the way a camera operator would.
  *
  * Adapted from Churchfront Video's auto tracking (Apache-2.0, Churchfront LLC,
  * https://github.com/Churchfront/churchfront-video): its way of keeping hold of one person (IdentityMatch,
@@ -83,6 +83,10 @@
     return best;
   }
 
+  const HARD_MAX = 0.55; // look distance: never anyone less like them than this
+  const ANCHOR_MAX = 0.6; // look distance from how they looked when picked
+  const SURE_PERSON = 0.45; // the finder's own score: below this it might not be a person at all
+
   // ---------- which one is them (Churchfront's IdentityMatch, a little stricter about guessing) ----------
   function limitOf(model) {
     if (model.own == null) return null;
@@ -100,10 +104,16 @@
     const limit = limitOf(model) ?? 0.45;
     // back after a gap: they have to look clearly like them, not just near enough
     const backLimit = continuous ? limit : Math.min(limit, (model.own ?? 0.15) * 1.8 + 0.05);
-    const hardMax = Math.max(0.55, limit * 1.5);
+    // 1.8.24: one fixed ceiling. Anything that looks less like them than this is never them, however near
+    // (1.8.23 allowed up to 0.8 and took a Christmas tree)
+    const hardMax = HARD_MAX;
     const near = people.map((p, i) => i).filter((i) => {
       const q = people[i];
       if (q.position >= reach) return false;
+      // still has to look like the person as they were when picked (the learned look can't drift onto something else)
+      if (q.anchor != null && q.anchor > ANCHOR_MAX) return false;
+      // something the finder isn't sure is a person (a tree, a statue, a coat on a chair) only counts if it clearly looks like them
+      if (q.score != null && q.score < SURE_PERSON && (q.appearance == null || q.appearance > Math.min(limit, (model.own ?? 0.15) * 2 + 0.1))) return false;
       // a moment ago they were this tall: someone suddenly much taller or shorter is someone else (or two people
       // merged into one box)
       if (continuous && q.size != null && q.size > 0.4) return false;
@@ -117,12 +127,12 @@
     const known = near.filter((i) => people[i].appearance != null).sort((a, b) => people[a].appearance - people[b].appearance);
     if (!known.length) {
       // nothing to tell them apart by (too small to see): only the one person right where they should be
-      return continuous && near.length === 1 ? { take: nearest, sure: false } : { wait: true };
+      return continuous && near.length === 1 && (people[nearest].score == null || people[nearest].score >= SURE_PERSON) ? { take: nearest, sure: false } : { wait: true };
     }
     const best = known[0], bd = people[best].appearance;
     if (near.length === 1) {
       if (bd <= backLimit) return { take: best, sure: bd <= limit };
-      return continuous && bd <= limit * 1.3 ? { take: best, sure: false } : { wait: true };
+      return continuous && bd <= Math.min(hardMax, limit * 1.3) ? { take: best, sure: false } : { wait: true };
     }
     // Two or more people where they should be (crossing, standing together). Take the one who clearly looks
     // most like them. Churchfront takes the nearest when that isn't clear; that is where a camera bounces to
@@ -131,7 +141,7 @@
     const next = known.length > 1 ? people[known[1]].appearance : null;
     const clear = (next == null ? false : bd < next * 0.8) && bd <= backLimit;
     if (clear) return { take: best, sure: true };
-    if (continuous && best === nearest && bd <= limit * 1.3) {
+    if (continuous && best === nearest && bd <= Math.min(hardMax, limit * 1.3)) {
       const apart = byPos.slice(1).every((i) => people[i].position > people[nearest].position * 2.5 + 0.04);
       if (apart) return { take: nearest, sure: false };
     }
@@ -274,6 +284,8 @@
       const cands = people.map((q) => ({
         position: Math.hypot(q.c.x - exp.x, q.c.y - exp.y),
         appearance: this.gallery.length ? galleryDistance(q.p, this.gallery) : null,
+        anchor: this.anchors ? galleryDistance(q.p, this.gallery.slice(0, this.anchors)) : null,
+        score: q.p.score,
         size: Math.abs(Math.log(q.p.h / last.p.h)),
       }));
       const ch = choose(cands, reach, gone, { own: this.own, others: this.others });
@@ -281,8 +293,11 @@
       if (ch.wait) {
         this.status = gone > 5 ? 'Lost them: holding the shot until they come back' : gone > 0.6 ? 'Lost them for a moment: holding the shot' : 'Not sure which one is them: holding';
         this.people = people.length;
-        // a moment's gap: keep turning as they were walking; after it, hold still
-        if (gone > 0.6) return this._hold(this.status);
+        // a moment's gap: keep turning as they were walking (longer, easing off, if they were really walking,
+        // so someone walking briskly isn't left to walk out of the shot); after it, hold still
+        const coast = Math.abs(this.walkW) > 0.5 ? 1.5 : 0.6;
+        if (gone > coast) return this._hold(this.status);
+        this._fade = gone <= 0.6 ? 1 : Math.max(0, 1 - (gone - 0.6) / (coast - 0.6));
         return this._steer(null, dt, t);
       }
       const next = people[ch.take];
@@ -300,8 +315,11 @@
       if (!alone) this.aloneSince = null;
       else if (this.aloneSince == null) this.aloneSince = t;
       const settled = gone < 0.7 && this.aloneSince != null && t - this.aloneSince > 1000;
-      if (!(sure || settled) || !(next.p.print || next.p.colours)) return;
       const d = cands[i].appearance;
+      // 1.8.24: "alone for a second" alone isn't enough to learn from: what it took must also look like them
+      // (otherwise a wrong take could teach it the wrong look)
+      const okLook = d != null && d <= (limitOf({ own: this.own, others: this.others }) ?? 0.45) && (cands[i].anchor == null || cands[i].anchor <= ANCHOR_MAX * 0.8);
+      if (!((sure && okLook) || (settled && okLook)) || !(next.p.print || next.p.colours)) return;
       if (d != null) this.own = this.own == null ? d : this.own + (d - this.own) * 0.2;
       if (sure) cands.forEach((c, j) => {
         if (j !== i && c.position < reach * 1.5 && c.appearance != null) this.others = this.others == null ? c.appearance : this.others + (c.appearance - this.others) * 0.2;
@@ -359,8 +377,9 @@
       const walkingX = Math.abs(this.walkW) > 0.3, walkingY = Math.abs(this.walkWY) > 0.3;
       if (!person) {
         // a moment without them: carry on at their walking speed, no correction
-        this.rx = easeRate(this.rx, walkVX, dt, false, k);
-        this.ry = easeRate(this.ry, this.tilt ? walkVY : 0, dt, false, k);
+        const fade = this._fade == null ? 1 : this._fade;
+        this.rx = easeRate(this.rx, walkVX * fade, dt, false, k);
+        this.ry = easeRate(this.ry, this.tilt ? walkVY * fade : 0, dt, false, k);
         return this._send(t, this.status);
       }
       // lead room only for someone really walking
@@ -389,7 +408,8 @@
       const kp = Math.min(2.5, Math.min(1.6, 1.2 * k) * (1 + 1.5 * urgency));
       // never faster than a brisk walk across the shot (a wrong reading can't swing the camera away)
       const cap = (v, m) => Math.max(-m, Math.min(m, v));
-      this.rx = easeRate(this.rx, this.panning ? cap(walkVX + kp * ex, 0.5 * k) : 0, dt, urgency > 0.3, k);
+      // a pastor who moves fast: near the edge of the shot it may turn faster than usual to keep them in
+      this.rx = easeRate(this.rx, this.panning ? cap(walkVX + kp * ex, (0.5 + 0.4 * urgency) * k) : 0, dt, urgency > 0.3, k);
       this.ry = easeRate(this.ry, this.tilting ? cap(walkVY + kp * ey, 0.35 * k) : 0, dt, false, k);
       this.urgency = urgency;
       return this._send(t, 'Following');
@@ -411,7 +431,7 @@
       // and from then on the top speed opens up gradually (one step every 0.15 s)
       const since = this.startedAt != null ? t - this.startedAt : 1e9;
       const ramp = since < 1500 ? 0 : Math.floor((since - 1500) / 150);
-      const topP = Math.min(this.topPan, this.min + 3 + ramp), topT = Math.min(this.topTilt, this.min + 2 + ramp);
+      const topP = Math.min(this.topPan + (this.urgency > 0.5 && since > 3000 ? 4 : 0), this.min + 3 + ramp), topT = Math.min(this.topTilt, this.min + 2 + ramp);
       let ps = this._level(this.rx, this.gainX, Math.max(this.min, topP), this.panning || Math.abs(this.rx) > 0.01);
       let ts = this.tilt ? this._level(this.ry, this.gainY, Math.max(this.min, topT), this.tilting || Math.abs(this.ry) > 0.01) : 0;
       // never more than 3 speeds faster from one picture to the next
@@ -426,6 +446,12 @@
       this.walkSpeed = 0; this.walkSpeedY = 0; this.lastEye = null;
       if (this.sent.pan || this.sent.tilt) this.sent = { pan: 0, tilt: 0, ps: 0, ts: 0, since: this._lastT || 0 };
       return { pan: 0, tilt: 0, ps: 1, ts: 1, status, lost: true };
+    }
+    /** Where to take a closer look next picture: the box they're in, or were last seen in (0..1) */
+    hint() {
+      if (!this.target) return null;
+      const p = this.target.p;
+      return { x: p.x, y: p.y, w: p.w, h: p.h };
     }
     /** Where the person it follows is now (0..1), for the dot in the app's own window */
     where() { return this.target && this.status === 'Following' ? { x: this.target.eye.x, y: this.target.p.y + this.target.p.h * 0.35 } : null; }

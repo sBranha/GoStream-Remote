@@ -190,3 +190,29 @@ test('camera picture with people=1 answers the picture and the people found in i
     await host.close();
   }
 });
+
+test('1.8.24: never takes something the finder is unsure is a person (the Christmas tree), unless it clearly looks like them', () => {
+  const model = { own: 0.15, others: 0.9 };
+  // a low-score "person" right where they should be that only half looks like them: not taken
+  assert.deepStrictEqual(choose([{ position: 0.02, appearance: 0.5, score: 0.35 }], 0.3, 0.1, model), { wait: true });
+  // no look to go on and a low score: not taken
+  assert.deepStrictEqual(choose([{ position: 0.02, appearance: null, score: 0.35 }], 0.3, 0.1, model), { wait: true });
+  // looks nothing like how they looked when picked, even if the learned look drifted: not taken
+  assert.deepStrictEqual(choose([{ position: 0.02, appearance: 0.2, anchor: 0.9, score: 0.9 }], 0.3, 0.1, model), { wait: true });
+  // the real person, sure: taken
+  assert.deepStrictEqual(choose([{ position: 0.02, appearance: 0.2, anchor: 0.25, score: 0.8 }], 0.3, 0.1, model), { take: 0, sure: true });
+});
+
+test('1.8.24: a pastor walking out of sight briefly: the camera keeps turning with them, then holds', () => {
+  const tr = new GSRPersonFollow({ speed: 'normal', min: 1 });
+  let t = 1000, px = 0.5;
+  tr.pick(frame([person(px, 0.2, RED)], t), { x: 0.5, y: 0.4, w: 0, h: 0 });
+  let m;
+  const still = { dx: 0, dy: 0, dt: 0.1, sure: 1 }; // the room isn't moving in this pretend picture: only they are
+  for (let i = 0; i < 50; i++) { t += 100; px += 0.02; m = tr.update(frame([person(px, 0.2, RED)], t, still)); }
+  assert.ok(m.pan > 0, 'turning right with them');
+  t += 900; m = tr.update(frame([], t));
+  assert.ok(m.pan > 0, 'still turning a moment after losing them while walking');
+  t += 1000; m = tr.update(frame([], t));
+  assert.strictEqual(m.pan, 0, 'holds after a while');
+});

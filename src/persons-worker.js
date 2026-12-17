@@ -107,6 +107,13 @@ function decode(out, r, W, H, minScore) {
   }
   return keep;
 }
+/** The whole picture's people and the closer look's: the same person found twice is kept once (the surer one) */
+function mergePeople(a, b) {
+  const all = a.concat(b).sort((p, q) => q.score - p.score);
+  const keep = [];
+  for (const p of all) if (keep.every((q) => iou(p, q) < 0.45)) keep.push(p);
+  return keep.slice(0, 30);
+}
 function iou(a, b) {
   const x0 = Math.max(a.x, b.x), y0 = Math.max(a.y, b.y), x1 = Math.min(a.x + a.w, b.x + b.w), y1 = Math.min(a.y + a.h, b.y + b.h);
   const i = Math.max(0, x1 - x0) * Math.max(0, y1 - y0);
@@ -271,7 +278,27 @@ async function look1(msg) {
   const { data: rgba, width: W, height: H } = img;
   const { x, r } = letterbox(rgba, W, H);
   const out = (await det.run({ images: new ort.Tensor('float32', x, [1, 3, SIZE, SIZE]) })).output.data;
-  const people = decode(out, r, W, H, msg.minScore || 0.3);
+  let people = decode(out, r, W, H, msg.minScore || 0.3);
+  // 1.8.24: a second, closer look around where the person being followed is. Far from the camera they're
+  // small in the whole picture and the finder misses them; in a crop twice as close it sees them clearly.
+  const hint = msg.hint;
+  if (hint && hint.h > 0 && hint.h < 0.45) {
+    const ch = Math.min(H, Math.max(hint.h * H * 2.4, H * 0.35)), cw = Math.min(W, ch * (W / H));
+    const cx = (hint.x + hint.w / 2) * W, cy = (hint.y + hint.h / 2) * H;
+    const x0 = Math.round(Math.max(0, Math.min(W - cw, cx - cw / 2))), y0 = Math.round(Math.max(0, Math.min(H - ch, cy - ch / 2)));
+    const w = Math.round(cw), h = Math.round(ch);
+    if (w > 32 && h > 32 && w < W * 0.9) {
+      const sub = new Uint8Array(w * h * 4);
+      for (let y = 0; y < h; y++) sub.set(rgba.subarray(((y0 + y) * W + x0) * 4, ((y0 + y) * W + x0 + w) * 4), y * w * 4);
+      const lb = letterbox(sub, w, h);
+      const o2 = (await det.run({ images: new ort.Tensor('float32', lb.x, [1, 3, SIZE, SIZE]) })).output.data;
+      const close = decode(o2, lb.r, w, h, msg.minScore || 0.3)
+        // cut off by the crop's edge: only the whole-picture look counts for them
+        .filter((p) => (p.x > 2 || x0 === 0) && (p.x + p.w < w - 2 || x0 + w >= W) && (p.y > 2 || y0 === 0) && (p.y + p.h < h - 2 || y0 + h >= H))
+        .map((p) => ({ x: p.x + x0, y: p.y + y0, w: p.w, h: p.h, score: p.score }));
+      people = mergePeople(people, close);
+    }
+  }
   // fingerprints for the biggest few
   const big = people.map((p, i) => i).sort((a, b) => people[b].w * people[b].h - people[a].w * people[a].h).slice(0, MAX_LOOKS)
     .filter((i) => people[i].w * 0.8 >= 14 && people[i].h >= 28);
@@ -312,4 +339,4 @@ if (parentPort) parentPort.on('message', (msg) => {
   );
 });
 
-module.exports = { decode, iou, colours, shiftBetween, smallGray };
+module.exports = { decode, iou, colours, shiftBetween, smallGray, mergePeople };

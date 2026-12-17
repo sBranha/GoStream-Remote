@@ -383,10 +383,10 @@ function removedLog(kind,name,data){const l=load('gsr-removed',[]);l.push({kind,
 function viscaCam(c,cmd,label){if(!c)return;const k=camSel;camSel=c.id;try{visca(cmd,label)}finally{camSel=k}}
 // Live video (RTSP) unless the camera is set to still pictures
 const camLive=c=>c.video!=='snap';
-function camSnapUrl(c,people){const q=new URLSearchParams({ip:c.ip,path:c.snap||'/snapshot.jpg',t:Date.now()});if(people)q.set('people','1');if(c.snapUser){q.set('user',c.snapUser);q.set('pass',c.snapPass||'')}
+function camSnapUrl(c,people,hint){const q=new URLSearchParams({ip:c.ip,path:c.snap||'/snapshot.jpg',t:Date.now()});if(people)q.set('people','1');if(people&&hint)q.set('hint',[hint.x,hint.y,hint.w,hint.h].map(v=>Math.max(0,Math.min(1,v)).toFixed(3)).join(','));if(c.snapUser){q.set('user',c.snapUser);q.set('pass',c.snapPass||'')}
  if(camLive(c)){q.set('src','rtsp');q.set('rport',c.rtspPort||554);if(c.rtspPath)q.set('rpath',c.rtspPath);if(c.rtspUser){q.set('ruser',c.rtspUser);q.set('rpass',c.rtspPass||'')}}
  if(boothPin)q.set('pin',boothPin);return '/api/camsnap?'+q}
-async function camGrab(c,people){const r=await fetch(camSnapUrl(c,people),{cache:'no-store',headers:{'X-GSR':'1'}});
+async function camGrab(c,people,hint){const r=await fetch(camSnapUrl(c,people,hint),{cache:'no-store',headers:{'X-GSR':'1'}});
  if(!r.ok){let e='';try{e=(await r.json()).error}catch(x){}throw new Error(e||('the booth computer answered '+r.status))}
  // the booth found the camera's picture at another address: remember it in Edit cameras
  const fp=r.headers.get('X-Snap-Path');if(fp&&fp!==(c.snap||'/snapshot.jpg')&&!/pwd=|loginpas=/.test(fp)){c.snap=fp;keepCams()}
@@ -419,7 +419,7 @@ setInterval(()=>{const c=followPick!=null&&camById(followPick);if(c)followReplie
 function followKick(c){const f=followState(c);if(f.looping)return;f.looping=true;followLoop(c)}
 async function followLoop(c){const f=followState(c);if(!f.on&&followPick!==c.id){f.looping=false;return}
  const t0=Date.now();
- try{const p=await camGrab(c,f.mode!=='old');f.err='';f.frame=p.bmp;f.found=p.people;if(p.peopleError&&!f.peopleErr){f.peopleErr=p.peopleError;followLog(c,'person finder: '+p.peopleError)}
+ try{const p=await camGrab(c,f.mode!=='old',f.on&&f.mode==='person'&&f.tracker&&f.tracker.hint?f.tracker.hint():null);f.err='';f.frame=p.bmp;f.found=p.people;if(p.peopleError&&!f.peopleErr){f.peopleErr=p.peopleError;followLog(c,'person finder: '+p.peopleError)}
   if(f.on&&t0<(f.startedAt||0)){/* asked for before the person was picked: older than what the tracker has seen */}
   else if(p.seq&&f.seq&&p.seq<=f.seq&&f.on){
    // same picture as last time: nothing new to look at. Safety: if pictures stop coming, the camera stops turning.

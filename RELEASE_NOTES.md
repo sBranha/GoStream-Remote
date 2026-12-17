@@ -1,4 +1,6 @@
-GoStream Remote 1.8.23 (test build, Windows)
+GoStream Remote 1.8.24 (test build, Windows)
+
+**Fixed in 1.8.24:** Follow a person no longer goes to the Christmas tree: it only takes someone who clearly looks like the person you tapped, checked against how they looked when you picked them. It also loses people less: it takes a closer look around the person every picture, and when someone walking goes out of sight for a moment, the camera keeps turning with them before it holds the shot.
 
 **Fixed in 1.8.23:** Follow a person no longer flings the camera away the moment you start it. It starts slowly, never goes faster than speed 10 on Normal, learns how far your camera turns at its zoom, and stops if it ever turns past the person. If the person finder can't run, the Follow window says so instead of following something that isn't a person.
 

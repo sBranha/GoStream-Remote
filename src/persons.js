@@ -69,16 +69,16 @@ function createPersons(opts = {}) {
    * People in one camera picture (a JPEG). key: which camera; seq: the picture's number (same number = same picture);
    * at: when the picture was taken (ms). Resolves { ok, W, H, people: [{ x, y, w, h, score, print?, colours? }], cam }.
    */
-  function find(key, jpegBuf, seq, at) {
+  function find(key, jpegBuf, seq, at, hint) {
     const c = cache.get(key);
     if (seq && c && c.seq === seq) return Promise.resolve(c.r);
     return new Promise((resolve) => {
       const w = waiting.get(key);
       if (w) {
         // a newer picture replaces the one still waiting; whoever waited on the old one gets the new answer
-        w.msg = { key, jpeg: jpegBuf, seq, at };
+        w.msg = { key, jpeg: jpegBuf, seq, at, hint };
         w.resolves.push(resolve);
-      } else waiting.set(key, { msg: { key, jpeg: jpegBuf, seq, at }, resolves: [resolve] });
+      } else waiting.set(key, { msg: { key, jpeg: jpegBuf, seq, at, hint }, resolves: [resolve] });
       pump(key);
     });
   }
