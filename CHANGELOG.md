@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.23 (test build, Windows only)
+- **Fixed: Follow a person flung the camera off the person the moment it started.** 1.8.22 assumed a wide camera view and turned zoomed-in church cameras several times too fast. Now it:
+  - starts by assuming a zoomed-in view and turns slowly for the first moment, then opens up gradually;
+  - never turns faster than the older follower did (gentle 6, normal 10, fast 16);
+  - measures how far the camera really turns at your zoom within a second and adjusts (remembered per camera);
+  - stops a move at once if it ever turns past the person, and slows down for that camera from then on (the log says "turned too fast for this zoom").
+- **No more quiet fall back to the older follower** (the one that locks onto things that aren't people). If the person finder can't run on a computer, the Follow window says so in plain words and the camera doesn't move.
+- Messages like "No one found there" now stay on screen instead of flashing away.
+- The person finder now always runs on the processor (the graphics-card route can give wrong answers with some graphics drivers).
+
 ## 1.8.22 (test build, Windows only)
 - **Follow a person, rebuilt to work like a camera operator.** The old follower tracked a patch of picture; this one finds the actual people in every picture and keeps hold of the one you picked. It works the same on every PTZ camera (Camera 1, the Move SE and Camera 3), so the Move SE no longer needs its own tracking.
   - **Finds people:** a small AI person detector (YOLOX-Nano) runs on the booth computer (on the graphics card when Windows allows it, otherwise the processor), about 10 pictures a second per camera. In the Follow window the people it found are outlined (in that window only), so you just tap the one to follow.

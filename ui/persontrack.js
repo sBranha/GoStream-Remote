@@ -171,9 +171,15 @@
       this.speed = SPEEDS[opts.speed] || 1;
       this.tilt = opts.tilt !== false;
       this.min = Math.max(1, Math.min(12, opts.min || 1)); // slowest speed that moves this camera
-      // how far the picture turns per degree a second (learned while following); starts as a 55° view
-      this.gainX = opts.gainX || 1 / 55;
-      this.gainY = opts.gainY || 1 / 31;
+      // How far the picture turns per degree a second (learned while following). Church cameras are usually
+      // zoomed in on the stage, so it starts by assuming a narrow 12° view: slow at first, never a swing.
+      // (1.8.22 assumed a wide 55° view and turned zoomed-in cameras several times too fast.)
+      const ok = (g, lo, hi) => (g && g >= lo && g <= hi ? g : null);
+      this.gainX = ok(opts.gainX, 1 / 90, 1 / 2) || 1 / 12;
+      this.gainY = ok(opts.gainY, 1 / 60, 1 / 1.5) || 1 / 7;
+      // the fastest it may ever turn, as the older follower: gentle 6, normal 10, fast 16
+      this.topPan = { gentle: 6, normal: 10, fast: 16 }[opts.speed] || 10;
+      this.topTilt = { gentle: 5, normal: 8, fast: 12 }[opts.speed] || 8;
       this.target = null;
       this.gallery = []; this.anchors = 0; this.galleryAt = 0;
       this.own = null; this.others = null;
@@ -187,7 +193,11 @@
       this.markX = 0.5; this.eyeLine = 0.3;
       this.status = 'Waiting';
     }
-    setSpeed(s) { this.speed = SPEEDS[s] || 1; }
+    setSpeed(s) {
+      this.speed = SPEEDS[s] || 1;
+      this.topPan = { gentle: 6, normal: 10, fast: 16 }[s] || 10;
+      this.topTilt = { gentle: 5, normal: 8, fast: 12 }[s] || 8;
+    }
 
     /** Start on the person under a box or point (0..1 of the picture). Returns true if someone was there. */
     pick(frame, box) {
@@ -208,6 +218,7 @@
       const t = frame.t || Date.now();
       this.target = this._shape(p, frame);
       this.lastSeen = t;
+      this.startedAt = t;
       this.eye = { x: this.target.eye.x, y: this.target.eye.y };
       // keep the operator's framing: where they stand across the picture is centred, the headroom kept as framed
       this.eyeLine = Math.max(0.15, Math.min(0.55, this.target.eye.y));
@@ -241,10 +252,13 @@
       // the camera turned since the last picture: everything in it, them included, moved with the room.
       // Measured from the pictures; when the room gives nothing to go on, worked out from the speed it was sent.
       let room = null;
+      this.guessing = false;
       if (frame.cam && frame.cam.dt > 0 && (frame.cam.sure == null || frame.cam.sure > 0.08)) room = { dx: frame.cam.dx, dy: frame.cam.dy };
       else if (this.sent.pan || this.sent.tilt) {
         room = { dx: -this.sent.pan * speedDeg(this.sent.ps || 1) * this.gainX * dt, dy: this.sent.tilt ? this.sent.tilt * speedDeg(this.sent.ts || 1) * this.gainY * dt : 0 };
         this.camVX += (-room.dx / dt - this.camVX) * 0.6; this.camVY += (room.dy / dt - this.camVY) * 0.6;
+        // only a guess (the view's width isn't known yet): good enough to find them, not to judge their speed
+        this.guessing = true;
       }
       if (room) {
         last.c.x += room.dx * asp; last.c.y += room.dy;
@@ -301,16 +315,16 @@
     /** What the camera really did for what it was asked: how far the picture turns per degree a second */
     _learnGain() {
       const s = this.sent, now = this._lastT;
-      if (!s.since || now - s.since < 600) return;
+      if (!s.since || now - s.since < 300) return;
       if (s.pan && s.ps) {
         const want = speedDeg(s.ps);
         const meas = this.camVX * s.pan;
-        if (meas > 0.005) this.gainX += (Math.max(1 / 400, Math.min(1 / 3, meas / want)) - this.gainX) * 0.15;
+        if (meas > 0.005) this.gainX += (Math.max(1 / 90, Math.min(1 / 2, meas / want)) - this.gainX) * 0.3;
       }
       if (s.tilt && s.ts) {
         const want = speedDeg(s.ts);
         const meas = -this.camVY * s.tilt; // tilt 1 = down
-        if (meas > 0.005) this.gainY += (Math.max(1 / 300, Math.min(1 / 2, meas / want)) - this.gainY) * 0.15;
+        if (meas > 0.005) this.gainY += (Math.max(1 / 60, Math.min(1 / 1.5, meas / want)) - this.gainY) * 0.3;
       }
     }
 
@@ -319,7 +333,8 @@
       if (person) {
         const o = this.eye || person.eye;
         this.eye = { x: o.x + (person.eye.x - o.x) * 0.5, y: o.y + (person.eye.y - o.y) * 0.4 };
-        if (this.lastEye && t - this.lastEye.t > 20 && t - this.lastEye.t < 600) {
+        if (this.guessing) { this.imgVX *= 0.7; this.imgVY *= 0.7; }
+        else if (this.lastEye && t - this.lastEye.t > 20 && t - this.lastEye.t < 600) {
           const d = (t - this.lastEye.t) / 1000;
           this.imgVX += ((person.eye.x - this.lastEye.x) / d - this.imgVX) * 0.35;
           this.imgVY += (-(person.eye.y - this.lastEye.y) / d - this.imgVY) * 0.35; // up
@@ -360,6 +375,17 @@
       else if (Math.abs(ex) < deadX * 0.5 && !walkingX) this.panning = false;
       if (this.tilt && (Math.abs(ey) > deadY || walkingY)) this.tilting = true;
       else if (!this.tilt || (Math.abs(ey) < deadY * 0.5 && !walkingY)) this.tilting = false;
+      // Safety: turning one way while they end up well over on the other side means the camera is turning too
+      // fast for this zoom. Stop that move at once and assume a tighter view from now on.
+      if (this.rx * ex < 0 && Math.abs(ex) > 0.12 && Math.abs(this.rx) > 0.02) {
+        this.rx = 0;
+        this.gainX = Math.min(1 / 2, this.gainX * 1.6);
+        this.overshoots = (this.overshoots || 0) + 1;
+      }
+      if (this.ry * ey < 0 && Math.abs(ey) > 0.12 && Math.abs(this.ry) > 0.02) {
+        this.ry = 0;
+        this.gainY = Math.min(1 / 1.5, this.gainY * 1.6);
+      }
       const kp = Math.min(2.5, Math.min(1.6, 1.2 * k) * (1 + 1.5 * urgency));
       // never faster than a brisk walk across the shot (a wrong reading can't swing the camera away)
       const cap = (v, m) => Math.max(-m, Math.min(m, v));
@@ -378,11 +404,19 @@
         const e = Math.abs(Math.log(speedDeg(l) / deg));
         if (e < err) { err = e; best = l; }
       }
-      return Math.max(this.min, best);
+      return Math.min(Math.max(this.min, top), Math.max(this.min, best));
     }
     _send(t, status) {
-      const ps = this._level(this.rx, this.gainX, 24, this.panning || Math.abs(this.rx) > 0.01);
-      const ts = this.tilt ? this._level(this.ry, this.gainY, 20, this.tilting || Math.abs(this.ry) > 0.01) : 0;
+      // the first moment after picking: no faster than a little over the slowest speed
+      // and from then on the top speed opens up gradually (one step every 0.15 s)
+      const since = this.startedAt != null ? t - this.startedAt : 1e9;
+      const ramp = since < 1500 ? 0 : Math.floor((since - 1500) / 150);
+      const topP = Math.min(this.topPan, this.min + 3 + ramp), topT = Math.min(this.topTilt, this.min + 2 + ramp);
+      let ps = this._level(this.rx, this.gainX, Math.max(this.min, topP), this.panning || Math.abs(this.rx) > 0.01);
+      let ts = this.tilt ? this._level(this.ry, this.gainY, Math.max(this.min, topT), this.tilting || Math.abs(this.ry) > 0.01) : 0;
+      // never more than 3 speeds faster from one picture to the next
+      if (ps && this.sent.ps && (this.rx > 0) === (this.sent.pan > 0)) ps = Math.min(ps, this.sent.ps + 3);
+      if (ts && this.sent.ts && (this.ry > 0) === (this.sent.tilt < 0)) ts = Math.min(ts, this.sent.ts + 3);
       const pan = ps ? (this.rx > 0 ? 1 : -1) : 0, tilt = ts ? (this.ry > 0 ? -1 : 1) : 0; // tilt 1 = down
       if (pan !== this.sent.pan || tilt !== this.sent.tilt || ps !== this.sent.ps || ts !== this.sent.ts) this.sent = { pan, tilt, ps, ts, since: t };
       return { pan, tilt, ps: ps || 1, ts: ts || 1, status, lost: status !== 'Following' };

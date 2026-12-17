@@ -428,6 +428,7 @@ async function followLoop(c){const f=followState(c);if(!f.on&&followPick!==c.id)
    if(!p.people){followDrive(c,f,{pan:0,tilt:0,ps:1,ts:1});f.status='The person finder isn\'t answering: holding the shot'}
    else{const tr=f.tracker,was=f.status;const m=tr.update(Object.assign({t:Date.now()},p.people));f.status=m.status;
     if(f.status!==was){const why=tr.match!=null?' (looks like them: '+Math.max(0,Math.round((1-tr.match)*100))+'%)':'';followLog(c,f.status+(f.status==='Following'&&tr.found?' – found them again':'')+why);tr.found=false}
+    if((tr.overshoots||0)!==(f.ov||0)){f.ov=tr.overshoots;followLog(c,'turned too fast for this zoom: slowed down')}
     followDrive(c,f,m)}}
   else if(f.on&&f.tracker){f.seq=p.seq||0;f.lastProc=Date.now();const r=f.tracker.update(p.gray,p.W,p.H,p.rgba);f.last=r;
    const was=f.status;
@@ -449,11 +450,13 @@ function followStart(c,p,box){const f=followState(c);
  if(p.people){
   // 1.8.22: find the person with the booth's person finder and keep them by where they are and what they look like
   const tr=new GSRPersonFollow({speed:c.followSpeed||'normal',tilt:c.followTilt!==false,min:c.followMin||3,gainX:c.followGainX,gainY:c.followGainY});
-  if(!tr.pick(Object.assign({t:Date.now()},p.people),{x:box.x/p.W,y:box.y/p.H,w:box.w/p.W,h:box.h/p.H})){f.err='No one found there. Tap on the person (or draw a box around them) once they\'re in the picture.';followPaint(c);return}
-  f.err='';f.mode='person';f.tracker=tr;f.ctl=null;f.last=null;
+  if(!tr.pick(Object.assign({t:Date.now()},p.people),{x:box.x/p.W,y:box.y/p.H,w:box.w/p.W,h:box.h/p.H})){f.note='No one found there. Tap on one of the outlined people (or draw a box around them) once they\'re in the picture.';followPaint(c);return}
+  f.err='';f.note='';f.mode='person';f.tracker=tr;f.ctl=null;f.last=null;
   followLog(c,'picked a person at '+Math.round(tr.target.eye.x*100)+'% across ('+p.people.people.length+' in the picture); speed '+(c.followSpeed||'normal')+', slowest '+(c.followMin||3)+'; person finder on the '+(p.people.provider||'processor')+', '+(p.people.ms||0)+' ms a picture (camera '+c.ip+')');
   f.on=true;f.sent=null;f.lostMs=0;f.seq=p.seq||0;f.startedAt=Date.now();f.lastProc=Date.now();f.status='Following';followKick(c);render();return}
- f.mode='old';if(p.peopleError)followLog(c,'person finder not available ('+p.peopleError+'): using the older picture follower');
+ // 1.8.23: no quiet fall back to the older follower (it locks onto things that aren't people): say what's wrong
+ if(p.peopleError||!p.gray){f.note='The person finder isn\'t working on this computer, so it won\'t follow. '+(p.peopleError?'('+p.peopleError+') ':'')+'Send Claude a photo of this window.';followLog(c,'person finder not working: '+(p.peopleError||'no answer'));followPaint(c);render();return}
+ f.mode='old';
  f.tracker=new GSRTracker();f.tracker.init(p.gray,p.W,p.H,box,p.rgba);
  f.ctl=new GSRFollow({speed:c.followSpeed||'normal',tilt:c.followTilt!==false,min:c.followMin||3});followLog(c,'picked a person at '+Math.round((box.x+box.w/2)/p.W*100)+'% across; speed '+(c.followSpeed||'normal')+', slowest '+(c.followMin||3)+' (camera '+c.ip+', '+(PROTOS[c.proto]||PROTOS.ptzo_udp).label+')');
  f.ctl.ty=Math.min(0.8,Math.max(0.2,(box.y+box.h/2)/p.H));   // keep the headroom the operator framed
@@ -465,7 +468,7 @@ function followStop(c,why){const f=FOLLOW[c.id];if(!f||!f.on)return;
 function followStopAll(){cams.forEach(c=>followStop(c))}
 window.addEventListener('beforeunload',followStopAll);
 /* The pick window: the camera's live picture; draw a box around the person (or tap them) */
-function followOpen(c){followPick=c.id;followPickBox=null;const f=followState(c);f.err='';followRender();followKick(c)}
+function followOpen(c){followPick=c.id;followPickBox=null;const f=followState(c);f.err='';f.note='';followRender();followKick(c)}
 function followClose(){const id=followPick;followPick=null;followPickBox=null;followRender();}
 function followRender(){let d=$('followdlg');const c=followPick!=null?camById(followPick):null;if(!c){if(d)d.remove();return}
  if(!d){d=document.createElement('div');d.id='followdlg';d.className='recdlg';d.setAttribute('role','dialog');d.setAttribute('aria-label','Follow a person');document.body.appendChild(d);
@@ -483,7 +486,7 @@ function followRender(){let d=$('followdlg');const c=followPick!=null?camById(fo
  d.innerHTML=`<div class="rbox" style="width:min(980px,100%)"><div class="rrow"><h2 style="flex:1">Follow a person · ${esc(c.name)}</h2>${f.on?'<button data-fa="stop" class="ftb">Stop following</button>':''}<button data-fa="close">${f.on?'Done':'Close'}</button></div>
   <p class="hint" style="margin:0">${f.on?'Following. The camera keeps them in the middle of the shot. To pick someone else, draw on them again.':'Frame the shot the way you want it first (zoom stays as you set it). Then <b>tap the person</b> in the picture below (the people it found are outlined), or draw a box around them.'} Nothing is drawn on the camera's picture or the stream.</p>
   <div style="position:relative;background:#000;border-radius:10px;overflow:hidden;touch-action:none"><canvas id="fcv" style="display:block;width:100%;height:auto;cursor:crosshair"></canvas></div>
-  <p class="${f.err?'bad':'hint'}" style="margin:0" id="fstat">${esc(f.err||(f.on?f.status:'Waiting for the picture…'))}</p>
+  <p class="${f.err||f.note?'bad':'hint'}" style="margin:0" id="fstat">${esc(f.err||f.note||(f.on?f.status:'Waiting for the picture…'))}</p>
   <div class="rrow"><span class="hint">Speed</span><div class="seg">${[['gentle','Gentle'],['normal','Normal'],['fast','Fast']].map(([v,l])=>`<button data-fa="speed" data-v="${v}" class="${sp===v?'on-white':''}" aria-pressed="${sp===v}">${l}</button>`).join('')}</div>
    <label class="hint"><input type="checkbox" data-fa="tilt" ${c.followTilt!==false?'checked':''}> Follow up and down too</label>
    <label class="hint"><input type="checkbox" data-fa="dot" ${followShowDot?'checked':''}> Show a small dot on who it's following (this window only)</label></div>
@@ -494,7 +497,7 @@ function followRender(){let d=$('followdlg');const c=followPick!=null?camById(fo
   <p class="hint" style="margin:0">Moving the camera by hand (arrows, zoom or a preset) stops following. Keep this screen open while it follows.</p></div>`;
  followPaint(c)}
 function followPaint(c){const cv=$('fcv');if(!cv)return;const f=followState(c),b=f.frame;const st=$('fstat');
- if(st){st.className=f.err?'bad':'hint';st.textContent=f.err||(f.on?f.status:b?'Draw a box around the person, or tap them.':camLive(c)?'Starting the camera\'s live video…':'Waiting for the picture…')}
+ if(st){st.className=f.err||f.note?'bad':'hint';st.textContent=f.err||f.note||(f.on?f.status:b?'Draw a box around the person, or tap them.':camLive(c)?'Starting the camera\'s live video…':'Waiting for the picture…')}
  if(!b)return;if(cv.width!==b.width||cv.height!==b.height){cv.width=b.width;cv.height=b.height}const x=cv.getContext('2d');x.drawImage(b,0,0);
  const k=b.width/FW;
  if(followPickBox){const r=followPickBox;x.strokeStyle='rgba(255,255,255,.9)';x.lineWidth=Math.max(2,k*1.5);x.setLineDash([8*k,6*k]);x.strokeRect(r.x*k,r.y*k,r.w*k,r.h*k);x.setLineDash([])}
@@ -511,7 +514,7 @@ function bindFollowCanvas(d){let down=null;
   // a tap: a person-sized box around that spot
   if(!box||box.w<12||box.h<12){const w=FW*0.12,h=H*0.5;box={x:p.x-w/2,y:p.y-h*0.3,w,h}}
   box.x=Math.max(0,box.x);box.y=Math.max(0,box.y);box.w=Math.min(FW-box.x,box.w);box.h=Math.min(H-box.y,box.h);
-  try{let pic=await camGrab(c,true);if(!pic.people)pic=Object.assign(await camGrab(c),{peopleError:pic.peopleError});const s=pic.H/H;followStart(c,pic,{x:box.x,y:box.y*s,w:box.w,h:box.h*s});followRender()}
+  try{const pic=await camGrab(c,true);const s=pic.H/H;followStart(c,pic,{x:box.x,y:box.y*s,w:box.w,h:box.h*s});followRender()}
   catch(err){const f=followState(c);f.err='No '+(camLive(c)?'live video':'picture')+' from '+c.name+': '+(err.message||err)+'.';followPaint(c)}})}
 /* Keyboard camera control: hold arrow keys to move the selected camera, let go to stop (on/off per computer). */
 function camKeysOn(){try{return localStorage.getItem('gsr-camkeys')==='1'}catch(e){return false}}
@@ -1055,7 +1058,7 @@ function pPtz(){
  <span class="hint">${esc(c.ip)} · ${esc((PROTOS[c.proto]||PROTOS.ptzo_udp).label)}</span>
  ${(()=>{const f=FOLLOW[c.id]||{},on=!!f.on;return `<div id="ptzfollow${c.id}" style="border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:${on?'light-dark(#E3F6EC,#10271B)':'var(--btn)'};border:1px solid ${on?'var(--pvw)':'transparent'}">
   <div class="row" style="gap:6px"><button data-act="${on?'followstop':'followopen'}" class="${on?'on-green':''}" aria-pressed="${on}" style="flex:1 1 200px;min-height:56px;font-size:17px">${on?'● Following – tap to stop':'Follow a person'}</button>${on?'<button data-act="followopen" style="min-height:56px">Pick someone else</button>':''}</div>
-  <span class="hint">${f.err?`<b class="bad">${esc(f.err)}</b>`:on?esc(f.status||'Following')+'. Keeps them in the middle; zoom stays as you set it.':'The app follows the person you pick and keeps them in the middle of the shot. Works with any of your PTZ cameras.'}</span></div>`})()}
+  <span class="hint">${f.err||f.note?`<b class="bad">${esc(f.err||f.note)}</b>`:on?esc(f.status||'Following')+'. Keeps them in the middle; zoom stays as you set it.':'The app follows the person you pick and keeps them in the middle of the shot. Works with any of your PTZ cameras.'}</span></div>`})()}
  ${c.track?`<div style="border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:${tr?'light-dark(#E3F6EC,#10271B)':'var(--btn)'};border:1px solid ${tr?'var(--pvw)':'transparent'}">
   <button data-act="track" class="${tr?'on-green':''}" aria-pressed="${!!tr}" style="min-height:44px;font-size:15px">${tr?'● Camera\'s own tracking is on – tap to stop':'Camera\'s own tracking (Move SE)'}</button>
   <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">

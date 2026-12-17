@@ -81,11 +81,14 @@ test('someone off to the right: the camera pans right, gently, then settles when
   tr.pick(frame([person(0.75, 0.2, RED)], t), { x: 0.75, y: 0.4, w: 0, h: 0 });
   const speeds = [];
   let x = 0.75;
-  for (let i = 0; i < 60; i++) {
-    const m = tr.update(frame([person(x, 0.2, RED)], (t += 100)));
+  let dx = 0;
+  for (let i = 0; i < 80; i++) {
+    const m = tr.update(frame([person(x, 0.2, RED)], (t += 100), { dx, dy: 0, dt: 0.1, sure: 0.5 }));
     speeds.push(m.pan * m.ps * (m.pan ? 1 : 0));
-    // pretend camera: turning right moves them left in the picture
-    if (m.pan) x -= m.pan * 0.35 * Math.pow(1.25, m.ps - 1) * (1 / 55) * 0.1;
+    // pretend camera (a wide 55° view): turning right moves them, and the room, left in the picture
+    const turn = m.pan ? m.pan * 0.35 * Math.pow(1.25, m.ps - 1) * (1 / 55) * 0.1 : 0;
+    x -= turn;
+    dx = -turn;
   }
   assert.ok(speeds.some((s) => s > 0), 'it panned right');
   assert.ok(speeds.every((s) => s >= 0), 'never swung the other way');
@@ -93,6 +96,40 @@ test('someone off to the right: the camera pans right, gently, then settles when
   assert.strictEqual(speeds[speeds.length - 1], 0, 'and it stopped');
   // eased: no jump from still to a fast speed in one picture
   for (let i = 1; i < speeds.length; i++) assert.ok(Math.abs(speeds[i] - speeds[i - 1]) <= 4, 'step ' + i + ': ' + speeds[i - 1] + ' -> ' + speeds[i]);
+});
+
+for (const view of [4, 8, 20, 60]) {
+  test(`a camera zoomed to a ${view}° view: starts slowly and never swings past the person`, () => {
+    const tr = new GSRPersonFollow({ min: 3 });
+    let t = 1000, x = 0.8, worst = 0, top = 0;
+    tr.pick(frame([person(x, 0.2, RED)], t), { x, y: 0.4, w: 0, h: 0 });
+    for (let i = 0; i < 80; i++) {
+      // the room shifts in the picture as the camera turns: the booth measures that and passes it on
+      const m = tr.update(frame([person(x, 0.2, RED)], (t += 100), { dx: tr._dx || 0, dy: 0, dt: 0.1, sure: 0.5 }));
+      const turn = m.pan ? m.pan * 0.35 * Math.pow(1.25, m.ps - 1) * 0.1 / view : 0; // picture widths this tenth of a second
+      x -= turn;
+      tr._dx = -turn;
+      if (i < 13) top = Math.max(top, m.pan ? m.ps : 0);
+      if (x < 0.5) worst = Math.max(worst, 0.5 - x);
+      assert.ok(x > 0.05 && x < 0.95, `${view}°: they stayed in the shot (step ${i}, at ${x.toFixed(2)})`);
+    }
+    assert.ok(top <= 6, `${view}°: gentle start (speed ${top} in the first 1.5 s)`);
+    assert.ok(worst < 0.15, `${view}°: no swing past them (${worst.toFixed(2)} past the middle)`);
+    assert.ok(Math.abs(x - 0.5) < 0.1, `${view}°: they ended near the middle (${x.toFixed(2)})`);
+  });
+}
+
+test('the room gives nothing to measure: it still only ever turns toward them, never past', () => {
+  const tr = new GSRPersonFollow({ min: 1 });
+  let t = 1000, x = 0.75;
+  tr.pick(frame([person(x, 0.2, RED)], t), { x, y: 0.4, w: 0, h: 0 });
+  for (let i = 0; i < 100; i++) {
+    const m = tr.update(frame([person(x, 0.2, RED)], (t += 100)));
+    assert.ok(m.pan >= 0, 'never the wrong way');
+    if (m.pan) x -= m.pan * 0.35 * Math.pow(1.25, m.ps - 1) * (1 / 55) * 0.1;
+    assert.ok(x > 0.45, 'never past them');
+  }
+  assert.ok(x < 0.65, 'got them closer to the middle (' + x.toFixed(2) + ')');
 });
 
 test('easing and walking helpers', () => {

@@ -3,7 +3,7 @@
  * Finds people in a camera's picture, on the booth computer (a worker thread, so the app never waits on it).
  *
  *  - People: YOLOX-Nano, a small AI person detector (Apache-2.0, Megvii), run with ONNX Runtime.
- *    On Windows it uses the graphics card when it can (DirectML), otherwise the processor.
+ *    Runs on the processor (about 20-40 ms a picture on a booth PC).
  *  - What each person looks like: a fingerprint of their clothes, build and colouring from MobileNetV2
  *    (Apache-2.0, ONNX model zoo), plus the colours of their top half and bottom half. Used only to tell the
  *    people in the shot apart; it isn't face recognition and holds nothing that names anyone.
@@ -45,7 +45,8 @@ async function load() {
     }
   };
   try {
-    const eps = process.platform === 'win32' && !(workerData && workerData.cpuOnly) ? ['dml', 'cpu'] : ['cpu'];
+    // the processor only: the graphics-card route (DirectML) can give wrong answers with some graphics drivers
+    const eps = process.platform === 'win32' && workerData && workerData.gpu ? ['dml', 'cpu'] : ['cpu'];
     const d = await tryOpen('yolox_nano.onnx', eps);
     det = d.s;
     provider = d.ep === 'dml' ? 'graphics card' : 'processor';

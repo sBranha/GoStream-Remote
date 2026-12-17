@@ -1,4 +1,6 @@
-GoStream Remote 1.8.22 (test build, Windows)
+GoStream Remote 1.8.23 (test build, Windows)
+
+**Fixed in 1.8.23:** Follow a person no longer flings the camera away the moment you start it. It starts slowly, never goes faster than speed 10 on Normal, learns how far your camera turns at its zoom, and stops if it ever turns past the person. If the person finder can't run, the Follow window says so instead of following something that isn't a person.
 
 **New in 1.8.22: Follow a person, rebuilt.** It now finds the actual people in the picture (a small AI person detector on the booth computer) and stays on the one you tap, on any PTZ camera, the Move SE included. When people cross or stand together and it can't tell who's who, it holds the shot instead of jumping to someone else, and after losing someone it waits for that same person. The camera moves like an operator would: at the person's walking speed, easing in and out, without hunting. In the Follow window the people it found are outlined; tap the one to follow.
 
