@@ -158,7 +158,7 @@ function createCamVideo(opts = {}) {
       if (now() - t0 > waitMs) return { ok: false, error: r.error || 'the camera\'s live video has not started yet' };
       await new Promise((res) => setTimeout(res, 50));
     }
-    return { ok: true, buf: r.frame, seq: r.seq, url: r.url.replace(/\/\/[^@/]*@/, '//') };
+    return { ok: true, buf: r.frame, seq: r.seq, at: r.at, url: r.url.replace(/\/\/[^@/]*@/, '//') };
   }
 
   return {

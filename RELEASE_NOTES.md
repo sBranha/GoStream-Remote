@@ -1,4 +1,6 @@
-GoStream Remote 1.8.21 (test build, Windows)
+GoStream Remote 1.8.22 (test build, Windows)
+
+**New in 1.8.22: Follow a person, rebuilt.** It now finds the actual people in the picture (a small AI person detector on the booth computer) and stays on the one you tap, on any PTZ camera, the Move SE included. When people cross or stand together and it can't tell who's who, it holds the shot instead of jumping to someone else, and after losing someone it waits for that same person. The camera moves like an operator would: at the person's walking speed, easing in and out, without hunting. In the Follow window the people it found are outlined; tap the one to follow.
 
 **Fixed in 1.8.21:** the yellow "File not found" bar in Graphics can now be cleared. It says which graphics use the missing file (or that none do), **Show me** jumps to that graphic, and **Forget it** stops the app looking for the file. Nothing is deleted from the computer.
 

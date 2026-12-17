@@ -29,6 +29,7 @@ const { Switcher } = require('./switcher');
 const finder = require('./finder');
 const cameras = require('./cameras');
 const { createCamVideo } = require('./camvideo');
+const { createPersons, packPeople } = require('./persons');
 const gsp = require('./gsp');
 const { createLayouts } = require('./layouts');
 const { createRecordings } = require('./recordings');
@@ -90,6 +91,7 @@ function createHost(opts) {
   const find = opts.find || finder.findSwitchers;
   const clients = new Set();
   let camVideo = null; // live camera video readers (Follow a person)
+  let persons = null; // the person finder (Follow a person, 1.8.22)
   const failedPins = new Map();
   let found = [];
   let scanning = false;
@@ -707,20 +709,35 @@ function createHost(opts) {
       // A still picture from a PTZ camera, for following a person (local cameras only)
       if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
       const q = (k) => String(url.searchParams.get(k) || '');
+      // people=1: also find the people in the picture (the booth's person finder) and answer with both, as JSON
+      const withPeople = q('people') === '1';
+      const answer = (r, headers) => {
+        if (!withPeople) {
+          res.writeHead(200, Object.assign({ 'Content-Type': 'image/jpeg', 'Content-Length': r.buf.length, 'Cache-Control': 'no-store' }, headers));
+          return res.end(r.buf);
+        }
+        persons = persons || (opts.persons || createPersons());
+        const key = q('ip') + '|' + (q('src') || 'snap');
+        persons.find(key, r.buf, r.seq || 0, r.at || Date.now()).then((found) => {
+          const body = { ok: true, seq: r.seq || 0, jpg: r.buf.toString('base64'), people: null };
+          if (found && found.ok) Object.assign(body, packPeople(found), { ok: true });
+          else body.peopleError = (found && found.error) || 'the person finder did not answer';
+          res.writeHead(200, Object.assign({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, headers));
+          res.end(JSON.stringify(body));
+        });
+      };
       if (q('src') === 'rtsp') {
         // the camera's live video (RTSP), newest frame
         camVideo = camVideo || (opts.camVideo || createCamVideo());
         camVideo.frame(q('ip'), q('rport'), q('rpath'), 6000, q('ruser'), q('rpass')).then((r) => {
           if (!r.ok) return send(res, 502, { error: r.error });
-          res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': r.buf.length, 'Cache-Control': 'no-store', 'X-Frame': String(r.seq) });
-          res.end(r.buf);
+          answer(r, { 'X-Frame': String(r.seq) });
         });
         return;
       }
       cameras.cameraSnapshotAuto(q('ip'), q('path') || '/snapshot.jpg', q('user'), q('pass')).then((r) => {
         if (!r.ok) return send(res, 502, { error: r.error });
-        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': r.buf.length, 'Cache-Control': 'no-store', 'X-Snap-Path': r.path });
-        res.end(r.buf);
+        answer(r, { 'X-Snap-Path': r.path });
       });
       return;
     }
@@ -1017,6 +1034,7 @@ function createHost(opts) {
       if (graphics) graphics.stop();
       if (recordings) recordings.stop();
       if (camVideo) camVideo.stopAll();
+      if (persons) persons.stop();
       videoClients.forEach((res) => res.end());
       videoClients.clear();
       clients.forEach((res) => res.end());

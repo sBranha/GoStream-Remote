@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.22 (test build, Windows only)
+- **Follow a person, rebuilt to work like a camera operator.** The old follower tracked a patch of picture; this one finds the actual people in every picture and keeps hold of the one you picked. It works the same on every PTZ camera (Camera 1, the Move SE and Camera 3), so the Move SE no longer needs its own tracking.
+  - **Finds people:** a small AI person detector (YOLOX-Nano) runs on the booth computer (on the graphics card when Windows allows it, otherwise the processor), about 10 pictures a second per camera. In the Follow window the people it found are outlined (in that window only), so you just tap the one to follow.
+  - **Stays on that person:** it keeps a few pictures of what they look like (clothes colours and build) and only learns more when it's certain it's them. Each picture it takes the person who is where they should be *and* looks like them. When two people cross or stand together and it can't clearly tell which is which, it holds the shot instead of guessing, so it doesn't bounce to the person they walk past. When it loses them it waits for *them*: someone else stepping into the gap isn't taken.
+  - **Moves like an operator:** the camera's own movement is measured from the pictures, so it knows how fast the person is really walking. It turns at their speed plus a gentle pull to the middle, eases into and out of every move, lets them move a little before reacting, leaves room ahead of someone walking, and corrects harder near the edge of the shot. How far the camera turns at each speed is learned while following (and remembered per camera), so it fits any zoom.
+  - Zoom is still never changed. Moving the camera by hand still stops following.
+  - If the person finder can't start on a computer, the app falls back to the older follower and says so in the Follow window's log.
+- The approach is adapted from Churchfront Video's auto tracking (Apache License 2.0); credits and licences are in the app's models folder (NOTICE.md).
+
 ## 1.8.21 (test build, Windows only)
 - **"File not found" in Graphics can be cleared:** each missing file gets its own line saying which graphics use it (or that none do), a **Show me** button that selects the graphic that uses it, and **Forget it**, which (after asking) stops the app looking for the file. Graphics that used it keep everything else. The file itself is never deleted. Before, there was no way to remove a file you'd browsed to once, so the warning stayed for good.
 
