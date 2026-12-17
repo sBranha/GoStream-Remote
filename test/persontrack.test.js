@@ -216,3 +216,12 @@ test('1.8.24: a pastor walking out of sight briefly: the camera keeps turning wi
   t += 1000; m = tr.update(frame([], t));
   assert.strictEqual(m.pan, 0, 'holds after a while');
 });
+
+test('1.8.25: the same person is found on another camera by how they look, only when it is clear', () => {
+  const tr = new GSRPersonFollow({ speed: 'normal', min: 1 });
+  tr.pick(frame([person(0.5, 0.2, RED)], 1000), { x: 0.5, y: 0.4, w: 0, h: 0 });
+  const r = tr.findLike(frame([person(0.2, 0.2, BLUE), person(0.7, 0.3, RED)], 1100));
+  assert.ok(r.ok && Math.abs(r.person.x + r.person.w / 2 - 0.7) < 0.01, 'the one in red');
+  assert.ok(!tr.findLike(frame([person(0.2, 0.2, BLUE)], 1100)).ok, 'no one like them: no');
+  assert.ok(!tr.findLike(frame([person(0.2, 0.2, RED), person(0.7, 0.3, RED)], 1100)).ok, 'two alike: not sure, no');
+});

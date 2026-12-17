@@ -447,6 +447,23 @@
       if (this.sent.pan || this.sent.tilt) this.sent = { pan: 0, tilt: 0, ps: 0, ts: 0, since: this._lastT || 0 };
       return { pan: 0, tilt: 0, ps: 1, ts: 1, status, lost: true };
     }
+    /**
+     * 1.8.25: find the same person in ANOTHER camera's picture (for a second angle), by how they look.
+     * Returns { ok: true, person: { x, y, w, h } } or { ok: false, why }. Only a clear match counts.
+     */
+    findLike(frame) {
+      if (!this.gallery.length) return { ok: false, why: 'it hasn\'t learned what they look like yet' };
+      const people = (frame.people || []).map((p) => (p.print || p.colours ? p : unpackPerson(p)));
+      const scored = people.map((p) => ({ p, d: (p.score == null || p.score >= SURE_PERSON) ? galleryDistance(p, this.gallery) : null }))
+        .filter((o) => o.d != null).sort((a, b) => a.d - b.d);
+      if (!scored.length) return { ok: false, why: people.length ? 'no one there is clear enough to tell who they are' : 'no one is in that camera\'s picture' };
+      const best = scored[0], next = scored[1];
+      // another camera sees them from another side and in other light: a little looser than within one camera,
+      // but it must be clearly them and clearly not the next person
+      if (best.d > 0.5) return { ok: false, why: 'no one there looks enough like them' };
+      if (next && !(next.d > best.d * 1.3 && next.d - best.d > 0.08)) return { ok: false, why: 'two people there look alike, so it can\'t be sure which one' };
+      return { ok: true, person: { x: best.p.x, y: best.p.y, w: best.p.w, h: best.p.h }, d: best.d };
+    }
     /** Where to take a closer look next picture: the box they're in, or were last seen in (0..1) */
     hint() {
       if (!this.target) return null;

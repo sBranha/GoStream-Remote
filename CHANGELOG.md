@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.25 (test build, Windows only)
+- **Follow the same person on several cameras at once** (different angles, e.g. three close-ups for social media shorts). While a camera is following someone, its Follow window has **Also follow them on** with a button for each other camera. That camera's picture is searched for someone who clearly looks like the person being followed (clothes colours and build); if it's clear, that camera starts following them by itself, keeping its own zoom. If no one there clearly looks like them, or two people look alike, it says so and you tap them in that camera's own Follow window instead.
+- Includes everything in 1.8.24.
+
 ## 1.8.24 (test build, Windows only)
 - **Fixed: Follow a person went to the Christmas tree.** The person finder sometimes mistakes a decorated tree for a person, and 1.8.23 was too forgiving about taking it. Now:
   - anything the finder isn't sure is a person is only taken if it clearly looks like the person you picked;

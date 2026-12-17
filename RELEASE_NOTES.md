@@ -1,4 +1,6 @@
-GoStream Remote 1.8.24 (test build, Windows)
+GoStream Remote 1.8.25 (test build, Windows)
+
+**New in 1.8.25:** follow the same person on more than one camera at once, for different angles (close-ups for shorts). While a camera is following someone, press **Also follow them on** and pick another camera: it finds the same person there by how they look and follows them too.
 
 **Fixed in 1.8.24:** Follow a person no longer goes to the Christmas tree: it only takes someone who clearly looks like the person you tapped, checked against how they looked when you picked them. It also loses people less: it takes a closer look around the person every picture, and when someone walking goes out of sight for a moment, the camera keeps turning with them before it holds the shot.
 

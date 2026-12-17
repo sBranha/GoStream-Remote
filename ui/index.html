@@ -465,6 +465,21 @@ function followStop(c,why){const f=FOLLOW[c.id];if(!f||!f.on)return;
  if(f.mode==='person'&&f.tracker){c.followGainX=f.tracker.gainX;c.followGainY=f.tracker.gainY;keepCams()}
  f.on=false;f.tracker=null;f.mode=null;f.status=why||'';
  f.sent=null;viscaCam(c,viscaDrive({pan:0,tilt:0,ps:1,ts:1}),'follow: stop');followLog(c,'sent: stop (following ended'+(why?': '+why:'')+')');render()}
+/* 1.8.25: also follow the same person on another camera (another angle, e.g. close-ups for shorts): that camera's
+   picture is searched for someone who clearly looks like them, and that camera starts following them on its own */
+async function followAlso(src,dst){const fs=followState(src);if(!fs.on||fs.mode!=='person'||!fs.tracker)return;
+ const say=t=>{fs.note=t;followLog(src,t);if(followPick===src.id)followPaint(src)};
+ if(followState(dst).on){say(dst.name+' is already following.');return}
+ say('Looking for them on '+dst.name+'…');
+ try{const pic=await camGrab(dst,true);if(!pic.people){say(dst.name+': the person finder isn\'t answering'+(pic.peopleError?' ('+pic.peopleError+')':'')+'.');return}
+  const r=fs.tracker.findLike(pic.people);
+  if(!r.ok){say(dst.name+': '+r.why+'. Open Follow on '+dst.name+' and tap them there.');return}
+  const q=r.person;followStart(dst,pic,{x:q.x*FW,y:q.y*pic.H,w:q.w*FW,h:q.h*pic.H});
+  const fd=followState(dst);
+  if(fd.on){fs.note='';followLog(src,'also following them on '+dst.name+' (looks like them: '+Math.max(0,Math.round((1-r.d)*100))+'%)');followLog(dst,'started from '+src.name+' (same person, found by how they look)')}
+  else say(dst.name+': '+(fd.note||fd.err||'could not start')+'.');
+  followRender()}
+ catch(e){say('No '+(camLive(dst)?'live video':'picture')+' from '+dst.name+': '+(e.message||e)+'.')}}
 function followStopAll(){cams.forEach(c=>followStop(c))}
 window.addEventListener('beforeunload',followStopAll);
 /* The pick window: the camera's live picture; draw a box around the person (or tap them) */
@@ -473,6 +488,7 @@ function followClose(){const id=followPick;followPick=null;followPickBox=null;fo
 function followRender(){let d=$('followdlg');const c=followPick!=null?camById(followPick):null;if(!c){if(d)d.remove();return}
  if(!d){d=document.createElement('div');d.id='followdlg';d.className='recdlg';d.setAttribute('role','dialog');d.setAttribute('aria-label','Follow a person');document.body.appendChild(d);
   d.addEventListener('click',e=>{const b=e.target.closest('button,input');if(!b)return;const a=b.dataset.fa,cc=camById(followPick);if(!cc)return;
+   if(a==='also'){const dc=camById(+b.dataset.v)||camById(b.dataset.v);if(dc)followAlso(cc,dc);return}
    if(a==='close')followClose();else if(a==='stop'){followStop(cc,'Stopped');followRender()}else if(a==='dot'){followShowDot=b.checked}
    else if(a==='speed'){cc.followSpeed=b.dataset.v;keepCams();const f=followState(cc);if(f.ctl)f.ctl.setSpeed(cc.followSpeed);followRender()}
    else if(a==='tilt'){cc.followTilt=b.checked;keepCams();const f=followState(cc);if(f.ctl)f.ctl.tilt=b.checked}
@@ -487,6 +503,7 @@ function followRender(){let d=$('followdlg');const c=followPick!=null?camById(fo
   <p class="hint" style="margin:0">${f.on?'Following. The camera keeps them in the middle of the shot. To pick someone else, draw on them again.':'Frame the shot the way you want it first (zoom stays as you set it). Then <b>tap the person</b> in the picture below (the people it found are outlined), or draw a box around them.'} Nothing is drawn on the camera's picture or the stream.</p>
   <div style="position:relative;background:#000;border-radius:10px;overflow:hidden;touch-action:none"><canvas id="fcv" style="display:block;width:100%;height:auto;cursor:crosshair"></canvas></div>
   <p class="${f.err||f.note?'bad':'hint'}" style="margin:0" id="fstat">${esc(f.err||f.note||(f.on?f.status:'Waiting for the picture…'))}</p>
+  ${f.on&&f.mode==='person'&&cams.length>1?`<div class="rrow"><span class="hint">Also follow them on</span>${cams.filter(o=>o.id!==c.id).map(o=>{const on=followState(o).on;return `<button data-fa="also" data-v="${esc(String(o.id))}" ${on?'disabled':''}>${esc(o.name)}${on?' (following)':''}</button>`}).join('')}<span class="hint">another angle on the same person, e.g. close-ups for shorts</span></div>`:''}
   <div class="rrow"><span class="hint">Speed</span><div class="seg">${[['gentle','Gentle'],['normal','Normal'],['fast','Fast']].map(([v,l])=>`<button data-fa="speed" data-v="${v}" class="${sp===v?'on-white':''}" aria-pressed="${sp===v}">${l}</button>`).join('')}</div>
    <label class="hint"><input type="checkbox" data-fa="tilt" ${c.followTilt!==false?'checked':''}> Follow up and down too</label>
    <label class="hint"><input type="checkbox" data-fa="dot" ${followShowDot?'checked':''}> Show a small dot on who it's following (this window only)</label></div>
