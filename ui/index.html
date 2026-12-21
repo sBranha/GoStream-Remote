@@ -921,7 +921,7 @@ function connect(d){if(sw)sw.close();dev=d;sw=new DemoSwitcher(d);prefs();
 
 /* ---------- Control screen ---------- */
 function topbar(){const s=sw.s;
- const lost=sw.real&&!sw.link;$('conn').innerHTML=`<span class="chip"><span class="dot" style="${lost?'background:var(--pgm)':''}"></span>${esc(sw.m.label)} · ${esc(dev.name)} · ${esc(dev.ip)}${lost?' · <b style="color:var(--pgm)">reconnecting…</b>':''}</span>`;
+ const lost=sw.real&&!sw.link;$('conn').innerHTML=`<span class="chip"><span class="dot" style="${lost?'background:var(--pgm)':''}"></span>${esc(sw.m.label)} · ${esc(dev.name)}${lost?' · <b style="color:var(--pgm)">reconnecting…</b>':''}</span>`;
  $('topbtns').innerHTML=`<button data-act="live" class="${s.live?'on-red':''}">${s.live?'● LIVE <span id="lt">'+clock(s.t0)+'</span>':'Go live'}</button>
  <div class="recgrp" role="group" aria-label="Recording">
   <button data-act="recpgm" class="${s.rec===1?'on-red':''}" aria-pressed="${s.rec===1}" ${s.rec===2?'disabled':''}>● Program recording</button>

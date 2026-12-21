@@ -365,6 +365,10 @@ function createHost(opts) {
   if (videoWatch.unref) videoWatch.unref();
 
   // ---------- http ----------
+  function isLocal(req) {
+    const ip = req.socket.remoteAddress || '';
+    return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+  }
   function pinOk(req, url) {
     const pin = opts.getPin ? String(opts.getPin() || '') : '';
     if (!pin) return true;
@@ -570,7 +574,9 @@ function createHost(opts) {
         name: opts.getName ? opts.getName() : 'GoStream Remote',
         version: opts.version || '',
         pinRequired: !!(opts.getPin && opts.getPin()),
-        addresses: opts.getAddresses ? opts.getAddresses() : [],
+        // The booth computer's own addresses go only to the booth computer itself (1.8.26), never to
+        // phones on the Wi-Fi: they don't need them, and nobody who joins the Wi-Fi can read them.
+        addresses: isLocal(req) && opts.getAddresses ? opts.getAddresses() : [],
         port: server.address() ? server.address().port : 0,
       });
     }

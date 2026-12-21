@@ -61,6 +61,8 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
       - uses: actions/upload-artifact@v4
+        # extra copy only (installers go on the release); a full artifact store must not stop the release
+        continue-on-error: true
         with:
           name: installer-${{ matrix.os }}
           path: ${{ matrix.files }}
@@ -103,6 +105,8 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk "apk/GoStream-Remote-Android-$V.apk"
           cp android/switcher/build/outputs/apk/release/switcher-release.apk "apk/GoStream-Switch-Android-$V.apk"
       - uses: actions/upload-artifact@v4
+        # extra copy only (installers go on the release); a full artifact store must not stop the release
+        continue-on-error: true
         with:
           name: installer-android
           path: apk/*.apk
@@ -127,6 +131,8 @@ jobs:
           cd streamdeck
           zip -r -X "../sd/GoStream-Remote-StreamDeck-$V.streamDeckPlugin" com.sbranha.gostreamremote.sdPlugin
       - uses: actions/upload-artifact@v4
+        # extra copy only (installers go on the release); a full artifact store must not stop the release
+        continue-on-error: true
         with:
           name: installer-streamdeck
           path: sd/*.streamDeckPlugin
