@@ -84,3 +84,4 @@ dialog#sd-looks::backdrop{background:rgba(5,7,10,.72)}
 .sd-zoom button:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
 @media (max-width:900px){.sd-grid.marking{grid-template-columns:minmax(0,1fr)}.sd-zoom button{height:42px}}
 .sd-dims{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sd-dims label{display:flex;align-items:center;gap:8px;color:var(--muted);font-weight:500}.sd-dims input{width:100%;height:38px;font:600 15px Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 8px}.sd-dims input:focus{outline:none;border-color:var(--amber)}
+.sd-wrap,dialog#sd-looks{color-scheme:dark}.sd-parts,.sd-list,#sd-looks{scrollbar-width:thin;scrollbar-color:#4A5462 transparent}
