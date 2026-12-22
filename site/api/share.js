@@ -26,7 +26,7 @@ module.exports = async (req, res) => {
     if (req.method === 'GET') {
       const id = String((req.query || {}).id || '');
       if (!/^[A-Za-z0-9_-]{16}$/.test(id)) return res.status(400).json({ error: 'bad link' });
-      let info; try { info = await head('looks/' + id + '.json'); } catch (e) { if (e && e.name === 'BlobNotFoundError') return res.status(404).json({ error: 'gone' }); throw e; }
+      let info; try { info = await head('looks/' + id + '.json'); } catch (e) { if (e && (e.name === 'BlobNotFoundError' || /does not exist|not found/i.test(e.message || ''))) return res.status(404).json({ error: 'gone' }); throw e; }
       const r = await fetch(info.url); if (!r.ok) return res.status(404).json({ error: 'gone' });
       res.setHeader('Cache-Control', 'public, s-maxage=86400, max-age=3600'); res.setHeader('Content-Type', 'application/json; charset=utf-8');
       return res.status(200).send(await r.text());
