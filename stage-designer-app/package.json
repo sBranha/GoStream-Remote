@@ -1,0 +1,27 @@
+{
+  "name": "stage-designer",
+  "productName": "Stage Designer",
+  "version": "1.0.0",
+  "description": "Plan a lighting look on a photo of your stage.",
+  "main": "src/main.js",
+  "author": "sBranha",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "ui": "node build-ui.js",
+    "start": "node build-ui.js && electron .",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": { "electron": "~32.3.0", "electron-builder": "^25.1.8" },
+  "build": {
+    "appId": "com.sbranha.stagedesigner",
+    "productName": "Stage Designer",
+    "files": ["src/**/*", "ui/**/*", "package.json"],
+    "directories": { "output": "dist" },
+    "fileAssociations": [{ "ext": "stagelook", "name": "Stage Designer look", "role": "Editor" }],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
+    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "artifactName": "Stage-Designer-Setup-${version}.exe" },
+    "mac": { "target": [{ "target": "dmg", "arch": ["universal"] }], "category": "public.app-category.graphics-design", "identity": "-", "hardenedRuntime": false, "gatekeeperAssess": false, "minimumSystemVersion": "10.15" },
+    "dmg": { "artifactName": "Stage-Designer-${version}.dmg" }
+  }
+}
