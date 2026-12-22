@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lighting — Tech Booth Apps</title>
+<meta name="description" content="Hog Remote: one-tap scenes for a Hog 4 lighting console.">
+<meta name="theme-color" content="#0F1216">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F1216'/%3E%3Crect x='6' y='9' width='8' height='6' rx='1.5' fill='%23C92A2F'/%3E%3Crect x='6' y='17' width='8' height='6' rx='1.5' fill='%232FB774'/%3E%3Crect x='18' y='9' width='8' height='14' rx='1.5' fill='%23F2A93B'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><span class="tally" aria-hidden="true"><i style="background:var(--pgm)"></i><i style="background:var(--pvw)"></i><i style="background:var(--amber)"></i></span>Tech Booth Apps</a>
+  <nav aria-label="Sections"><a href="/switchers">Switchers</a><a href="/lighting" aria-current="page">Lighting</a><a href="/sound">Sound</a><a href="/contact">Contact</a></nav>
+  <a class="btn primary" href="/#apps" style="padding:9px 14px;font-size:14px">Download</a>
+</div></header>
+
+<main>
+<div class="pagehead"><div class="wrap">
+  <span class="eyebrow"><b></b> Lights</span>
+  <h1>Lighting</h1>
+  <p class="lead">Apps for running the lights, so a volunteer can set the room with one tap.</p>
+</div></div>
+<section style="border-top:0;padding-top:24px"><div class="wrap"><div class="apps"><div class="app">
+      <div class="head"><img class="ico" src="/img/hog.svg" alt=""><div><div class="for">For Hog 4 consoles</div><h3>Hog Remote</h3></div></div>
+      <p>One-tap scenes and picture buttons for a Hog 4 lighting console. Volunteers press one button and the room is set, and nothing can change the show without the admin PIN.</p>
+      <p class="ver" style="margin:0" id="ver-hog"></p>
+      <div class="row"><a class="btn primary" id="heroDl-hog" href="/hog-remote#download">Download</a><a class="btn" href="/hog-remote">See what it does</a></div>
+    </div></div></div></section>
+
+</main>
+
+<footer><div class="wrap">
+  <span>Tech Booth Apps · free apps for church tech booths</span>
+  <span><a href="/switchers">Switchers</a> · <a href="/lighting">Lighting</a> · <a href="/sound">Sound</a> · <a href="/contact">Contact</a></span>
+</div></footer>
+
+<dialog id="guide" aria-labelledby="g-title">
+  <div class="g-head"><img id="g-ico" src="" alt=""><div><div class="for" id="g-for"></div><h2 id="g-title"></h2></div><button class="g-close" id="g-close" aria-label="Close the setup guide">×</button></div>
+  <div class="g-tabs" id="g-tabs" role="tablist" aria-label="Guide sections"></div>
+  <div class="g-body" id="g-body" role="tabpanel"></div>
+  <div class="g-foot"><button class="btn" id="g-prev" style="padding:9px 14px;font-size:14px">← Back</button><button class="btn primary" id="g-next" style="padding:9px 14px;font-size:14px">Next →</button></div>
+</dialog>
+<script src="/guides.js"></script>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<script src="/dl.js"></script>
+</body>
+</html>

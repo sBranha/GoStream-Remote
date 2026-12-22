@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WING Easy Mode — Tech Booth Apps</title>
+<meta name="description" content="WING Easy Mode: simple sound for a Behringer WING.">
+<meta name="theme-color" content="#0F1216">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F1216'/%3E%3Crect x='6' y='9' width='8' height='6' rx='1.5' fill='%23C92A2F'/%3E%3Crect x='6' y='17' width='8' height='6' rx='1.5' fill='%232FB774'/%3E%3Crect x='18' y='9' width='8' height='14' rx='1.5' fill='%23F2A93B'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><span class="tally" aria-hidden="true"><i style="background:var(--pgm)"></i><i style="background:var(--pvw)"></i><i style="background:var(--amber)"></i></span>Tech Booth Apps</a>
+  <nav aria-label="Sections"><a href="/switchers">Switchers</a><a href="/lighting">Lighting</a><a href="/sound" aria-current="page">Sound</a><a href="/contact">Contact</a></nav>
+  <a class="btn primary" href="/#apps" style="padding:9px 14px;font-size:14px">Download</a>
+</div></header>
+
+<main>
+<section class="band"><div class="wrap">
+  <a class="crumb" href="/sound">← Sound</a>
+  <div class="apphead"><img src="/img/wing.svg" alt=""><div><span class="eyebrow">For the Behringer WING</span><h2>WING Easy Mode <span class="tag">Test build</span></h2></div></div>
+  <p class="sub">Sound for people who don't run sound. Tap one big button, talk, and tap Done to put the board back exactly how it was.</p>
+  <p class="note">This is a test build. It works, but it's still being tested and will keep changing.</p>
+</div></section>
+
+<section id="download"><div class="wrap">
+  <h2>Download WING Easy Mode</h2>
+  <p class="sub">Free. Windows for now. After it's installed, it keeps itself up to date.</p>
+  <p class="ver" id="ver-wingb">Latest version</p>
+  <div class="dl"><a class="dlcard" id="wing-win" href="#"><b>Windows</b><span>Windows 10 or 11 · installer (.exe)</span><em>Download</em></a><a class="dlcard" id="wing-mac" href="#"><b>Mac</b><span>macOS (.dmg)</span><em>Download</em></a><a class="dlcard" id="wing-apk" href="#"><b>Android</b><span>Phone or tablet (.apk)</span><em>Download</em></a></div>
+</div></section>
+
+<section id="wingfeatures"><div class="wrap">
+  <h2>One button, then Done</h2>
+  <p class="sub">Only what you put on a button moves. Everything else on the board stays where the sound team left it.</p>
+  <div class="grid"><div class="card"><h3>Grab a mic</h3><p>"Grab Mic 1" turns on the mic, its vocal bus and the house speakers in one tap. Nothing else on the board moves.</p></div><div class="card"><h3>Done puts it back</h3><p>Tap Done and every fader and mute goes back to how it was before.</p></div><div class="card"><h3>Music button</h3><p>Brings the music up to the level you picked in Admin, so the room never gets blasted.</p></div><div class="card"><h3>Build your own buttons</h3><p>In Admin, click anything on the board (channels, buses, DCAs) to add it to a button.</p></div><div class="card"><h3>Your own front page</h3><p>Write the Quick Start words the way your people talk, add your own buttons and hide the ones you don't need.</p></div><div class="card"><h3>Updates itself</h3><p>A bar at the top says an update is ready. Click Install and it does the rest.</p></div></div>
+</div></section>
+
+<section id="wingsetup"><div class="wrap">
+  <h2>Set up in a few minutes</h2>
+  <p class="sub">You need a Behringer WING on the same network as a Windows computer, and someone who knows the board to set up the buttons once.</p>
+  <ol class="steps"><li><b>Install WING Easy Mode</b><p>On the Windows computer near the stage or in the booth.</p></li><li><b>Pick your WING</b><p>Open Admin and pick your WING from the list.</p></li><li><b>Set an admin PIN</b><p>So only you can change the buttons.</p></li><li><b>Build the buttons</b><p>Like "Grab Mic 1" or "Music", and write the front page in your own words.</p></li></ol>
+</div></section>
+
+<section id="wingfaq"><div class="wrap">
+  <h2>Questions</h2>
+  <details><summary>Is it safe to leave open on Sunday?</summary><p>It's made for weekday meetings and events. Close it during a full service so the sound team has the board to themselves.</p></details><details><summary>What does "test build" mean?</summary><p>It works and is being used, but it's still being tested. Expect changes as it's polished.</p></details><details><summary>Is there a phone or Mac version?</summary><p>Not yet. Windows only for now.</p></details><details><summary>Windows says the installer is from an unknown publisher</summary><p>The app isn't code-signed yet. Choose <b>More info</b>, then <b>Run anyway</b>.</p></details><details><summary>Is it made by Behringer?</summary><p>No. WING Easy Mode is an independent app and isn't affiliated with Behringer or Music Tribe. WING is their name.</p></details>
+</div></section>
+
+</main>
+
+<footer><div class="wrap">
+  <span>Tech Booth Apps · free apps for church tech booths</span>
+  <span><a href="/switchers">Switchers</a> · <a href="/lighting">Lighting</a> · <a href="/sound">Sound</a> · <a href="/contact">Contact</a></span>
+</div></footer>
+
+<dialog id="guide" aria-labelledby="g-title">
+  <div class="g-head"><img id="g-ico" src="" alt=""><div><div class="for" id="g-for"></div><h2 id="g-title"></h2></div><button class="g-close" id="g-close" aria-label="Close the setup guide">×</button></div>
+  <div class="g-tabs" id="g-tabs" role="tablist" aria-label="Guide sections"></div>
+  <div class="g-body" id="g-body" role="tabpanel"></div>
+  <div class="g-foot"><button class="btn" id="g-prev" style="padding:9px 14px;font-size:14px">← Back</button><button class="btn primary" id="g-next" style="padding:9px 14px;font-size:14px">Next →</button></div>
+</dialog>
+<script src="/guides.js"></script>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<script src="/dl.js"></script>
+</body>
+</html>

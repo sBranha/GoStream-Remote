@@ -1,0 +1,107 @@
+// Point the download buttons at each app's newest release, and highlight the ones for this computer.
+(function () {
+  var ua = navigator.userAgent, pf = navigator.platform || ua;
+  var os = /Android/i.test(ua) ? 'apk' : /Mac/i.test(pf) ? 'mac' : /Win/i.test(pf) ? 'win' : '';
+  var names = { win: 'Windows', mac: 'Mac', apk: 'Android' };
+  var apps = [
+    { repo: 'sBranha/GoStream-Remote', pre: 'dl-', ver: ['ver', 'ver-gs'], hero: 'heroDl-gs', news: 'news-gs', name: 'GoStream Remote',
+      pick: { win: /Setup-.*\.exe$/, mac: /\.dmg$/, apk: /^GoStream-Remote-Android-.*\.apk$/, sd: /\.streamDeckPlugin$/ } },
+    { repo: 'sBranha/GoStream-Remote', pre: 'sw-', ver: ['ver-sw', 'ver-swb'], hero: 'heroDl-sw', name: 'GoStream Switch', stats: false,
+      pick: { apk: /^GoStream-Switch-Android-.*\.apk$/ } },
+    { repo: 'sBranha/V8HD-Controller', pre: 'v8-', ver: ['ver-v8b', 'ver-v8'], hero: 'heroDl-v8', news: 'news-v8', name: 'V-8HD Controller',
+      pick: { win: /Setup-.*\.exe$/, mac: /\.dmg$/, apk: /\.apk$/ } }
+  ];
+  // Release notes, shown on this page: **bold**, "- " lists and paragraphs
+  function md(t) {
+    var esc = function (x) { return x.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var out = [], list = false;
+    String(t).split(/\r?\n/).forEach(function (line) {
+      var l = esc(line.trim()).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+      if (/^[-*] /.test(l)) { if (!list) { out.push('<ul>'); list = true; } out.push('<li>' + l.slice(2) + '</li>'); return; }
+      if (list) { out.push('</ul>'); list = false; }
+      if (l) out.push('<p>' + l + '</p>');
+    });
+    if (list) out.push('</ul>');
+    return out.join('');
+  }
+
+  // Private download counts: open the site with #stats at the end of the address
+  function showStats() {
+    var box = document.getElementById('stats');
+    if (!box) return;
+    if (location.hash !== '#stats') { box.classList.remove('show'); return; }
+    box.classList.add('show'); box.scrollIntoView();
+    var kinds = [['Windows', /\.exe$/], ['Mac', /\.dmg$/], ['Android', /-(Remote|Controller)-Android-.*\.apk$/], ['GoStream Switch (Android)', /^GoStream-Switch-Android-.*\.apk$/], ['Stream Deck', /\.streamDeckPlugin$/]];
+    var sapps = apps.filter(function (a) { return a.stats !== false; });
+    Promise.all(sapps.map(function (a) {
+      return fetch('https://api.github.com/repos/' + a.repo + '/releases?per_page=100').then(function (r) { return r.ok ? r.json() : []; });
+    })).then(function (lists) {
+      var html = '';
+      lists.forEach(function (rels, i) {
+        var a = sapps[i], latest = rels[0] || { assets: [] }, rows = '';
+        kinds.forEach(function (k) {
+          var tot = 0, now = 0, any = false;
+          rels.forEach(function (rel, j) { rel.assets.forEach(function (f) { if (k[1].test(f.name)) { any = true; tot += f.download_count; if (j === 0) now += f.download_count; } }); });
+          if (any) rows += '<tr><td>' + k[0] + '</td><td class="n">' + now + '</td><td class="n">' + tot + '</td></tr>';
+        });
+        html += '<h3 style="margin:28px 0 0">' + a.name + ' <span style="color:var(--muted);font-weight:500;font-size:15px">latest ' + String(latest.tag_name || '') + '</span></h3>' +
+          '<table><tr><th></th><th style="text-align:right">Latest version</th><th style="text-align:right">All versions</th></tr>' + rows + '</table>';
+      });
+      document.getElementById('statsbody').innerHTML = html || 'Could not load the numbers right now.';
+    }).catch(function () { document.getElementById('statsbody').textContent = 'Could not load the numbers right now.'; });
+  }
+  window.addEventListener('hashchange', showStats);
+  setTimeout(showStats, 50);
+
+  apps.forEach(function (a) {
+    if (os && document.getElementById(a.pre + os)) {
+      document.getElementById(a.pre + os).classList.add('mine');
+      var hb = document.getElementById(a.hero); if (hb) hb.textContent = 'Download for ' + names[os];
+    }
+    fetch('https://api.github.com/repos/' + a.repo + '/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rel) {
+        if (!rel || !rel.assets) return;
+        Object.keys(a.pick).forEach(function (k) {
+          var f = rel.assets.find(function (x) { return a.pick[k].test(x.name); });
+          var el = document.getElementById(a.pre + k);
+          if (f && el) el.href = f.browser_download_url;
+        });
+        var v = String(rel.tag_name || '').replace(/^v/, '');
+        var d = rel.published_at ? new Date(rel.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+        if (v) a.ver.forEach(function (id) { var e = document.getElementById(id); if (e) e.textContent = 'Version ' + v + (d ? ' · released ' + d : ''); });
+        var news = document.getElementById(a.news);
+        if (news && rel.body) { news.querySelector('div').innerHTML = md(rel.body); news.hidden = false; }
+        var mine = os && document.getElementById(a.pre + os);
+        var hb2 = document.getElementById(a.hero); if (mine && hb2) hb2.href = mine.href;
+      })
+      .catch(function () {
+        // GitHub didn't answer: fall back to the release page so downloads still work
+        Object.keys(a.pick).forEach(function (k) { var el = document.getElementById(a.pre + k); if (el && el.getAttribute('href') === '#') el.href = 'https://github.com/' + a.repo + '/releases/latest'; });
+      });
+  });
+
+  // Hog Remote and WING Easy Mode publish their newest version to the Software-Updates feed
+  var FEED = 'https://raw.githubusercontent.com/sBranha/Software-Updates/main/';
+  [{ app: 'hog-remote', pre: 'hog-', ver: ['ver-hog', 'ver-hogb'], hero: 'heroDl-hog', name: 'Hog Remote', parts: { win: 'windows', mac: 'macos', apk: 'android' } },
+   { app: 'wing-easy-mode', pre: 'wing-', ver: ['ver-wing', 'ver-wingb'], hero: 'heroDl-wing', name: 'WING Easy Mode', parts: { win: 'windows', mac: 'macos', apk: 'android' } }
+  ].forEach(function (a) {
+    var any = false;
+    Promise.all(Object.keys(a.parts).map(function (k) {
+      return fetch(FEED + a.app + '/' + a.parts[k] + '/latest.json?t=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+        .then(function (m) { return [k, m]; });
+    })).then(function (list) {
+      var v = '';
+      list.forEach(function (x) {
+        var k = x[0], m = x[1], el = document.getElementById(a.pre + k);
+        if (!el) return;
+        if (m && m.installerUrl) { el.href = m.installerUrl; v = v || m.version || ''; any = true; }
+        else { el.classList.add('soon'); el.removeAttribute('href'); var em = el.querySelector('em'); if (em) em.textContent = 'Coming soon'; }
+      });
+      if (v) a.ver.forEach(function (id) { var e = document.getElementById(id); if (e) e.textContent = 'Version ' + v; });
+      var mine = os && document.getElementById(a.pre + os), hb = document.getElementById(a.hero);
+      if (mine && !mine.classList.contains('soon')) { mine.classList.add('mine'); if (hb) { hb.href = mine.href; hb.textContent = 'Download for ' + names[os]; } }
+    });
+  });
+})();

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Switchers — Tech Booth Apps</title>
+<meta name="description" content="GoStream Remote, GoStream Switch and V-8HD Controller: free control apps for church video switchers.">
+<meta name="theme-color" content="#0F1216">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F1216'/%3E%3Crect x='6' y='9' width='8' height='6' rx='1.5' fill='%23C92A2F'/%3E%3Crect x='6' y='17' width='8' height='6' rx='1.5' fill='%232FB774'/%3E%3Crect x='18' y='9' width='8' height='14' rx='1.5' fill='%23F2A93B'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><span class="tally" aria-hidden="true"><i style="background:var(--pgm)"></i><i style="background:var(--pvw)"></i><i style="background:var(--amber)"></i></span>Tech Booth Apps</a>
+  <nav aria-label="Sections"><a href="/switchers" aria-current="page">Switchers</a><a href="/lighting">Lighting</a><a href="/sound">Sound</a><a href="/contact">Contact</a></nav>
+  <a class="btn primary" href="/#apps" style="padding:9px 14px;font-size:14px">Download</a>
+</div></header>
+
+<main>
+<div class="pagehead"><div class="wrap">
+  <span class="eyebrow"><b></b> Video</span>
+  <h1>Switchers</h1>
+  <p class="lead">Control apps for OSEE GoStream and Roland V-8HD video switchers. Pick one to see what it does.</p>
+</div></div>
+<section style="border-top:0;padding-top:24px"><div class="wrap"><div class="apps">
+    <div class="app">
+      <div class="head"><img class="ico" src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@5ed956d72481613d977063ad45fef7ace935f820/website/img/icon-gostream.png" alt=""><div><div class="for">For OSEE GoStream</div><h3>GoStream Remote</h3></div></div>
+      <p>Switching, Multi Source layouts that move live as you drag, PTZOptics cameras with auto-tracking, lower thirds, scenes and a Stream Deck plugin. Deck, Duet, Duet 8 ISO and Omni 12 ISO.</p>
+      <p class="ver" style="margin:0" id="ver-gs"></p>
+      <div class="row"><a class="btn primary" id="heroDl-gs" href="/gostream-remote#download">Download</a><a class="btn" href="/gostream-remote">See what it does</a></div>
+      <a class="textlink guide-link" href="#guide-gostream">Setup guide →</a>
+    </div>
+    <div class="app">
+      <div class="head"><img class="ico" src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@5ed956d72481613d977063ad45fef7ace935f820/website/img/icon-v8hd.png" alt=""><div><div class="for">For Roland V-8HD</div><h3>V-8HD Controller</h3></div></div>
+      <p>Program and preview, CUT and AUTO, picture-in-picture, still images, memories, fade to black, PTZOptics cameras and the switcher's own menu, from the booth computer plugged in by USB or any computer on the network.</p>
+      <p class="ver" style="margin:0" id="ver-v8"></p>
+      <div class="row"><a class="btn primary" id="heroDl-v8" href="/v8hd-controller#v8download">Download</a><a class="btn" href="/v8hd-controller">See what it does</a></div>
+      <a class="textlink guide-link" href="#guide-v8">Setup guide →</a>
+    </div>
+    <div class="app">
+      <div class="head"><img class="ico" src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@5ed956d72481613d977063ad45fef7ace935f820/website/img/icon-gostream.png" alt=""><div><div class="for">For OSEE GoStream · Android</div><h3>GoStream Switch</h3></div></div>
+      <p>Just switching, straight from your phone to the GoStream, with no computer needed: program, preview, CUT, AUTO and fade to black. Works over the church Wi-Fi, or from anywhere through Tailscale or a VPN.</p>
+      <p class="ver" style="margin:0" id="ver-sw"></p>
+      <div class="row"><a class="btn primary" id="heroDl-sw" href="/gostream-switch">Download</a><a class="btn" href="/gostream-switch">See what it does</a></div>
+      <a class="textlink guide-link" href="#guide-switch">Setup guide →</a>
+    </div>
+</div></div></section>
+<section id="setup"><div class="wrap">
+  <h2>Set up in a few minutes</h2>
+  <p class="sub">Both apps work the same way: one booth computer talks to the switcher, and everything else connects to it. No internet is used during the service.</p>
+  <ol class="steps">
+    <li><b>Install on the booth computer</b><p>GoStream Remote: on the same network as the GoStream; it lists the switchers it finds. V-8HD Controller: plug the computer into the V-8HD's USB port and choose "This computer is plugged into the V-8HD".</p></li>
+    <li><b>Turn off sleep</b><p>Set the booth computer not to sleep. While the app runs it keeps the computer awake.</p></li>
+    <li><b>Add other screens</b><p>Install the app on another computer or an Android phone and pick the booth computer from the list. Set a PIN to keep visitors out.</p></li>
+    <li><b>GoStream extras</b><p>Add your PTZOptics cameras under PTZ cameras › Edit cameras, and double-click the Stream Deck plugin file to add the keys.</p></li>
+  </ol>
+  <div class="guides">
+    <a href="#guide-gostream"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@5ed956d72481613d977063ad45fef7ace935f820/website/img/icon-gostream.png" alt=""><span><b>GoStream Remote</b>Full setup guide</span></a>
+    <a href="#guide-switch"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@5ed956d72481613d977063ad45fef7ace935f820/website/img/icon-gostream.png" alt=""><span><b>GoStream Switch</b>Full setup guide</span></a>
+    <a href="#guide-v8"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@5ed956d72481613d977063ad45fef7ace935f820/website/img/icon-v8hd.png" alt=""><span><b>V-8HD Controller</b>Full setup guide</span></a>
+  </div>
+</div></section>
+
+</main>
+
+<footer><div class="wrap">
+  <span>Tech Booth Apps · free apps for church tech booths</span>
+  <span><a href="/switchers">Switchers</a> · <a href="/lighting">Lighting</a> · <a href="/sound">Sound</a> · <a href="/contact">Contact</a></span>
+</div></footer>
+
+<dialog id="guide" aria-labelledby="g-title">
+  <div class="g-head"><img id="g-ico" src="" alt=""><div><div class="for" id="g-for"></div><h2 id="g-title"></h2></div><button class="g-close" id="g-close" aria-label="Close the setup guide">×</button></div>
+  <div class="g-tabs" id="g-tabs" role="tablist" aria-label="Guide sections"></div>
+  <div class="g-body" id="g-body" role="tabpanel"></div>
+  <div class="g-foot"><button class="btn" id="g-prev" style="padding:9px 14px;font-size:14px">← Back</button><button class="btn primary" id="g-next" style="padding:9px 14px;font-size:14px">Next →</button></div>
+</dialog>
+<script src="/guides.js"></script>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<script src="/dl.js"></script>
+</body>
+</html>

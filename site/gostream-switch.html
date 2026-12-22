@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GoStream Switch — Tech Booth Apps</title>
+<meta name="description" content="GoStream Switch: switch an OSEE GoStream straight from an Android phone, no computer needed.">
+<meta name="theme-color" content="#0F1216">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F1216'/%3E%3Crect x='6' y='9' width='8' height='6' rx='1.5' fill='%23C92A2F'/%3E%3Crect x='6' y='17' width='8' height='6' rx='1.5' fill='%232FB774'/%3E%3Crect x='18' y='9' width='8' height='14' rx='1.5' fill='%23F2A93B'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><span class="tally" aria-hidden="true"><i style="background:var(--pgm)"></i><i style="background:var(--pvw)"></i><i style="background:var(--amber)"></i></span>Tech Booth Apps</a>
+  <nav aria-label="Sections"><a href="/switchers" aria-current="page">Switchers</a><a href="/lighting">Lighting</a><a href="/sound">Sound</a><a href="/contact">Contact</a></nav>
+  <a class="btn primary" href="/#apps" style="padding:9px 14px;font-size:14px">Download</a>
+</div></header>
+
+<main>
+<section id="switch" class="band"><div class="wrap split">
+  <div>
+    <a class="crumb" href="/switchers">← Switchers</a>
+  <div class="apphead"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@5ed956d72481613d977063ad45fef7ace935f820/website/img/icon-gostream.png" alt=""><div><span class="eyebrow">For OSEE GoStream · Android</span><h2>GoStream Switch</h2></div></div>
+    <p class="sub" style="margin-bottom:0">A small phone app that talks straight to the GoStream. No booth computer, nothing else to set up.</p>
+    <ul class="ticks">
+      <li>Finds GoStreams on the Wi-Fi, or type the switcher's address and port</li>
+      <li>Works from outside the building over Tailscale or a VPN</li>
+      <li>Program and preview with red and green tally, and the input names from the switcher</li>
+      <li>Mix, Dip or Wipe, big CUT and AUTO buttons, and fade to black</li>
+      <li>Reconnects by itself, keeps the screen on, and updates itself</li>
+    </ul>
+    <div class="dl" style="margin-top:26px;grid-template-columns:minmax(240px,340px)">
+      <a class="dlcard" id="sw-apk" href="#"><b>Android</b><span>Phone or tablet · Android 8 or later (.apk)</span><em>Download</em></a>
+    </div>
+    <p class="ver" id="ver-swb" style="margin:10px 0 0"></p>
+    <p style="margin:14px 0 0"><a class="textlink" href="#guide-switch">Setup guide →</a></p>
+  </div>
+  <div class="media" style="border:0;background:transparent"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@5ed956d72481613d977063ad45fef7ace935f820/website/img/switch.png" loading="lazy" alt="GoStream Switch: a list of switchers found on the Wi-Fi, and the switching screen with program and preview buttons, Mix Dip Wipe, CUT, AUTO and fade to black"></div>
+</div></section>
+<section id="faq"><div class="wrap">
+  <h2>Questions</h2>
+  <p class="sub">Works with these switchers:</p>
+  <div class="models" style="margin:-20px 0 28px"><span>GoStream Deck</span><span>GoStream Deck 4K</span><span>GoStream Duet</span><span>GoStream Duet 8 ISO</span><span>GoStream Omni 12 ISO</span><span>Roland V-8HD</span></div>
+  <details><summary>How do updates work?</summary><p>Both apps check for a new version when it starts and every few hours, and downloads it in the background. On the computer, press <b>Restart and update</b> when it suits you; it takes about a minute. On Android, tap <b>Update</b> when the app asks (the first time, Android asks you to allow installs from GoStream Remote). You can also check by hand: Layout › Updates in GoStream Remote, or Check for updates at the bottom of the V-8HD Controller.</p></details>
+  <details><summary>Does it replace the OSEE or Roland software?</summary><p>It's a different layout for the same switcher. You can keep the maker's software installed and use either one.</p></details>
+  <details><summary>The V-8HD isn't found</summary><p>Check the USB cable and that the switcher is on, then pick it in the Device list. On Windows, if it never appears, install the V-8HD USB driver from Roland's support site. Update the V-8HD to firmware 3.11 or later.</p></details>
+  <details><summary>Windows says the installer is from an unknown publisher</summary><p>The app isn't code-signed yet. Choose "More info", then "Run anyway". On a Mac, right-click the app and choose Open the first time.</p></details>
+  <details><summary>Which cameras work?</summary><p>PTZOptics cameras over VISCA (UDP 1259 or TCP 5678), and most Sony-style VISCA-over-IP cameras. Auto-tracking is for PTZOptics Move SE and Move cameras.</p></details>
+  <details><summary>Do phones work?</summary><p>For switching only, <b>GoStream Switch</b> talks straight to the GoStream from an Android phone, with no computer. The full GoStream Remote and V-8HD Controller apps also run on Android phones and tablets; they connect to the booth computer, so that has to be running. There's no iPhone app; for the V-8HD, an iPhone can open the booth computer's address in its web browser.</p></details>
+  <details><summary>Are these made by OSEE or Roland?</summary><p>No. Both apps are independent projects and aren't affiliated with OSEE, Roland, PTZOptics or Elgato. GoStream, V-8HD, PTZOptics and Stream Deck are their owners' names.</p></details>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <span>Tech Booth Apps · free apps for church tech booths</span>
+  <span><a href="/switchers">Switchers</a> · <a href="/lighting">Lighting</a> · <a href="/sound">Sound</a> · <a href="/contact">Contact</a></span>
+</div></footer>
+
+<dialog id="guide" aria-labelledby="g-title">
+  <div class="g-head"><img id="g-ico" src="" alt=""><div><div class="for" id="g-for"></div><h2 id="g-title"></h2></div><button class="g-close" id="g-close" aria-label="Close the setup guide">×</button></div>
+  <div class="g-tabs" id="g-tabs" role="tablist" aria-label="Guide sections"></div>
+  <div class="g-body" id="g-body" role="tabpanel"></div>
+  <div class="g-foot"><button class="btn" id="g-prev" style="padding:9px 14px;font-size:14px">← Back</button><button class="btn primary" id="g-next" style="padding:9px 14px;font-size:14px">Next →</button></div>
+</dialog>
+<script src="/guides.js"></script>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<script src="/dl.js"></script>
+</body>
+</html>

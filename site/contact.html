@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact — Tech Booth Apps</title>
+<meta name="description" content="Send a message about Tech Booth Apps.">
+<meta name="theme-color" content="#0F1216">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F1216'/%3E%3Crect x='6' y='9' width='8' height='6' rx='1.5' fill='%23C92A2F'/%3E%3Crect x='6' y='17' width='8' height='6' rx='1.5' fill='%232FB774'/%3E%3Crect x='18' y='9' width='8' height='14' rx='1.5' fill='%23F2A93B'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><span class="tally" aria-hidden="true"><i style="background:var(--pgm)"></i><i style="background:var(--pvw)"></i><i style="background:var(--amber)"></i></span>Tech Booth Apps</a>
+  <nav aria-label="Sections"><a href="/switchers">Switchers</a><a href="/lighting">Lighting</a><a href="/sound">Sound</a><a href="/contact" aria-current="page">Contact</a></nav>
+  <a class="btn primary" href="/#apps" style="padding:9px 14px;font-size:14px">Download</a>
+</div></header>
+
+<main>
+<div class="pagehead"><div class="wrap">
+  <span class="eyebrow"><b></b> Get in touch</span>
+  <h1>Contact</h1>
+  <p class="lead">Questions, ideas or something not working? Send a message and it comes straight to me.</p>
+</div></div>
+<section style="border-top:0;padding-top:24px"><div class="wrap">
+  <form class="contact" id="contact" novalidate>
+    <label>Your name<input name="name" autocomplete="name" required maxlength="120"></label>
+    <label>Your email<input name="email" type="email" autocomplete="email" required maxlength="200"><span style="font-weight:400;color:var(--muted);font-size:13px">So I can write back. It isn't shared with anyone.</span></label>
+    <label>Which app?<select name="app"><option>General question</option><option>GoStream Remote</option><option>GoStream Switch</option><option>V-8HD Controller</option><option>Hog Remote</option><option>WING Easy Mode</option></select></label>
+    <label>Message<textarea name="message" required maxlength="5000"></textarea></label>
+    <div class="hp" aria-hidden="true"><label>Leave this empty<input name="botcheck" tabindex="-1" autocomplete="off"></label></div>
+    <div><button class="btn primary" type="submit">Send message</button></div>
+    <p class="formmsg" id="formmsg" role="status"></p>
+  </form>
+</div></section>
+<script>
+(function () {
+  var KEY = "";
+  var f = document.getElementById('contact'), msg = document.getElementById('formmsg');
+  function say(t, ok) { msg.textContent = t; msg.className = 'formmsg ' + (ok ? 'ok' : 'err'); }
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (f.botcheck.value) return;
+    if (!f.name.value.trim() || !/^\S+@\S+\.\S+$/.test(f.email.value.trim()) || !f.message.value.trim()) return say('Please fill in your name, a valid email and a message.');
+    if (!KEY) return say('The contact form isn\'t switched on yet. Please check back soon.');
+    var b = f.querySelector('button'); b.disabled = true; b.textContent = 'Sending…';
+    fetch('https://api.web3forms.com/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ access_key: KEY, subject: 'Tech Booth Apps: ' + f.app.value, from_name: 'Tech Booth Apps website', name: f.name.value.trim(), email: f.email.value.trim(), app: f.app.value, message: f.message.value.trim(), botcheck: '' }) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (d && d.success) { f.reset(); say('Thanks! Your message was sent.', true); } else say('That didn\'t go through. Please try again in a minute.'); })
+      .catch(function () { say('That didn\'t go through. Please try again in a minute.'); })
+      .then(function () { b.disabled = false; b.textContent = 'Send message'; });
+  });
+})();
+</script>
+
+</main>
+
+<footer><div class="wrap">
+  <span>Tech Booth Apps · free apps for church tech booths</span>
+  <span><a href="/switchers">Switchers</a> · <a href="/lighting">Lighting</a> · <a href="/sound">Sound</a> · <a href="/contact">Contact</a></span>
+</div></footer>
+
+<dialog id="guide" aria-labelledby="g-title">
+  <div class="g-head"><img id="g-ico" src="" alt=""><div><div class="for" id="g-for"></div><h2 id="g-title"></h2></div><button class="g-close" id="g-close" aria-label="Close the setup guide">×</button></div>
+  <div class="g-tabs" id="g-tabs" role="tablist" aria-label="Guide sections"></div>
+  <div class="g-body" id="g-body" role="tabpanel"></div>
+  <div class="g-foot"><button class="btn" id="g-prev" style="padding:9px 14px;font-size:14px">← Back</button><button class="btn primary" id="g-next" style="padding:9px 14px;font-size:14px">Next →</button></div>
+</dialog>
+<script src="/guides.js"></script>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<script src="/dl.js"></script>
+</body>
+</html>
