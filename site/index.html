@@ -33,6 +33,14 @@
   <p class="sub">Only people with this link see this. Each update counts as a download too, so "latest version" is the best guess for how many installs are up to date.</p>
   <div id="statsbody">Loading…</div>
 </div></section>
+<script>
+// Old links pointed at sections of the single page; send them to the new pages
+(function () {
+  var h = location.hash.slice(1); if (!h || /^guide-|^stats$|^apps$/.test(h)) return;
+  var map = { download: '/gostream-remote#download', gostream: '/gostream-remote', features: '/gostream-remote#features', multisource: '/gostream-remote#multisource', cameras: '/gostream-remote#cameras', streamdeck: '/gostream-remote#streamdeck', phones: '/gostream-remote#phones', multiview: '/gostream-remote#multiview', mvvideo: '/gostream-remote#mvvideo', updates: '/gostream-remote#updates', faq: '/gostream-remote#faq', 'switch': '/gostream-switch', v8hd: '/v8hd-controller', v8features: '/v8hd-controller#v8features', v8phone: '/v8hd-controller#v8phone', v8download: '/v8hd-controller#v8download', setup: '/switchers#setup' };
+  if (map[h]) location.replace(map[h]);
+})();
+</script>
 
 </main>
 
