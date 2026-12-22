@@ -47,6 +47,7 @@
     return { x: clamp(x, mix(q[0][0], q[3][0], t), mix(q[1][0], q[2][0], t)), y: y };
   }
   function dims(it) { var q = GEAR[it.t]; return q.r ? { w: it.ww + (it.t === 'roof' ? it.ww * 0.06 : 6), h: it.hh + (q.up || 0) } : q; }
+  function turnedSize(it) { var q = dims(it), y = (it.yaw || 0) * Math.PI / 180, d = GEAR[it.t].deep; return d && y ? { w: Math.max(8, Math.abs(q.w * Math.cos(y)) + Math.abs(d * Math.sin(y))), h: q.h, x: (q.x || 0) * Math.cos(y) } : q; }
   function floats(t) { return GEAR[t] && GEAR[t].f; }
   function clips(t) { return B(t) === 'mover' || B(t) === 'par' && t !== 'house' || GEAR[t] && GEAR[t].clip; }
   function trueSize(t, y) {            // life size on this photo; fixtures a touch bigger so they read
@@ -86,7 +87,7 @@
       if (!it.on) return;
       var t = byId(it.on);
       if (!t) { delete it.on; delete it.u; return; }
-      if (t.t === 'gstand') { it.x = t.x; it.y = t.y - window.StageGear.seat * CM * t.size; return; }
+      if (t.t === 'gstand') { it.x = t.x; it.y = t.y - window.StageGear.seat * CM * t.size; it.yaw = t.yaw || 0; return; }
       it.u = clamp(it.u, 0, trussInfo(t).len);
       var p = trussPoint(t, it.u); it.x = p.x; it.y = p.y + (GEAR[it.t] ? dims(it).h * CM * it.size : 0);
     });
@@ -254,6 +255,7 @@
     }
     g.restore();
   }
+  function tiltSeen() { if (!look.stage) return 0.18; var f = floor(look.stage); return clamp((f.fy - f.by) / (f.mw * 0.42), 0.12, 0.3); }
   function drawGear(g, it) {
     var z = CM * it.size, k = GEAR[it.t];
     g.save(); g.translate(it.x, it.y); g.scale(z, z);
@@ -262,7 +264,7 @@
       g.fillStyle = sh; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.restore();
     }
     g.rotate((it.rot || 0) * Math.PI / 180); if (it.flip) g.scale(-1, 1);
-    k.d(g, it.c, it); g.restore();
+    window.StageGear.draw(g, it, tiltSeen()); g.restore();
   }
   // Farther back (higher on the photo) is drawn first, unless it was sent to the front or back.
   function gearOrder() {
@@ -274,7 +276,7 @@
   function drawAllGear(g) {
     gearOrder().forEach(function (it) {
       drawGear(g, it); var t = it.on && byId(it.on); if (!t || t.t !== 'gstand') return;
-      g.save(); g.translate(t.x, t.y); g.scale(CM * t.size, CM * t.size); g.rotate((t.rot || 0) * Math.PI / 180); window.StageGear.cradle(g); g.restore();
+      g.save(); g.translate(t.x, t.y); g.scale(CM * t.size, CM * t.size); g.rotate((t.rot || 0) * Math.PI / 180); g.scale(Math.max(0.2, Math.abs(Math.cos((t.yaw || 0) * Math.PI / 180))), 1); window.StageGear.cradle(g); g.restore();
     });
   }
   // Pictures for video walls are kept with the look; the decoded copies live here
@@ -290,12 +292,12 @@
     gearOrder().forEach(function (it) {
       if (GEAR[it.t].v || GEAR[it.t].glow) {
         var z = CM * it.size; l.g.setTransform(k, 0, 0, k, 0, 0); l.g.save(); l.g.translate(it.x, it.y); l.g.scale(z, z); l.g.rotate((it.rot || 0) * Math.PI / 180);
-        if (GEAR[it.t].glow) GEAR[it.t].glow(l.g, it); else { l.g.translate(0, -(GEAR[it.t].up || 0)); window.StageGear.wallFace(l.g, it, wallPic(it.pic)); }
+        if (GEAR[it.t].glow) GEAR[it.t].glow(l.g, it); else window.StageGear.face(l.g, it, wallPic(it.pic), tiltSeen());
         l.g.restore(); seen = true; return;
       }
       if (!seen) return;
       var m = layer(store, 'cut', w, h); m.g.clearRect(0, 0, w, h); m.g.setTransform(k, 0, 0, k, 0, 0);
-      var z2 = CM * it.size; m.g.save(); m.g.translate(it.x, it.y); m.g.scale(z2, z2); m.g.rotate((it.rot || 0) * Math.PI / 180); if (it.flip) m.g.scale(-1, 1); GEAR[it.t].d(m.g, it.c, it); m.g.restore();
+      var z2 = CM * it.size; m.g.save(); m.g.translate(it.x, it.y); m.g.scale(z2, z2); m.g.rotate((it.rot || 0) * Math.PI / 180); if (it.flip) m.g.scale(-1, 1); window.StageGear.draw(m.g, it, tiltSeen()); m.g.restore();
       m.g.setTransform(1, 0, 0, 1, 0, 0); m.g.globalCompositeOperation = 'source-in'; m.g.fillStyle = '#000'; m.g.fillRect(0, 0, w, h);
       l.g.setTransform(1, 0, 0, 1, 0, 0); l.g.drawImage(m.c, 0, 0);
     });
@@ -413,7 +415,7 @@
   var css = 1;                         // screen pixels per unit
   function handles(it) {
     if (it.t === 'truss') return [{ k: 'a', x: it.x1, y: it.y1 }, { k: 'b', x: it.x2, y: it.y2 }];
-    if (GEAR[it.t] && GEAR[it.t].r) { var a = (it.rot || 0) * Math.PI / 180, z = it.size * CM, wx = it.ww / 2 * z, wy = -(it.hh + (GEAR[it.t].up || 0)) * z; var low = -(GEAR[it.t].up || 0) * z, spin = function (k, x, y) { return { k: k, x: it.x + x * Math.cos(a) - y * Math.sin(a), y: it.y + x * Math.sin(a) + y * Math.cos(a) }; };
+    if (GEAR[it.t] && GEAR[it.t].r) { var a = (it.rot || 0) * Math.PI / 180, z = it.size * CM, wx = it.ww / 2 * z * Math.max(0.15, Math.abs(Math.cos((it.yaw || 0) * Math.PI / 180))), wy = -(it.hh + (GEAR[it.t].up || 0)) * z; var low = -(GEAR[it.t].up || 0) * z, spin = function (k, x, y) { return { k: k, x: it.x + x * Math.cos(a) - y * Math.sin(a), y: it.y + x * Math.sin(a) + y * Math.cos(a) }; };
       return [spin('wall', wx, wy), spin('wallw', wx, (wy + low) / 2), spin('wallh', 0, wy)]; }
     if (GEAR[it.t] || B(it.t) === 'par' && it.face) return [];
     var p = pivot(it), pad = 14 / css;
@@ -422,7 +424,7 @@
   function bounds(it) {
     var z = it.size;
     if (GEAR[it.t]) {
-      var q = dims(it), a = (it.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), X = [], Y = [], o = (q.x || 0) * (it.flip ? -1 : 1);
+      var q = turnedSize(it), a = (it.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), X = [], Y = [], o = (q.x || 0) * (it.flip ? -1 : 1);
       [[o - q.w / 2, 0], [o + q.w / 2, 0], [o - q.w / 2, -q.h], [o + q.w / 2, -q.h]].forEach(function (p) { X.push(it.x + (p[0] * c - p[1] * s) * z * CM); Y.push(it.y + (p[0] * s + p[1] * c) * z * CM); });
       var x0 = Math.min.apply(null, X), y0 = Math.min.apply(null, Y); return [x0, y0, Math.max.apply(null, X) - x0, Math.max.apply(null, Y) - y0];
     }
@@ -835,7 +837,7 @@
       p.x = clamp(p.x, 0, W); p.y = clamp(p.y, 0, H());
       if (drag.k.slice(0, 4) === 'wall') {   // corner: both ways; side: width only; top: height only
         var ra = -(it.rot || 0) * Math.PI / 180, ux = p.x - it.x, uy = p.y - it.y, zc = it.size * CM;
-        if (drag.k !== 'wallh') it.ww = Math.round(clamp((ux * Math.cos(ra) - uy * Math.sin(ra)) * 2 / zc, 60, 3000)); if (drag.k !== 'wallw') it.hh = Math.round(clamp(-(ux * Math.sin(ra) + uy * Math.cos(ra)) / zc - (GEAR[it.t].up || 0), 15, 1500));
+        if (drag.k !== 'wallh') it.ww = Math.round(clamp((ux * Math.cos(ra) - uy * Math.sin(ra)) * 2 / zc / Math.max(0.15, Math.abs(Math.cos((it.yaw || 0) * Math.PI / 180))), 60, 3000)); if (drag.k !== 'wallw') it.hh = Math.round(clamp(-(ux * Math.sin(ra) + uy * Math.cos(ra)) / zc - (GEAR[it.t].up || 0), 15, 1500));
       } else if (drag.k === 'aim') {
         var c = pivot(it), ax = p.x - c.x, ay = p.y - c.y;
         if (it.t === 'up') ay = Math.min(ay, -20 * it.size);
@@ -933,6 +935,7 @@
   document.querySelectorAll('.sd-seg[data-k] button').forEach(function (b) {
     b.onclick = function () {
       var it = byId(sel); if (!it) return; var k = b.parentNode.dataset.k, v = b.dataset.v;
+      if (k === 'yaw') setYaw(+v);
       if (k === 'fit') it.fit = v;
       if (k === 'lens') { it.spread = Math.tan(v * Math.PI / 360); last.house.spread = it.spread; }
       if (k === 'show') it.show = v;
@@ -950,6 +953,9 @@
   function feet(id, key, lo, hi) {
     $(id).addEventListener('change', function () { var it = byId(sel), v = parseFloat(this.value); if (it && GEAR[it.t] && GEAR[it.t].r && v > 0) { it[key] = clamp(v * 30.48, lo, hi); commit(); } refresh(); });
   }
+  function setYaw(v) { var it = byId(sel); if (!it) return; (it.on && byId(it.on).t === 'gstand' ? byId(it.on) : it).yaw = v; place(); }
+  $('sd-yaw').addEventListener('input', function () { setYaw(+this.value); $('sd-yaw-v').textContent = this.value + '°'; draw(); });
+  $('sd-yaw').addEventListener('change', function () { commit(); refresh(); });
   feet('sd-ww', 'ww', 20, 3000); feet('sd-hh', 'hh', 10, 1500);
   $('sd-rot').addEventListener('input', function () { S().rot = +this.value; $('sd-rot-v').textContent = this.value + '°'; draw(); });
   $('sd-rot').addEventListener('change', commit);
@@ -962,7 +968,7 @@
     $('sd-png').disabled = $('sd-move').disabled = !!mark; $('sd-mark-no').textContent = look.stage ? 'Cancel' : 'Skip for now'; if (mark) $('sd-ph').value = mark.ph / H() * 100;
     if (it) {
       $('sd-kind').textContent = NAMES[it.t];
-      hide('sd-c-color', !it.c); hide('sd-c-dep', !look.stage); if (look.stage) showDep(); hide('sd-c-rot', !stuff); hide('sd-flip', !stuff || !!stuff.v || !!stuff.l); hide('sd-c-lvl', it.lvl == null); hide('sd-c-dims', !stuff || !stuff.r); if (stuff && stuff.r) { $('sd-ww').value = +(it.ww / 30.48).toFixed(1); $('sd-hh').value = +(it.hh / 30.48).toFixed(1); }
+      hide('sd-c-color', !it.c); hide('sd-c-dep', !look.stage); if (look.stage) showDep(); hide('sd-c-rot', !stuff); hide('sd-c-yaw', !stuff || !stuff.d3); if (stuff && stuff.d3) { $('sd-yaw').value = it.yaw || 0; $('sd-yaw-v').textContent = (it.yaw || 0) + '°'; seg('yaw', it.yaw || 0); } hide('sd-flip', !stuff || !!stuff.v || !!stuff.l); hide('sd-c-lvl', it.lvl == null); hide('sd-c-dims', !stuff || !stuff.r); if (stuff && stuff.r) { $('sd-ww').value = +(it.ww / 30.48).toFixed(1); $('sd-hh').value = +(it.hh / 30.48).toFixed(1); }
       hide('sd-c-show', !stuff || !stuff.v); hide('sd-c-spread', !light || it.face); hide('sd-c-land', !rig || it.face || it.t === 'house' || it.t === 'laser'); hide('sd-c-lens', it.t !== 'house'); if (it.t === 'house') seg('lens', [25, 35, 45, 60].find(function (d) { return Math.abs(Math.tan(d * Math.PI / 360) - it.spread) < 0.012; })); hide('sd-down', !rig || !!it.face || !!it.floor); hide('sd-c-face', it.t !== 'par'); hide('sd-c-floor', !rig || it.t === 'house'); hide('sd-turn', it.t !== 'truss');
       $('sd-hint').textContent = stuff && stuff.r ? 'Drag the side or top dot to stretch it one way, or the corner for both.' : stuff && stuff.clip ? 'Drop it on a truss and it hangs there, or put it anywhere.' : it.t === 'house' ? 'Lights the seats. For the whole room at once, use Room lights below.' : stuff ? (stuff.g ? (it.on ? 'On its stand. Drag it off to move it by itself, or drag the stand to move both.' : 'Drop it on a guitar stand and it sits there.') : it.t === 'gstand' ? 'Drop a guitar here and it moves with the stand.' : 'Lower on the photo puts it closer to the front.') : it.t === 'truss' ? 'Drag an orange end to stretch or tilt it. Lights dropped on it clamp on and move with it.' : it.face ? 'This par shines straight at the crowd.' : it.t === 'up' ? 'Drag the orange dot to set how high it washes.' : 'Drag the orange dot to aim it.';
       $('sd-match').textContent = stuff ? 'Make all stage gear this scale' : 'Make all ' + PLURAL[it.t] + ' match'; hide('sd-match', look.items.filter(function (o) { return stuff ? GEAR[o.t] : o.t === it.t; }).length < 2);
@@ -1013,7 +1019,7 @@
     var out = (Array.isArray(list) ? list : []).slice(0, 400).filter(function (i) { return i && NAMES.hasOwnProperty(i.t); }).map(function (i) {
       var o = { id: uid(), t: i.t, size: num(i.size, 0.03, 3, 0.8) }; ids[String(i.id)] = o;
       if (GEAR[i.t]) {
-        o.x = num(i.x, 0, W, 600); o.y = num(i.y, 0, h, h * 0.8); o.rot = num(i.rot, -90, 90, 0); o.flip = !!i.flip; o.z = num(i.z, -999, 999, 0);
+        o.x = num(i.x, 0, W, 600); o.y = num(i.y, 0, h, h * 0.8); o.rot = num(i.rot, -90, 90, 0); o.yaw = num(i.yaw, -180, 180, 0); o.flip = !!i.flip; o.z = num(i.z, -999, 999, 0);
         if (GEAR[i.t].c) o.c = /^#[0-9a-f]{6}$/i.test(i.c) ? i.c : GEAR[i.t].c;
         var q = GEAR[i.t]; if (typeof i.dep === 'number') o.dep = num(i.dep, 0, 1, 0.5);
         if (q.r) { o.ww = num(i.ww, 20, 3000, q.r[0]); o.hh = num(i.hh, 10, 1500, q.r[1]); }

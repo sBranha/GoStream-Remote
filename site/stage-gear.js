@@ -149,16 +149,16 @@
 
   /* ----- screens and cameras ----- */
   function screen(g, c, it) { var w = it ? it.ww : 160, h = it ? it.hh : 100; rect(g, down(g, -h - 16, -h, '#f0eee8', '#b5b3ad'), -w / 2 - 8, -h - 16, w + 16, 13); rect(g, '#15161a', -w / 2 - 5, -h - 4, w + 10, h + 9); rect(g, '#dcdad4', -w / 2, -h, w, h); rect(g, '#3b3f47', -w / 2 - 6, 4, w + 12, 3); }
-  function projector(g) { line(g, 2.6, METAL, [0, -44, 0, -20]); rect(g, METAL, -8, -46, 16, 3); rect(g, down(g, -21, 0, '#eceae4', '#a3a19b'), -22, -20, 44, 17); oval(g, '#1b1c20', 9, -11.5, 6.5, 6.5, 0, '#6b7079', 1.4); oval(g, '#6f93b8', 9, -11.5, 3.4, 3.4); for (var i = 0; i < 4; i++) rect(g, '#7d7b76', -18, -16 + i * 3, 14, 1); }
-  function tv(g, c, it) { var w = it ? it.ww : 124, h = it ? it.hh : 70; line(g, 4, DARK, [-w * 0.16, -95, -w * 0.18, -4]); line(g, 4, DARK, [w * 0.16, -95, w * 0.18, -4]); line(g, 3, DARK, [-w * 0.28, -3, w * 0.28, -3]); rect(g, DARK, -w * 0.2, -45, w * 0.4, 3); rect(g, '#15161a', -w / 2 - 3, -h - 93, w + 6, h + 6); rect(g, '#050607', -w / 2, -h - 90, w, h); }
+  function projector(g, c, it) { if (!it) { line(g, 2.6, METAL, [0, -44, 0, -20]); rect(g, METAL, -8, -46, 16, 3); } rect(g, down(g, -21, 0, '#eceae4', '#a3a19b'), -22, -20, 44, 17); oval(g, '#1b1c20', 9, -11.5, 6.5, 6.5, 0, '#6b7079', 1.4); oval(g, '#6f93b8', 9, -11.5, 3.4, 3.4); for (var i = 0; i < 4; i++) rect(g, '#7d7b76', -18, -16 + i * 3, 14, 1); }
+  function tv(g, c, it) { var w = it ? it.ww : 124, h = it ? it.hh : 70; if (!it) { line(g, 4, DARK, [0, -95, 0, -4]); line(g, 3, DARK, [-28, -3, 28, -3]); } rect(g, '#15161a', -w / 2 - 3, -h - 93, w + 6, h + 6); rect(g, '#050607', -w / 2, -h - 90, w, h); }
   function camera(g) { tripod(g, 34, 78); line(g, 3, METAL, [0, -74, 0, -128]); poly(g, DARK, [-9, -132, 9, -132, 6, -126, -6, -126]); rect(g, down(g, -156, -132, '#3a3d45', '#1f2126'), -20, -155, 34, 22); rect(g, '#1b1c20', 14, -151, 15, 15); oval(g, '#6f93b8', 29, -143.5, 2.4, 7.5, 0, '#6b7079', 1); rect(g, BLACK, -26, -163, 13, 9); line(g, 2.4, DARK, [-2, -155, 0, -161, 12, -161, 12, -155]); line(g, 2.2, METAL, [-6, -129, -34, -116]); oval(g, '#e5483f', -14, -150, 1.3, 1.3); }
 
   /* ----- sound ----- */
   function grille(g, x, y, w, h) { rect(g, down(g, y, y + h, '#4b4f58', '#2b2e34'), x, y, w, h); for (var i = 2; i < h; i += 2.4) line(g, 0.35, 'rgba(0,0,0,.35)', [x, y + i, x + w, y + i]); }
   function pa(g) { tripod(g, 38, 58); line(g, 3.6, METAL, [0, -50, 0, -122]); poly(g, '#1f2126', [-20, -192, 20, -192, 18, -121, -18, -121], '#5a5f69'); grille(g, -16.5, -189, 33, 65); oval(g, 'rgba(0,0,0,.32)', 0, -142, 14, 14); poly(g, 'rgba(0,0,0,.35)', [-13, -184, 13, -184, 7, -165, -7, -165]); }
   function sub(g) { rect(g, '#1f2126', -34, -60, 68, 58); g.strokeStyle = '#5a5f69'; g.lineWidth = 0.7; g.strokeRect(-34, -60, 68, 58); grille(g, -31, -57, 62, 52); oval(g, 'rgba(0,0,0,.32)', 0, -31, 23, 23); oval(g, 'rgba(0,0,0,.25)', 0, -31, 9, 9); rect(g, BLACK, -30, -2, 7, 2); rect(g, BLACK, 23, -2, 7, 2); }
-  function array(g) {
-    line(g, 1.6, METAL, [-26, -258, 0, -276, 26, -258]); line(g, 2.4, METAL, [0, -276, 0, -290]); rect(g, METAL, -46, -259, 92, 5);
+  function array(g, c, it) {
+    if (!it) { line(g, 1.6, METAL, [-26, -258, 0, -276, 26, -258]); line(g, 2.4, METAL, [0, -276, 0, -290]); } rect(g, METAL, -46, -259, 92, 5);
     for (var i = 0; i < 8; i++) { var y = -253 + i * 31, a = i > 3 ? (i - 3) * 1.2 : 0; poly(g, '#1f2126', [-50 + a, y, 50 - a, y, 49 - a, y + 28.5, -49 + a, y + 28.5], '#5a5f69'); grille(g, -45 + a, y + 2.5, 90 - 2 * a, 23.5); oval(g, 'rgba(0,0,0,.28)', -28, y + 14, 9.5, 9.5); oval(g, 'rgba(0,0,0,.28)', 28, y + 14, 9.5, 9.5); rect(g, 'rgba(0,0,0,.35)', -6, y + 4, 12, 20); }
   }
   function desk(g) {
@@ -212,6 +212,149 @@
   function lightsGlow(g, it) { swag(it).forEach(function (a) { bulb(g, it.c, it.lvl, a[0], a[1] + 7, 4); }); }
   function mid(w, h) { return function () { return [[0, -h / 2, w]]; }; }
 
+  /* ----- turning: x is right, y up, z toward the crowd, all in cm. The camera is far off and a little above,
+     so any flat face can be drawn with one transform and the front drawings above are reused as they are. ----- */
+  function turned(g, yaw, e) {
+    var c = Math.cos(yaw), s = Math.sin(yaw), v = { c: c, s: s, e: e, g: g };
+    v.p = function (x, y, z) { return [x * c + z * s, -y + (z * c - x * s) * e]; };
+    v.near = function (x, z) { return z * c - x * s; };           // bigger is closer to the crowd
+    v.on = function (a, b, cc, d, x, y, fn) { g.save(); g.transform(a, b, cc, d, x, y); fn(); g.restore(); };
+    v.front = function (z, fn) { v.on(c, -s * e, 0, 1, z * s, z * c * e, fn); };
+    v.side = function (x, fn) { v.on(s, c * e, 0, 1, x * c, -x * s * e, fn); };
+    v.top = function (y, fn) { v.on(c, -s * e, s, c * e, 0, -y, fn); };
+    v.poly = function (col, pts, st) { var f = []; pts.forEach(function (q) { var o = v.p(q[0], q[1], q[2]); f.push(o[0], o[1]); }); poly(g, col, f, st); };
+    v.line = function (w, col, pts) { var f = []; pts.forEach(function (q) { var o = v.p(q[0], q[1], q[2]); f.push(o[0], o[1]); }); line(g, w, col, f); };
+    v.at = function (x, y, z, fn) { var o = v.p(x, y, z); g.save(); g.translate(o[0], o[1]); fn(); g.restore(); };
+    // a box; art draws its front with the same coordinates as the flat drawing
+    v.box = function (w, d, y0, y1, col, art, back) {
+      var h = w / 2, k = d / 2, sx = s > 0 ? -h : h, edge = shade(col, 0.45);
+      if (Math.abs(s) > 0.01) v.poly(shade(col, 0.72), [[sx, y0, -k], [sx, y0, k], [sx, y1, k], [sx, y1, -k]], edge);
+      if (c > 0.01) v.front(k, function () { if (art) art(); else rect(g, col, -h, -y1, w, y1 - y0); });
+      if (c < -0.01) v.front(-k, function () { rect(g, shade(col, 0.85), -h, -y1, w, y1 - y0); if (back) back(); });
+      v.poly(shade(col, 1.18), [[-h, y1, -k], [h, y1, -k], [h, y1, k], [-h, y1, k]], edge);
+    };
+    return v;
+  }
+  function inOrder(v, list) { list.sort(function (a, b) { return v.near(a[0], a[1]) - v.near(b[0], b[1]); }).forEach(function (a) { a[2](); }); }
+
+  function backOf(g, path, c, neckTop, bodyTop, w, head) {
+    rect(g, across(g, -w / 2, w / 2, '#a8763f'), -w / 2, neckTop, w, bodyTop - neckTop + 6); poly(g, shade(head, 0.9), [-w / 2, neckTop, -w * 0.72, neckTop - 4, -w * 0.62, neckTop - 14, w * 0.62, neckTop - 14, w * 0.72, neckTop - 4, w / 2, neckTop]);
+    curve(g, path); g.fillStyle = across(g, -20, 20, c); g.fill(); g.strokeStyle = shade(c, 0.35); g.lineWidth = 1.4; g.stroke();
+  }
+  function guitar3(art, path, thick, neckTop, bodyTop, w, head) {
+    return function (g, c, it, v) {
+      var i, n = 7, sg = v.c >= 0 ? 1 : -1, wide = Math.max(Math.abs(v.c), 0.02) * sg;
+      if (Math.abs(v.s) > 0.05) {
+        v.side(0, function () { rect(g, shade(c, 0.5), -thick / 2, bodyTop, thick, -bodyTop); rect(g, '#6b4526', -1.4, neckTop - 13, 2.8, bodyTop - neckTop + 15); });
+        for (i = 0; i < n; i++) v.front((i / (n - 1) - 0.5) * thick * sg, function () { curve(g, path); g.fillStyle = shade(c, 0.5); g.fill(); });
+      }
+      if (Math.abs(v.c) > 0.04) v.front(thick / 2 * sg, function () { if (v.c > 0) art(g, c); else backOf(g, path, c, neckTop, bodyTop, w, head); });
+    };
+  }
+  function keys3(g, c, it, v) {
+    var W2 = 66, y0 = 82, y1 = 92, far = v.c > 0 ? -1 : 1;
+    [far, -far].forEach(function (k) { var z = 12 * k; v.line(3.2, METAL, [[-40, y0, z], [38, 2, z]]); v.line(3.2, METAL, [[40, y0, z], [-38, 2, z]]); });
+    v.line(3.2, METAL, [[-38, 1.5, -18], [-38, 1.5, 18]]); v.line(3.2, METAL, [[38, 1.5, -18], [38, 1.5, 18]]); v.line(2.4, METAL, [[-40, y0, -12], [-40, y0, 12]]); v.line(2.4, METAL, [[40, y0, -12], [40, y0, 12]]);
+    v.box(W2 * 2, 34, y0, y1, '#33363d');
+    v.top(y1, function () {
+      rect(g, '#24262c', -65, -16, 130, 32); rect(g, '#f3f1ea', -61, 0, 122, 15); var i;
+      for (i = 1; i < 36; i++) line(g, 0.3, '#777', [-61 + i * 122 / 36, 0, -61 + i * 122 / 36, 15]);
+      for (i = 1; i < 36; i++) if ([0, 3].indexOf(i % 7) < 0) rect(g, '#131417', -61 + i * 122 / 36 - 1, 0, 2, 9);
+      rect(g, '#7fc4d8', -2, -12, 22, 7); for (i = 0; i < 6; i++) oval(g, '#8b919c', -46 + i * 7, -8, 1.8, 1.8); for (i = 0; i < 8; i++) rect(g, i % 3 ? '#5a5f69' : '#e5483f', 28 + i * 4, -10, 2.6, 4);
+    });
+  }
+  function piano3(g, c, it, v) {
+    var plan = [[-75, 62], [-75, -112], [-60, -122], [-36, -122], [-14, -108], [2, -78], [20, -48], [48, -28], [70, -8], [75, 16], [75, 62]], n = plan.length, col = '#2b2d33', i, sides = [];
+    function legs() { [[-62, 44], [62, 44], [-42, -100]].map(function (a) { return [a[0], a[1], function () { v.line(6, '#1b1c20', [[a[0], 62, a[1]], [a[0], 4, a[1]]]); v.line(3, '#c9a03c', [[a[0], 4, a[1]], [a[0], 1, a[1]]]); }]; }).forEach(function (l) { sides.push(l); }); }
+    var bench = function () { v.on(1, 0, 0, 1, v.p(0, 0, 112)[0], v.p(0, 0, 112)[1], function () { [[-32, -13], [32, -13], [-32, 13], [32, 13]].forEach(function (a) { v.line(3, '#1b1c20', [[a[0], 44, a[1]], [a[0], 0, a[1]]]); }); v.box(74, 34, 43, 50, '#2b2d33'); }); };
+    legs(); inOrder(v, sides); if (v.near(0, 112) < 0) bench();
+    // rim: only the faces turned toward us, farthest first
+    var rim = []; for (i = 0; i < n; i++) { var a = plan[i], b = plan[(i + 1) % n], dx = b[0] - a[0], dz = b[1] - a[1], ln = Math.hypot(dx, dz), nx = -dz / ln, nz = dx / ln; if (nx * (a[0] + b[0]) / 2 + nz * ((a[1] + b[1]) / 2 + 25) < 0) { nx = -nx; nz = -nz; } if (v.near(nx, nz) > 0) rim.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, a, b, v.near(nx, nz)]); }
+    var lid = function () {
+      var t = 0.66, L = function (q) { var u = q[0] + 75; return [-75 + u * Math.cos(t), 97 + u * Math.sin(t), q[1]]; }, pts = plan.filter(function (q) { return q[1] < 30; }).concat([[75, 28], [-75, 28]]).map(L);
+      v.poly(v.s > -0.1 ? '#3a3d45' : '#1f2126', pts, '#8b919c'); v.line(1.6, '#c9a03c', [[58, 97, -14], L([58, -14])]);
+    };
+    rim.sort(function (p, q) { return v.near(p[0], p[1]) - v.near(q[0], q[1]); }).forEach(function (f) { v.poly(shade(col, 0.6 + f[4] * 0.75), [[f[2][0], 62, f[2][1]], [f[3][0], 62, f[3][1]], [f[3][0], 97, f[3][1]], [f[2][0], 97, f[2][1]]]); });
+    v.poly('#17181c', plan.map(function (q) { return [q[0], 97, q[1]]; }), '#6b7079');
+    v.poly('#b08a3c', plan.slice(1, 9).map(function (q) { return [q[0] * 0.88 - 3, 97, q[1] * 0.9 + 2]; }).concat([[62, 97, 14], [-68, 97, 14]]));
+    for (i = 0; i < 9; i++) v.line(0.35, '#e9dcb0', [[-60 + i * 12, 97, 12], [-60 + i * 4, 97, -92 + i * 8]]);
+    v.poly('#f3f1ea', [[-62, 97.5, 44], [62, 97.5, 44], [62, 97.5, 60], [-62, 97.5, 60]]); for (i = 1; i < 40; i++) { v.line(0.25, '#777', [[-62 + i * 3.1, 97.5, 44], [-62 + i * 3.1, 97.5, 60]]); if ([0, 3].indexOf(i % 7) < 0) v.poly('#131417', [[-62.8 + i * 3.1, 98, 44], [-61.2 + i * 3.1, 98, 44], [-61.2 + i * 3.1, 98, 53], [-62.8 + i * 3.1, 98, 53]]); }
+    v.poly('#2b2d33', [[-50, 98, 22], [50, 98, 22], [46, 122, 14], [-46, 122, 14]], '#5a5f69'); lid(); if (v.near(0, 112) >= 0) bench();
+  }
+  function drums3(g, c, it, v) {
+    function post(x, z, y, sp) { v.line(1.6, METAL, [[x, y, z], [x, 24, z]]); [[1, 0], [-0.5, 0.87], [-0.5, -0.87]].forEach(function (a) { v.line(1.6, METAL, [[x, 24, z], [x + a[0] * sp, 0, z + a[1] * sp]]); }); }
+    function drum(x, z, yt, w, h, col) { return [x, z, function () { v.at(x, yt, z, function () { tom(g, 0, 0, w, h, col); }); }]; }
+    function cym(x, z, y, rr, a) { return [x, z + 1, function () { post(x, z, y, 20); v.at(x, y, z, function () { cymbal(g, 0, 0, rr, a * v.c); }); }]; }
+    function kick() {
+      var i, near = v.c >= 0 ? 1 : -1, n = 14;
+      v.line(2, METAL, [[-24, 14, 16], [-32, 0, 26]]); v.line(2, METAL, [[24, 14, 16], [32, 0, 26]]);
+      if (Math.abs(v.s) > 0.05) v.side(0, function () { rect(g, down(g, -56, 0, shade(c, 1.15), shade(c, 0.5)), -22, -55.5, 44, 55); rect(g, '#c9ccd3', -22, -55.5, 2, 55); rect(g, '#c9ccd3', 20, -55.5, 2, 55); });
+      for (i = 0; i <= n; i++) v.front((i / n - 0.5) * 44 * near, function () { oval(g, i === 0 || i === n ? shade(c, 0.6) : shade(c, 0.62 + 0.4 * i / n), 0, -28, 28.5, 27.5, 0, i === n || i === 0 ? '#c9ccd3' : null, 1); });
+      if (Math.abs(v.s) > 0.3) for (i = 0; i < 6; i++) { var a = i * Math.PI / 3 + 0.3; v.line(0.9, '#c9ccd3', [[Math.cos(a) * 28, 28 + Math.sin(a) * 27, -20], [Math.cos(a) * 28, 28 + Math.sin(a) * 27, 20]]); }
+      v.front(22 * near, function () { oval(g, c, 0, -28, 28.5, 27.5, 0, '#c9ccd3', 1.2); oval(g, '#e6e3da', 0, -28, 25, 24.5, 0, '#c9ccd3', 1.4); if (near > 0) oval(g, '#17181b', 11, -20, 5, 5, 0, '#c9ccd3', 0.6); });
+      v.line(2, METAL, [[-3, 54, 0], [-13, 66, 0]]); v.line(2, METAL, [[3, 54, 0], [13, 66, 0]]);
+    }
+    inOrder(v, [cym(-50, -14, 115, 23, 0.14), cym(56, -16, 107, 26, -0.18), [-74, -34, function () { post(-74, -34, 86, 15); v.at(-74, 82, -34, function () { cymbal(g, 0, 0, 18, 0); cymbal(g, 0, -4, 18, 0); }); }],
+      [-48, -38, function () { post(-48, -38, 46, 14); v.at(-48, 58, -38, function () { tom(g, 0, 0, 34, 14, '#c3c7ce'); }); }],
+      [52, -40, function () { [[36, -32], [68, -32], [52, -58]].forEach(function (a) { v.line(1.6, METAL, [[a[0], 46, a[1]], [a[0], 0, a[1]]]); }); v.at(52, 56, -40, function () { tom(g, 0, 0, 38, 38, c); }); }],
+      drum(-18, 1, 84, 29, 21, c), drum(17, 1, 86, 32, 23, c), [0, 0, kick],
+      [0, -78, function () { post(0, -78, 44, 20); v.at(0, 48, -78, function () { rect(g, '#1b1c20', -16, -3, 32, 6); oval(g, '#2b2d33', 0, -3, 16, 4.5); }); }]]);
+  }
+  function boxy(w, d, y0, y1, col, art, back, rig) { return function (g, c, it, v) { if (rig) rig(g); v.box(w, d, y0, y1, col === 1 ? c : col, function () { art(g, c, it); }, back && function () { back(g); }); }; }
+  function vents(x, y, w, n) { return function (g) { for (var i = 0; i < n; i++) rect(g, '#0d0e10', x, y + i * 5, w, 2); }; }
+  function wedge3(g, c, it, v) {
+    var h = 32, F = 24, B = -20, sx = v.s > 0 ? -1 : 1; if (Math.abs(v.s) > 0.01) v.poly('#26282d', [[33 * sx, 0, F], [33 * sx, 0, B], [30 * sx, h, B + 4], [31 * sx, 8, F]], '#5a5f69');
+    if (v.c > 0) { v.poly('#1f2126', [[-33, 0, F], [33, 0, F], [31, 8, F], [-31, 8, F]], '#5a5f69'); }
+    else v.poly('#1b1c20', [[-33, 0, B], [33, 0, B], [30, h, B + 4], [-30, h, B + 4]], '#5a5f69');
+    if (v.near(0, 1) * v.e + 0.55 > 0.4 || v.c > -0.3) v.poly('#4b4f58', [[-31, 8, F], [31, 8, F], [30, h, B + 4], [-30, h, B + 4]], '#5a5f69');
+    if (v.c > 0.15) v.front(4, function () { oval(g, 'rgba(0,0,0,.28)', -10, -19, 11, 7); oval(g, 'rgba(0,0,0,.28)', 16, -19, 6, 4); });
+  }
+  function pa3(g, c, it, v) { tripod(g, 38, 58); line(g, 3.6, METAL, [0, -50, 0, -122]); v.box(38, 36, 121, 192, '#1f2126', function () { grille(g, -16.5, -189, 33, 65); g.strokeStyle = '#5a5f69'; g.lineWidth = 0.7; g.strokeRect(-19, -192, 38, 71); oval(g, 'rgba(0,0,0,.32)', 0, -142, 14, 14); poly(g, 'rgba(0,0,0,.35)', [-13, -184, 13, -184, 7, -165, -7, -165]); }, function () { rect(g, '#6b7079', -9, -150, 18, 20); }); }
+  function boom3(g, c, it, v) { tripod(g, 28, 22); line(g, 2.4, METAL, [0, -16, 0, -118]); v.line(1.8, '#b4b9c2', [[-24, 103, 0], [34, 140, 0]]); v.at(-24, 103, 0, function () { rect(g, DARK, -4, -2.5, 8, 5); }); oval(g, DARK, 0, -118, 3.2, 3.2); v.at(38, 142, 0, function () { mic(g, 0, 0, 0.95 * v.c); }); }
+  function stand3(g, c, it, v) { tripod(g, 20, 22); line(g, 2.4, METAL, [0, -14, 0, -78]); g.save(); g.scale(Math.max(0.2, Math.abs(v.c)), 1); line(g, 2, METAL, [-6, -88, -5, -80, 5, -80, 6, -88]); cradle(g); g.restore(); }
+  function music3(g, c, it, v) {
+    tripod(g, 24, 16); line(g, 2.4, METAL, [0, -10, 0, -108]);
+    var desk = [[-26, 136, -8], [26, 136, -8], [27, 103, 6], [-27, 103, 6]]; v.poly(v.c > 0 ? '#4b4f58' : '#33363d', desk, '#8b919c');
+    if (v.c > 0.05) v.on(v.c, -v.s * v.e, 0, 1, 0, 0, function () { [-20, 1].forEach(function (x) { rect(g, '#f1efe8', x, -133, 19, 28); for (var y = -129; y < -107; y += 3.4) rect(g, '#a5a49e', x + 2, y, 15, 0.7); }); });
+  }
+  function congas3(g, c, it, v) {
+    function one(x) { return [x, 0, function () { v.at(x, 0, 0, function () { curve(g, [-14, -76, -21, -50, -15, -20, -9, -2, -3, -1, 3, -1, 9, -2, 15, -20, 21, -50, 14, -76, 5, -76, -5, -76, -14, -76]); g.fillStyle = across(g, -18, 18, c); g.fill(); oval(g, '#ece4d0', 0, -76, 14.4, 3.4, 0, '#c9ccd3', 1.4); line(g, 1.2, '#c9ccd3', [-15.5, -68, 15.5, -68]); }); }]; }
+    inOrder(v, [one(-19), one(19)]);
+  }
+  function chairs3(g, c, it, v) {
+    inOrder(v, [-54, 0, 54].map(function (x) { return [x, 0, function () {
+      v.on(1, 0, 0, 1, v.p(x, 0, 0)[0], v.p(x, 0, 0)[1], function () {
+        var back = function () { v.poly(v.c > 0 ? shade(c, 1.05) : shade(c, 0.7), [[-22, 50, -20], [22, 50, -20], [22, 88, -25], [-22, 88, -25]], shade(c, 0.45)); };
+        [[-21, -20], [21, -20], [-21, 20], [21, 20]].forEach(function (a) { v.line(2, METAL, [[a[0], 44, a[1]], [a[0], 0, a[1]]]); });
+        if (v.c > 0) back(); v.box(46, 44, 42, 50, c); if (v.c <= 0) back();
+      }); }]; }));
+  }
+  function desk3(g, c, it, v) {
+    [[-60, -26], [60, -26], [-60, 26], [60, 26]].forEach(function (a) { v.line(3.4, DARK, [[a[0], 78, a[1]], [a[0], 0, a[1]]]); }); v.box(140, 66, 77, 82, '#33363d');
+    v.poly('#24262c', [[-62, 83, 28], [62, 83, 28], [58, 104, -22], [-58, 104, -22]], '#5a5f69'); if (v.c < 0) v.poly('#1b1c20', [[-58, 82, -22], [58, 82, -22], [58, 104, -22], [-58, 104, -22]], '#5a5f69');
+    for (var i = 0; i < 20; i++) { var x = -54 + i * 5.7; if (v.c > -0.2) { v.line(0.6, '#0d0e10', [[x, 85, 24], [x, 93, 4]]); v.at(x, 87 + i * 7 % 5, 18 - (i * 7 % 5) * 2, function () { rect(g, '#d3d6dc', -1.2, -0.7, 2.4, 1.5); }); v.at(x, 98, -8, function () { oval(g, ['#f0a020', '#3d9bff', '#2fbf5b'][i % 3], 0, 0, 1, 0.8); }); } }
+    v.poly('#17181c', [[-30, 104, -22], [30, 104, -22], [28, 122, -28], [-28, 122, -28]], '#5a5f69');
+  }
+  function hung(top, bottom) { return function (g) { line(g, 2.6, METAL, [0, -top, 0, -bottom]); }; }
+  function pulpit3(g, c, it, v) {
+    var dk = shade3(c, 0.75); v.box(62, 52, 0, 5, dk); v.box(52, 42, 5, 104, c, function () { rect(g, across(g, -26, 26, c), -26, -104, 52, 99); g.strokeStyle = shade(c, 0.5); g.lineWidth = 1; g.strokeRect(-18, -94, 36, 78); });
+    v.box(64, 54, 104, 107, dk); if (v.c > 0) v.poly(shade(c, 0.95), [[-30, 107, 25], [30, 107, 25], [30, 118, 21], [-30, 118, 21]], shade(c, 0.45));
+    [-30, 30].forEach(function (x) { if (v.near(x, 0) > 0) v.poly(shade(c, 0.7), [[x, 107, 25], [x, 118, 21], [x, 107, -26]], shade(c, 0.45)); }); v.poly(shade(c, 1.15), [[-30, 118, 21], [30, 118, 21], [30, 107, -26], [-30, 107, -26]], shade(c, 0.45)); if (v.c > 0) v.poly(shade(c, 0.95), [[-30, 107, 25], [30, 107, 25], [30, 118, 21], [-30, 118, 21]], shade(c, 0.45));
+  }
+  function person3(g, c, it, v) { g.save(); g.scale((0.66 + 0.34 * Math.abs(v.c)) * (v.c < 0 ? -1 : 1), 1); person(g, c); if (v.c < -0.3) oval(g, '#33261d', 0, -162, 8.8, 10.4); g.restore(); }
+  function cross3(g, c, it, v) { v.box(68, 44, 0, 5, shade3(c, 0.55)); v.box(16, 14, 5, 220, c, function () { rect(g, across(g, -8, 8, c), -8, -220, 16, 215); }); v.box(110, 14, 154, 170, c, function () { rect(g, down(g, -170, -154, shade(c, 1.18), shade(c, 0.7)), -55, -170, 110, 16); }); }
+  function shade3(h, f) { var n = parseInt(h.slice(1), 16); return '#' + [n >> 16, n >> 8 & 255, n & 255].map(function (q) { return ('0' + Math.round(q * f).toString(16)).slice(-2); }).join(''); }
+  // Flat things on a face: screens, curtains, barriers. Seen from behind they are plain.
+  function flat3(art, thick, col) {
+    return function (g, c, it, v) {
+      var w = it.ww || 124, h = it.hh || 100, up = it.t === 'tv' ? 90 : 0, sg = v.c >= 0 ? 1 : -1, sx = v.s > 0 ? -w / 2 : w / 2;
+      if (it.t === 'barricade') { w = 124; h = 110; }
+      if (it.t === 'tv') { v.line(4, DARK, [[0, 96, 0], [0, 4, 0]]); [-22, 22].forEach(function (x) { v.line(3.4, DARK, [[x, 3, -28], [x, 3, 28]]); }); v.line(3.4, DARK, [[-22, 3, 0], [22, 3, 0]]); }
+      if (Math.abs(v.s) > 0.02 && thick) v.poly(shade(it.t === 'drape' ? c : col, 0.7), [[sx, up, -thick / 2], [sx, up, thick / 2], [sx, up + h, thick / 2], [sx, up + h, -thick / 2]]);
+      v.front(thick / 2 * sg, function () { art(g, c, it); if (sg < 0 && it.t !== 'drape' && it.t !== 'barricade') rect(g, col, -w / 2 - 3, -h - up - 3, w + 6, h + 6); });
+    };
+  }
+
   // name, plural, width and height in cm, drawing, starting finish (only where the finish can change)
   window.StageGear = {
     kinds: {
@@ -257,7 +400,18 @@
       strobe: { tray: 'lights', n: 'Strobe', p: 'strobes', w: 54, h: 31, d: strobe, glow: strobeGlow, halo: mid(130, 26), c: '#f4f1e8', f: 1, clip: 1, l: 1, dp: 0.5 },
       strings: { tray: 'lights', n: 'String lights', p: 'strings of lights', w: 164, h: 62, d: lights, glow: lightsGlow, halo: function (it) { return swag(it).map(function (a) { return [a[0], a[1] + 7, 26]; }); }, c: '#ffc27a', f: 1, l: 1, r: [900, 90], z: -1 }
     },
+    // draws a piece turned to it.yaw; e is how much of the floor's depth the camera sees
+    draw: function (g, it, e) { var k = window.StageGear.kinds[it.t]; if (k.d3) k.d3(g, it.c, it, turned(g, (it.yaw || 0) * Math.PI / 180, e)); else k.d(g, it.c, it); },
+    face: function (g, it, img, e) { var v = turned(g, (it.yaw || 0) * Math.PI / 180, e), k = window.StageGear.kinds[it.t]; if (v.c < 0.02) return; v.front(k.v3 / 2, function () { g.translate(0, -(k.up || 0)); wallFace(g, it, img); }); },
     wallFace: wallFace, cradle: cradle, seat: 16,
     finishes: [['Natural', '#c98a4b'], ['Walnut', '#7a4a28'], ['Black', '#2b2d33'], ['White', '#eeeae0'], ['Red', '#b3202a'], ['Blue', '#2456a6'], ['Seafoam', '#8fc9b4'], ['Gold', '#c9a03c']]
   };
+  var K = window.StageGear.kinds, D3 = {
+    acoustic: [guitar3(acoustic, ACBODY, 10, -88, -50, 5, '#5b3720'), 10], electric: [guitar3(electric, ELBODY, 5, -86, -43, 4.6, '#c79a5e'), 6], bass: [guitar3(bass, ELBODY, 5, -104, -43, 4.8, '#c79a5e'), 6],
+    gstand: [stand3, 24], boom: [boom3, 30], drums: [drums3, 130], keys: [keys3, 40], piano: [piano3, 250], amp: [boxy(60, 27, 0, 52, '#2b2d33', amp, vents(-22, -44, 44, 4)), 27], cajon: [boxy(32, 30, 0, 48, 1, cajon, function (g) { oval(g, '#17110c', 0, -26, 6, 6); }), 30], congas: [congas3, 34], music: [music3, 20],
+    wedge: [wedge3, 46], pa: [pa3, 60], sub: [boxy(68, 66, 0, 60, '#1f2126', sub, vents(-14, -40, 28, 4)), 66], array: [boxy(100, 50, 0, 254, '#1f2126', array, null, hung(290, 254)), 50], desk: [desk3, 70], projector: [boxy(44, 34, 3, 20, '#c9c6bf', projector, null, hung(46, 20)), 34], hazer: [boxy(48, 30, 3, 31, '#2b2e34', hazer), 30],
+    wall: [flat3(wall, 14, '#23252b'), 14], screen: [flat3(screen, 6, '#2b2d33'), 6], tv: [flat3(tv, 7, '#1b1c20'), 7], drape: [flat3(drape, 10, '#2b2d33'), 10],
+    pulpit: [pulpit3, 54], riser: [function (g, c, it, v) { v.box(it.ww, Math.min(it.ww, 244), 0, it.hh, c); }, 200], person: [person3, 30], cross: [cross3, 40], chairs: [chairs3, 50], barricade: [flat3(barricade, 6, '#8b919c'), 40], lectern: [flat3(lectern, 0, '#8b919c'), 30]
+  };
+  Object.keys(D3).forEach(function (k) { K[k].d3 = D3[k][0]; K[k].deep = D3[k][1]; }); K.wall.v3 = 14; K.screen.v3 = 6; K.tv.v3 = 7;
 })();

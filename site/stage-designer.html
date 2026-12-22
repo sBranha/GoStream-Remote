@@ -73,6 +73,7 @@
         <div class="sd-box" id="sd-one" hidden>
           <h2 id="sd-kind"></h2><p id="sd-hint"></p>
           <div class="sd-f" id="sd-c-color"><span>Color</span><div id="sd-sws" role="group" aria-label="Color"><label class="sd-sw" id="sd-custom" title="Any color"><input type="color" id="sd-pick" aria-label="Any color"></label></div></div>
+          <div class="sd-f" id="sd-c-yaw"><label class="sd-f"><span>Turn <output id="sd-yaw-v"></output></span><input type="range" id="sd-yaw" min="-180" max="180" step="5"></label><div class="sd-seg" data-k="yaw" role="group" aria-label="Turn"><button type="button" data-v="0">Front</button><button type="button" data-v="45">Angled</button><button type="button" data-v="90">Sideways</button><button type="button" data-v="180">Back</button></div></div>
           <div class="sd-f" id="sd-c-dims"><span>Real size in feet</span><div class="sd-dims"><label>Wide <input type="number" id="sd-ww" min="1" max="98" step="0.5" inputmode="decimal"></label><label>High <input type="number" id="sd-hh" min="0.5" max="49" step="0.5" inputmode="decimal"></label></div></div>
           <div class="sd-f" id="sd-c-show"><span>On the screen</span><div class="sd-seg" data-k="show" role="group" aria-label="On the screen"><button type="button" data-v="glow">Color</button><button type="button" data-v="rays">Rays</button><button type="button" data-v="hills">Hills</button><button type="button" data-v="pic">Picture</button></div>
             <label class="sd-b" id="sd-c-pic">Choose a picture<input type="file" id="sd-wallpic" accept="image/*"></label>
@@ -81,7 +82,7 @@
           <label class="sd-f" id="sd-c-spread"><span>Beam width <output id="sd-spread-v"></output></span><input type="range" id="sd-spread" min="3" max="80"></label>
           <label class="sd-f" id="sd-c-dep"><span>Front to back <output id="sd-dep-v"></output></span><input type="range" id="sd-dep" min="0" max="100"></label>
           <label class="sd-f"><span>Bigger or smaller <output id="sd-size-v"></output></span><input type="range" id="sd-size" min="3" max="300"></label>
-          <label class="sd-f" id="sd-c-rot"><span>Tilt <output id="sd-rot-v"></output></span><input type="range" id="sd-rot" min="-90" max="90"></label>
+          <label class="sd-f" id="sd-c-rot"><span>Lean <output id="sd-rot-v"></output></span><input type="range" id="sd-rot" min="-90" max="90"></label>
           <div class="sd-f" id="sd-c-lens"><span>Lens</span><div class="sd-seg" data-k="lens" role="group" aria-label="Lens angle"><button type="button" data-v="25">25°</button><button type="button" data-v="35">35°</button><button type="button" data-v="45">45°</button><button type="button" data-v="60">60°</button></div></div>
           <div class="sd-f" id="sd-c-land"><span>Light lands on</span><div class="sd-seg" data-k="land" role="group" aria-label="Light lands on"><button type="button" data-v="floor">Floor</button><button type="button" data-v="wall">Wall</button><button type="button" data-v="air">Just air</button></div></div>
           <div class="sd-f" id="sd-c-face"><span>Points at</span><div class="sd-seg" data-k="face" role="group" aria-label="Points at"><button type="button" data-v="0">The stage</button><button type="button" data-v="1">The crowd</button></div></div>
