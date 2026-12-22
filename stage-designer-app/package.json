@@ -1,7 +1,7 @@
 {
   "name": "stage-designer",
   "productName": "Stage Designer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Plan a lighting look on a photo of your stage.",
   "main": "src/main.js",
   "author": "sBranha",
