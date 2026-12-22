@@ -75,10 +75,7 @@
         "NSCameraUsageDescription": "GoStream Remote shows the GoStream switcher's USB video output behind the Multi Source editor.",
         "NSMicrophoneUsageDescription": "GoStream Remote passes the switcher's program sound from the USB capture device to the view-only Program page."
       },
-      "minimumSystemVersion": "10.15",
-      "files": [
-        "!node_modules/onnxruntime-node/bin/napi-v6/win32/**"
-      ]
+      "minimumSystemVersion": "10.15"
     },
     "dmg": {
       "artifactName": "GoStream-Remote-${version}.dmg"
