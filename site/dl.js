@@ -1,5 +1,12 @@
 // Point the download buttons at each app's newest release, and highlight the ones for this computer.
 (function () {
+  // Links on the page are this site's own addresses (/get/...); vercel.json sends each one on to where the file is kept.
+  function own(u) {
+    return String(u)
+      .replace(/^https:\/\/github\.com\/sBranha\/GoStream-Remote\/releases\/download\//i, '/get/gostream/')
+      .replace(/^https:\/\/github\.com\/sBranha\/V8HD-Controller\/releases\/download\//i, '/get/v8hd/')
+      .replace(/^https:\/\/raw\.githubusercontent\.com\/sBranha\/Software-Updates\/main\//i, '/get/');
+  }
   var ua = navigator.userAgent, pf = navigator.platform || ua;
   var os = /Android/i.test(ua) ? 'apk' : /Mac/i.test(pf) ? 'mac' : /Win/i.test(pf) ? 'win' : '';
   var names = { win: 'Windows', mac: 'Mac', apk: 'Android' };
@@ -65,7 +72,7 @@
         Object.keys(a.pick).forEach(function (k) {
           var f = rel.assets.find(function (x) { return a.pick[k].test(x.name); });
           var el = document.getElementById(a.pre + k);
-          if (f && el) el.href = f.browser_download_url;
+          if (f && el) el.href = own(f.browser_download_url);
         });
         var v = String(rel.tag_name || '').replace(/^v/, '');
         var d = rel.published_at ? new Date(rel.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : '';
@@ -76,21 +83,21 @@
         var hb2 = document.getElementById(a.hero); if (mine && hb2) hb2.href = mine.href;
       })
       .catch(function () {
-        // GitHub didn't answer: fall back to the release page so downloads still work
-        Object.keys(a.pick).forEach(function (k) { var el = document.getElementById(a.pre + k); if (el && el.getAttribute('href') === '#') el.href = 'https://github.com/' + a.repo + '/releases/latest'; });
+        // No answer: fall back to the newest release's page so downloads still work
+        Object.keys(a.pick).forEach(function (k) { var el = document.getElementById(a.pre + k); if (el && el.getAttribute('href') === '#') el.href = /V8HD/.test(a.repo) ? '/get/v8hd/latest' : '/get/gostream/latest'; });
       });
   });
 
   // Stage Designer: its own releases in the GoStream-Remote repo, tagged stage-designer-v<version>
   if (document.getElementById('sdl-win')) fetch('https://api.github.com/repos/sBranha/GoStream-Remote/releases?per_page=100').then(function (r) { return r.ok ? r.json() : []; }).then(function (l) {
     var rel = l.filter(function (x) { return /^stage-designer-v\d/.test(x.tag_name || '') && !x.draft && !x.prerelease; })[0]; if (!rel) return;
-    [['sdl-win', /\.exe$/], ['sdl-mac', /\.dmg$/]].forEach(function (q) { var f = rel.assets.find(function (x) { return q[1].test(x.name); }); if (f) document.getElementById(q[0]).href = f.browser_download_url; });
+    [['sdl-win', /\.exe$/], ['sdl-mac', /\.dmg$/]].forEach(function (q) { var f = rel.assets.find(function (x) { return q[1].test(x.name); }); if (f) document.getElementById(q[0]).href = own(f.browser_download_url); });
     document.getElementById('ver-sdl').textContent = 'Desktop version ' + rel.tag_name.replace('stage-designer-v', '');
   }).catch(function () {});
 
   // Hog Remote and WING Easy Mode publish their newest version to the Software-Updates feed
   var FEED = 'https://raw.githubusercontent.com/sBranha/Software-Updates/main/';
-  [{ app: 'hog-remote', pre: 'hog-', ver: ['ver-hog', 'ver-hogb'], hero: 'heroDl-hog', name: 'Hog Remote', parts: { win: 'windows', mac: 'macos', apk: 'android', sd: 'streamdeck' } },
+  [{ app: 'hog-remote', pre: 'hog-', ver: ['ver-hog', 'ver-hogb'], hero: 'heroDl-hog', name: 'Hog Remote', parts: { win: 'windows', mac: 'macos', maci: 'macos-intel', apk: 'android', sd: 'streamdeck' } },
    { app: 'wing-easy-mode', pre: 'wing-', ver: ['ver-wing', 'ver-wingb'], hero: 'heroDl-wing', name: 'WING Easy Mode', parts: { win: 'windows', mac: 'macos', apk: 'android', sd: 'streamdeck' } }
   ].forEach(function (a) {
     var any = false;
@@ -103,12 +110,13 @@
       list.forEach(function (x) {
         var k = x[0], m = x[1], el = document.getElementById(a.pre + k);
         if (!el) return;
-        if (m && m.installerUrl) { el.href = m.installerUrl; v = v || m.version || ''; any = true; }
+        if (m && m.installerUrl) { el.href = own(m.installerUrl); v = v || m.version || ''; any = true; }
         else { el.classList.add('soon'); el.removeAttribute('href'); var em = el.querySelector('em'); if (em) em.textContent = 'Coming soon'; }
       });
       if (v) a.ver.forEach(function (id) { var e = document.getElementById(id); if (e) e.textContent = 'Version ' + v; });
+      var maci = os === 'mac' && document.getElementById(a.pre + 'maci'); if (maci && !maci.classList.contains('soon')) maci.classList.add('mine');
       var mine = os && document.getElementById(a.pre + os), hb = document.getElementById(a.hero);
-      if (mine && !mine.classList.contains('soon')) { mine.classList.add('mine'); if (hb) { hb.href = mine.href; hb.textContent = 'Download for ' + names[os]; } }
+      if (mine && !mine.classList.contains('soon')) { mine.classList.add('mine'); if (hb) { hb.href = document.getElementById(a.pre + 'maci') && os === 'mac' ? '#download' : mine.href; hb.textContent = 'Download for ' + names[os]; } }
     });
   });
 })();

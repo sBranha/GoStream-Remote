@@ -1,1 +1,30 @@
-{"cleanUrls":true}
+{
+  "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/get/gostream/latest",
+      "destination": "https://github.com/sBranha/GoStream-Remote/releases/latest",
+      "permanent": false
+    },
+    {
+      "source": "/get/v8hd/latest",
+      "destination": "https://github.com/sBranha/V8HD-Controller/releases/latest",
+      "permanent": false
+    },
+    {
+      "source": "/get/gostream/:tag/:file",
+      "destination": "https://github.com/sBranha/GoStream-Remote/releases/download/:tag/:file",
+      "permanent": false
+    },
+    {
+      "source": "/get/v8hd/:tag/:file",
+      "destination": "https://github.com/sBranha/V8HD-Controller/releases/download/:tag/:file",
+      "permanent": false
+    },
+    {
+      "source": "/get/:app(hog-remote|wing-easy-mode)/:os/:file",
+      "destination": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/:app/:os/:file",
+      "permanent": false
+    }
+  ]
+}
