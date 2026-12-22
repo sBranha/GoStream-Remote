@@ -1,9 +1,10 @@
 // Real lights for Stage Designer. a: beam angle in degrees, [narrowest, widest]. l: lenses it can be fitted with. w: watts at full, only where the maker states it.
+// ch: how many DMX channels it uses, only where that model has the one mode named on it.
 // Angles come from the makers' own spec sheets (looked up December 2026).
 window.StageFixtures = [
   { id: 'spot375', n: 'Chauvet Intimidator Spot 375ZX', t: 'mover', a: [4, 40], w: 337 },
-  { id: 'sh19', n: 'SHEHDS Beam+Wash 19x15W Zoom (28 channel)', t: 'wash', a: [11.4, 68.4] },
-  { id: 'sh19b', n: 'SHEHDS 19x15W Zoom Wash (24 channel)', t: 'wash', a: [8, 55], w: 285 },
+  { id: 'sh19', n: 'SHEHDS Beam+Wash 19x15W Zoom (28 channel)', t: 'wash', a: [11.4, 68.4], ch: 28 },
+  { id: 'sh19b', n: 'SHEHDS 19x15W Zoom Wash (24 channel)', t: 'wash', a: [8, 55], w: 285, ch: 24 },
   { id: 'sh200', n: 'SHEHDS 200W 36 LED Wash', t: 'wash', a: [25, 25] },
   { id: 'r2x', n: 'Chauvet Rogue R2X Wash', t: 'wash', a: [7.3, 35.2], w: 344 },
   { id: 'slimh', n: 'Chauvet SlimPAR Pro H', t: 'par', a: [24, 24] },

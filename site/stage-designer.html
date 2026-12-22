@@ -58,6 +58,7 @@
       <button class="sd-b" type="button" id="sd-show-b">Show mode</button>
       <button class="sd-b" type="button" id="sd-list-b">Gear list</button>
       <button class="sd-b" type="button" id="sd-plot-b">Light plot</button>
+      <button class="sd-b" type="button" id="sd-dmx-b">DMX addresses</button>
       <button class="sd-b" type="button" id="sd-share-b">Share</button>
       <button class="sd-b main" type="button" id="sd-png">Save picture</button>
     </div>
@@ -136,6 +137,7 @@
           <div class="sd-f" id="sd-c-land"><span>Light lands on</span><div class="sd-seg" data-k="land" role="group" aria-label="Light lands on"><button type="button" data-v="floor">Floor</button><button type="button" data-v="wall">Wall</button><button type="button" data-v="air">Just air</button></div></div>
           <div class="sd-f" id="sd-c-face"><span>Points at</span><div class="sd-seg" data-k="face" role="group" aria-label="Points at"><button type="button" data-v="0">The stage</button><button type="button" data-v="1">The crowd</button></div></div>
           <div class="sd-f" id="sd-c-floor"><span>Mounted</span><div class="sd-seg" data-k="floor" role="group" aria-label="Mounted"><button type="button" data-v="0">Hanging</button><button type="button" data-v="1">On the floor</button></div></div>
+          <div class="sd-f" id="sd-c-dmx"><span>DMX address</span><div class="sd-dims sd-dmx3"><label>Universe <input type="number" id="sd-uni" min="1" max="999" inputmode="numeric"></label><label>Address <input type="number" id="sd-adr" min="1" max="512" inputmode="numeric"></label><label>Channels <input type="number" id="sd-chn" min="1" max="512" inputmode="numeric"></label></div><small id="sd-dmx-m" role="status"></small><button class="sd-b" type="button" id="sd-dmx-all">All the lights at once</button></div>
           <label class="sd-f"><span>Your name or model for it</span><input type="text" id="sd-label" maxlength="50" placeholder="Shows on the gear list"></label>
           <div class="sd-two">
             <button class="sd-b" type="button" data-act="dup">Duplicate</button><button class="sd-b" type="button" data-act="mirror">Mirror copy</button>
@@ -182,6 +184,13 @@
     <div class="sd-half"><canvas id="sd-cmp-ca" role="img"></canvas><div class="sd-row"><select id="sd-cmp-sa" aria-label="First scene"></select><button class="sd-b" type="button" id="sd-cmp-ga">Open this one</button></div></div>
     <div class="sd-half"><canvas id="sd-cmp-cb" role="img"></canvas><div class="sd-row"><select id="sd-cmp-sb" aria-label="Second scene"></select><button class="sd-b" type="button" id="sd-cmp-gb">Open this one</button></div></div>
   </div>
+</dialog>
+<dialog class="sd-dlg" id="sd-dmx" aria-labelledby="sd-dmx-h">
+  <div class="sd-row"><h2 id="sd-dmx-h">DMX addresses</h2><button class="sd-b main" type="button" id="sd-dmx-fill">Fill in the rest</button><button class="sd-b" type="button" id="sd-dmx-clear">Clear addresses</button><button class="sd-b" type="button" id="sd-dmx-x" autofocus>Close</button></div>
+  <p>Put in how many channels each kind of light uses, then press Fill in the rest, or type the addresses you already have. This is for your plot and lists. Set the same address on the light itself.</p>
+  <h3>Channels each</h3><div id="sd-dmx-kinds"></div>
+  <p id="sd-dmx-say" role="status"></p>
+  <div class="sd-dmx-t"><table><thead><tr><th>#</th><th>Light</th><th>Universe</th><th>Address</th><th>Channels it uses</th></tr></thead><tbody id="sd-dmx-rows"></tbody></table></div>
 </dialog>
 <dialog class="sd-dlg" id="sd-share" aria-labelledby="sd-share-h">
   <div class="sd-row"><h2 id="sd-share-h">Share this look</h2><button class="sd-b" type="button" id="sd-share-x">Close</button></div>

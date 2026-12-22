@@ -1,4 +1,5 @@
-New in 1.4.0
+New in 1.5.0
 
-- Compare two scenes next to each other, from the front or from a seat you picked. Save both as one picture
-- A tip link, if this helps your production and you would like to leave one
+- DMX addresses: give each light its universe, address and channel count, or let it fill in the rest for you
+- It warns you when two lights overlap or one runs past 512
+- The addresses print on the light plot and the gear list, and go in the spreadsheet too

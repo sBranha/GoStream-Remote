@@ -1132,7 +1132,7 @@
   function copyOf(it, map) {           // truss brings its lights along, a guitar stand its guitar
     var list = [it]; if (it.t === 'truss' || it.t === 'gstand') list = list.concat(look.items.filter(function (i) { return i.on === it.id; }));
     var id = uid(), made = list.map(function (o, n) {
-      var c = JSON.parse(JSON.stringify(o)); c.id = n ? uid() : id; if (n) c.on = id; map(c, n);
+      var c = JSON.parse(JSON.stringify(o)); c.id = n ? uid() : id; delete c.adr; if (n) c.on = id; map(c, n);   // a copy needs its own address
       var turn = o.ax && c.ax === -o.ax; (look.scenes || []).forEach(function (q) { if (q.it[o.id]) { var e = q.it[c.id] = JSON.parse(JSON.stringify(q.it[o.id])); if (turn && e.ax != null) e.ax = -e.ax; } });
       return c;
     });
@@ -1165,7 +1165,7 @@
       if (GEAR[it.t]) { var k = look.stage ? it.size / trueSize(it.t, it.y) : 0; look.items.forEach(function (o) { if (GEAR[o.t]) o.size = k ? clamp(k * trueSize(o.t, o.y), 0.03, 3) : it.size; }); place(); say('All stage gear is now the same scale.'); return; }
       look.items.forEach(function (o) {
         if (o.t !== it.t || o === it) return;
-        ['c', 'lvl', 'spread', 'size', 'land', 'fix', 'label'].forEach(function (k) { if (it[k] != null) o[k] = it[k]; }); settle(o);
+        ['c', 'lvl', 'spread', 'size', 'land', 'fix', 'label', 'chn'].forEach(function (k) { if (it[k] != null) o[k] = it[k]; }); settle(o);
       }); place();
       say('All ' + PLURAL[it.t] + ' now match this one.');
     },
@@ -1312,7 +1312,7 @@
   });
 
   document.addEventListener('keydown', function (e) {
-    if (!look || mark || $('sd-looks').open || $('sd-paper').open || $('sd-share').open || $('sd-cmp').open || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range') return;
+    if (!look || mark || $('sd-looks').open || $('sd-paper').open || $('sd-share').open || $('sd-cmp').open || $('sd-dmx').open || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range') return;
     var mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (seat || picking) {
       if (k === 'escape') { e.preventDefault(); leaveSeat(); return; }
@@ -1361,6 +1361,64 @@
   }
   $('sd-fix').addEventListener('change', function () { var it = byId(sel); if (it) { useFix(it, this.value); commit(); refresh(); } });
   $('sd-label').addEventListener('change', function () { var it = byId(sel); if (!it) return; var v = this.value.trim().slice(0, 50); if (v) it.label = v; else delete it.label; commit(); });
+  /* ---------- DMX addresses: paperwork only, nothing is sent to a light ---------- */
+  function hasDmx(i) { return i.lvl != null && !(GEAR[i.t] && GEAR[i.t].v); }
+  function chans(i) { return i.chn || (fixOf(i) || {}).ch || 0; }
+  function dmxName(i) { return i.adr ? (i.uni || 1) + '/' + i.adr : ''; }
+  function dmxUses(i) { var n = chans(i); return !i.adr ? '' : n > 1 ? i.adr + ' to ' + (i.adr + n - 1) : String(i.adr); }
+  function dmxCheck() {                // what is wrong with each address: id -> { bad, t }
+    var L = plotLights(true).L.filter(function (i) { return i.adr; }), out = {}, num = dmxNumbers();
+    L.forEach(function (a) {
+      var n = chans(a), end = a.adr + (n || 1) - 1, hit = [], same = [];
+      L.forEach(function (b) { if (a === b || (a.uni || 1) !== (b.uni || 1)) return; var m = chans(b) || 1; if (b.adr <= end && a.adr <= b.adr + m - 1) (b.adr === a.adr && m === (n || 1) ? same : hit).push(num[b.id]); });
+      if (end > 512) out[a.id] = { bad: true, t: 'Runs past 512' };
+      else if (hit.length) out[a.id] = { bad: true, t: 'Overlaps ' + few(hit) };
+      else if (!n) out[a.id] = { t: 'How many channels?' };
+      else if (same.length) out[a.id] = { t: 'Same address as ' + few(same) };
+    });
+    return out;
+  }
+  function few(l) { return l.length > 3 ? l.slice(0, 2).join(', ') + ' and ' + (l.length - 2) + ' more' : l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0]; }
+  function dmxNumbers() { var o = {}; plotLights().L.forEach(function (i, n) { o[i.id] = '#' + (n + 1); }); (look.items || []).forEach(function (i) { if (!o[i.id]) o[i.id] = modelOf(i) + ' (not in this scene)'; }); return o; }
+  function setDmx(it, k, el) {         // a typed number, or empty to clear it
+    var v = Math.round(+el.value), top = k === 'uni' ? 999 : 512; if (el.value.trim() === '' || !(v >= 1)) delete it[k]; else it[k] = Math.min(v, top);
+    if (k === 'adr' && it.adr && !it.uni) it.uni = 1;
+  }
+  function freeAddress(n, uni) {       // the first gap that holds n channels; a light never crosses into the next universe
+    for (var u = uni || 1; u < 1000; u++) {
+      var used = look.items.filter(function (i) { return hasDmx(i) && i.adr && (i.uni || 1) === u; }).map(function (i) { return [i.adr, i.adr + (chans(i) || 1) - 1]; }).sort(function (a, b) { return a[0] - b[0]; }), at = 1;
+      used.forEach(function (q) { if (q[0] - at < n) at = Math.max(at, q[1] + 1); });
+      if (at + n - 1 <= 512) return { uni: u, adr: at };
+    }
+  }
+  function showDmx(it) {
+    var on = !!it && hasDmx(it); hide('sd-c-dmx', !on); if (!on) return; var w = dmxCheck()[it.id], a = document.activeElement;
+    [['uni', it.uni], ['adr', it.adr], ['chn', chans(it)]].forEach(function (q) { var e = $('sd-' + q[0]); if (e !== a) e.value = q[1] || ''; });
+    $('sd-dmx-m').textContent = w ? w.t + (w.bad ? '. Pick another address.' : '') : it.adr ? 'Uses ' + dmxUses(it) + ' in universe ' + (it.uni || 1) : 'Prints on the light plot and gear list.'; $('sd-dmx-m').classList.toggle('bad', !!(w && w.bad));
+  }
+  ['uni', 'adr', 'chn'].forEach(function (k) { $('sd-' + k).addEventListener('change', function () { var it = byId(sel); if (!it) return; setDmx(it, k, this); this.value = k === 'chn' ? chans(it) || '' : it[k] || ''; commit(); showDmx(it); }); });
+  function dmxRows() {
+    var L = plotLights(true).L, num = dmxNumbers(), bad = dmxCheck(), kinds = {}, box = $('sd-dmx-kinds'), tb = $('sd-dmx-rows'), a = document.activeElement, keep = a && a.dataset && a.dataset.d;
+    L.forEach(function (i) { var k = modelOf(i); (kinds[k] = kinds[k] || []).push(i); }); box.textContent = ''; tb.textContent = '';
+    var field = function (v, name, max, key, fn) { var e = el('input'); e.type = 'number'; e.min = 1; e.max = max; e.inputMode = 'numeric'; e.value = v || ''; e.dataset.d = key; e.setAttribute('aria-label', name); e.addEventListener('change', function () { fn(e); commit(); dmxRows(); }); return e; };
+    Object.keys(kinds).forEach(function (k) {
+      var g = kinds[k], c = chans(g[0]), mixed = g.some(function (i) { return chans(i) !== c; }), f = field(mixed ? '' : c, k + ', channels each', 512, 'k' + k, function (e) { g.forEach(function (i) { setDmx(i, 'chn', e); }); }); if (mixed) f.placeholder = 'mixed';
+      box.append(el('label', '', [el('span', '', k + (g.length > 1 ? ' (' + g.length + ')' : '')), f]));
+    });
+    L.forEach(function (i) {
+      var w = bad[i.id], n = num[i.id], who = n.charAt(0) === '#' ? n + ' ' + modelOf(i) : n;
+      var tr = el('tr', w && w.bad ? 'bad' : '', [el('td', '', n.charAt(0) === '#' ? n.slice(1) : '–'), el('td', '', n.charAt(0) === '#' ? modelOf(i) : n), el('td', '', field(i.uni, who + ', universe', 999, 'u' + i.id, function (e) { setDmx(i, 'uni', e); })), el('td', '', field(i.adr, who + ', address', 512, 'a' + i.id, function (e) { setDmx(i, 'adr', e); })), el('td', '', w ? w.t : i.adr ? dmxUses(i) : '')]);
+      tb.append(tr);
+    });
+    var need = L.filter(function (i) { return !i.adr; }), no = need.filter(function (i) { return !chans(i); }).length, wrong = L.filter(function (i) { return bad[i.id] && bad[i.id].bad; }).length;
+    $('sd-dmx-say').textContent = !L.length ? 'No lights yet. Add some to the photo first.' : wrong ? wrong + (wrong === 1 ? ' light needs' : ' lights need') + ' another address. They are marked in the list.' : !need.length ? 'Every light has an address.' : no ? 'Fill in the channels first for ' + no + (no === 1 ? ' light.' : ' lights.') : need.length + (need.length === 1 ? ' light still needs' : ' lights still need') + ' an address.';
+    $('sd-dmx-say').classList.toggle('bad', !!wrong); $('sd-dmx-fill').disabled = need.length === no; $('sd-dmx-clear').disabled = need.length === L.length;
+    if (keep) document.querySelectorAll('#sd-dmx input').forEach(function (e) { if (e.dataset.d === keep) e.focus(); });
+  }
+  $('sd-dmx-b').onclick = $('sd-dmx-all').onclick = function () { if (!look || mark) return; dmxRows(); $('sd-dmx').showModal(); };
+  $('sd-dmx-x').onclick = function () { $('sd-dmx').close(); };
+  $('sd-dmx-fill').onclick = function () { plotLights(true).L.forEach(function (i) { var n = chans(i); if (i.adr || !n) return; var f = freeAddress(n, i.uni); if (f) { i.uni = f.uni; i.adr = f.adr; } }); commit(); dmxRows(); };
+  $('sd-dmx-clear').onclick = function () { look.items.forEach(function (i) { delete i.adr; delete i.uni; }); commit(); dmxRows(); };
   // people: clothes, skin, hair and what they are doing
   var WHO = { c2: ['Pants', ['#2f3542', '#1b1c20', '#4a3a2c', '#8a7a60', '#5a6470']], skin: ['Skin', ['#f0c8a8', '#d9a684', '#b98560', '#8d5a3b', '#5c3826']], hair: ['Hair', ['#17130f', '#4a2f1f', '#8a5a2b', '#d8b46a', '#a9a9ab', '#8c2f1b']], c3: ['Guitar', ['#c98a4b', '#b3202a', '#2456a6', '#17181b', '#e9dfc4']] };
   Object.keys(WHO).forEach(function (k) {
@@ -1519,7 +1577,7 @@
     if (it) {
       $('sd-kind').textContent = NAMES[it.t];
       hide('sd-c-color', !it.c); hide('sd-c-dep', !look.stage); if (look.stage) showDep(); hide('sd-c-rot', !stuff); hide('sd-c-yaw', !stuff || !stuff.d3); if (stuff && stuff.d3) { $('sd-yaw').value = it.yaw || 0; $('sd-yaw-v').textContent = (it.yaw || 0) + '°'; seg('yaw', it.yaw || 0); } hide('sd-flip', !stuff || !!stuff.v || !!stuff.l); hide('sd-c-lvl', it.lvl == null); hide('sd-c-dims', !stuff || !stuff.r); if (stuff && stuff.r) { $('sd-ww').value = +(it.ww / 30.48).toFixed(1); $('sd-hh').value = +(it.hh / 30.48).toFixed(1); }
-      hide('sd-c-show', !stuff || !stuff.v); if (light) showSpread(); else { hide('sd-c-spread', true); hide('sd-c-lens', true); hide('sd-c-fix', true); } $('sd-label').value = it.label || ''; showWho(it); hide('sd-c-land', !rig || it.face || it.t === 'house' || it.t === 'laser'); hide('sd-down', !rig || !!it.face || !!it.floor); hide('sd-c-face', it.t !== 'par'); hide('sd-c-floor', !rig || it.t === 'house'); hide('sd-turn', it.t !== 'truss');
+      hide('sd-c-show', !stuff || !stuff.v); if (light) showSpread(); else { hide('sd-c-spread', true); hide('sd-c-lens', true); hide('sd-c-fix', true); } $('sd-label').value = it.label || ''; showDmx(it); showWho(it); hide('sd-c-land', !rig || it.face || it.t === 'house' || it.t === 'laser'); hide('sd-down', !rig || !!it.face || !!it.floor); hide('sd-c-face', it.t !== 'par'); hide('sd-c-floor', !rig || it.t === 'house'); hide('sd-turn', it.t !== 'truss');
       $('sd-hint').textContent = stuff && stuff.r ? 'Drag the side or top dot to stretch it one way, or the corner for both.' : stuff && stuff.clip ? 'Drop it on a truss and it hangs there, or put it anywhere.' : it.t === 'house' ? 'Lights the seats. To dim all the house lights together, use Dimmers below.' : stuff ? (stuff.g ? (it.on ? 'On its stand. Drag it off to move it by itself, or drag the stand to move both.' : 'Drop it on a guitar stand and it sits there.') : stuff.who ? 'Dress them, pick what they are doing, and turn them to face any way.' : it.t === 'gstand' ? 'Drop a guitar here and it moves with the stand.' : 'Lower on the photo puts it closer to the front.') : it.t === 'truss' ? 'Drag an orange end to stretch or tilt it. Lights dropped on it clamp on and move with it.' : it.face ? 'This par shines straight at the crowd.' : it.t === 'up' ? 'Drag the orange dot to set how high it washes.' : 'Drag the orange dot to aim it.';
       $('sd-match').textContent = stuff ? 'Make all stage gear this scale' : 'Make all ' + PLURAL[it.t] + ' match'; hide('sd-match', look.items.filter(function (o) { return stuff ? GEAR[o.t] : o.t === it.t; }).length < 2);
       showSize(); if (it.lvl != null) showLvl(); if (stuff && stuff.v) { seg('show', it.show); seg('fit', it.fit || 'fill'); hide('sd-c-fit', it.show !== 'pic' && it.show !== 'video'); hide('sd-c-pic', it.show !== 'pic'); hide('sd-c-vid', it.show !== 'video'); hide('sd-words', it.show !== 'text'); if (document.activeElement !== $('sd-words')) $('sd-words').value = it.words || ''; hide('sd-same', look.items.filter(function (o) { return o.t === it.t; }).length < 2); $('sd-same').textContent = 'Show this on all ' + PLURAL[it.t]; hide('sd-vplay', it.show !== 'video' || !it.vid); $('sd-vplay').textContent = vplay ? 'Pause videos' : 'Play videos'; } if (it.c) markColors(); if (stuff) { $('sd-rot').value = it.rot || 0; $('sd-rot-v').textContent = (it.rot || 0) + '°'; }
@@ -1589,6 +1647,7 @@
     var ids = {}, num = function (v, a, b, d) { return typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d; };
     var out = (Array.isArray(list) ? list : []).slice(0, 400).filter(function (i) { return i && NAMES.hasOwnProperty(i.t); }).map(function (i) {
       var o = { id: uid(), t: i.t, size: num(i.size, 0.03, 3, 0.8) }; ids[String(i.id)] = o; if (typeof i.grp === 'string' && /^[a-z0-9]+$/.test(i.grp)) o.grp = i.grp; if (typeof i.label === 'string' && i.label.trim()) o.label = i.label.trim().slice(0, 50); if (i.hide === true) o.hide = true;
+      [['uni', 999], ['adr', 512], ['chn', 512]].forEach(function (q) { if (Number.isInteger(i[q[0]]) && i[q[0]] >= 1 && i[q[0]] <= q[1]) o[q[0]] = i[q[0]]; });
       if (GEAR[i.t]) {
         o.x = num(i.x, 0, W, 600); o.y = num(i.y, 0, h, h * 0.8); o.rot = num(i.rot, -90, 90, 0); o.yaw = num(i.yaw, -180, 180, 0); o.flip = !!i.flip; o.z = num(i.z, -999, 999, 0);
         if (GEAR[i.t].c) o.c = /^#[0-9a-f]{6}$/i.test(i.c) ? i.c : GEAR[i.t].c;
@@ -1715,14 +1774,19 @@
   }
   function today() { return new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }); }
   function countOf(rows) { return rows.reduce(function (a, r) { return a + r.q; }, 0); }
+  function dmxList() {                 // by universe, then address: the order you patch the desk in
+    var num = dmxNumbers(), bad = dmxCheck(); return look.items.filter(function (i) { return hasDmx(i) && i.adr; }).sort(function (a, b) { return (a.uni || 1) - (b.uni || 1) || a.adr - b.adr; }).map(function (i) { return [String(i.uni || 1), String(i.adr), chans(i) ? dmxUses(i) : '', modelOf(i), num[i.id].charAt(0) === '#' ? num[i.id] : '', bad[i.id] ? bad[i.id].t : '']; });
+  }
+  function csvRow(r) { return r.map(function (c) { c = String(c); if (/^[=+\-@]/.test(c)) c = "'" + c; return '"' + c.replace(/"/g, '""') + '"'; }).join(','); }
   function gearSheet() {
     var L = gearList(), s = el('div', 'sheet list', [el('h1', '', look.name), el('p', 'sub', 'Gear list, ' + today())]);
     if (!L.sets.length) s.append(el('p', '', 'Nothing on the stage yet.'));
     L.sets.forEach(function (g) { s.append(el('h2', '', g.n + ' (' + countOf(g.rows) + ')'), table('', ['How many', 'What', 'Size or lens'], g.rows.map(function (r) { return [String(r.q), r.n + (r.kind ? ' (' + r.kind.toLowerCase() + ')' : ''), r.x]; }))); });
+    var D = dmxList(), dh = ['Universe', 'Address', 'Channels', 'Light', 'On the plot', 'Check']; if (D.length) s.append(el('h2', '', 'DMX addresses (' + D.length + ')'), table('dmx', dh, D));
     if (L.power) s.append(el('p', 'sub', 'Power: about ' + L.power.toLocaleString() + ' watts at full for the ' + L.known + ' lights with a known rating' + (L.unknown ? '. ' + L.unknown + ' more lights have no rating here, so add theirs.' : '.')));
     s.append(el('p', 'sub', 'Counted from the picture. Cables, clamps, safety cables and power are not on it.'));
-    return { node: s, text: look.name + '\n' + L.sets.map(function (g) { return '\n' + g.n + '\n' + g.rows.map(function (r) { return r.q + ' x ' + r.n + (r.kind ? ' (' + r.kind.toLowerCase() + ')' : '') + (r.x ? ', ' + r.x : ''); }).join('\n'); }).join('\n'),
-      csv: 'How many,What,Kind,Size or lens,Section\r\n' + L.sets.map(function (g) { return g.rows.map(function (r) { return [r.q, r.n, r.kind, r.x, g.n].map(function (c) { c = String(c); if (/^[=+\-@]/.test(c)) c = "'" + c; return '"' + c.replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n'); }).join('\r\n') };
+    return { node: s, text: look.name + '\n' + L.sets.map(function (g) { return '\n' + g.n + '\n' + g.rows.map(function (r) { return r.q + ' x ' + r.n + (r.kind ? ' (' + r.kind.toLowerCase() + ')' : '') + (r.x ? ', ' + r.x : ''); }).join('\n'); }).join('\n') + (D.length ? '\n\nDMX addresses (universe/address)\n' + D.map(function (r) { return r[0] + '/' + r[1] + '  ' + r[3] + (r[4] ? ' ' + r[4] : '') + (r[2] ? ', channels ' + r[2] : '') + (r[5] ? '. ' + r[5] : ''); }).join('\n') : ''),
+      csv: 'How many,What,Kind,Size or lens,Section\r\n' + L.sets.map(function (g) { return g.rows.map(function (r) { return csvRow([r.q, r.n, r.kind, r.x, g.n]); }).join('\r\n'); }).join('\r\n') + (D.length ? '\r\n\r\n' + csvRow(dh) + '\r\n' + D.map(csvRow).join('\r\n') : '') };
   }
   function colorName(c) { var p = rgb(c).split(','), b = null, d0 = 1e9; COLORS.forEach(function (q) { var o = rgb(q[1]).split(','), d = 0; for (var i = 0; i < 3; i++) d += Math.pow(p[i] - o[i], 2); if (d < d0) { d0 = d; b = q[0]; } }); return b; }
   function aimText(it) {
@@ -1731,9 +1795,9 @@
     look.items.forEach(function (o) { if (!GEAR[o.t] || o.hide || floats(o.t) || GEAR[o.t].l || o.on || /^(gstand|wedge|chairs|riser|drape)$/.test(o.t)) return; var d = Math.abs(o.x - p.x) / perCm(p.y); if (GEAR[o.t].who) d *= 0.5; if (d < d0) { d0 = d; best = o; } });
     return best ? best.label || ROLE[best.pose] || NAMES[best.t] : 'Stage, ' + side(across(p.x, p.y)).toLowerCase();
   }
-  function plotLights() {
+  function plotLights(all) {         // in the order they hang; all: also the ones that are not in this scene
     var tr = look.items.filter(function (i) { return i.t === 'truss'; }).sort(function (a, b) { return a.y1 - b.y1; }), rank = function (i) { return i.on ? tr.findIndex(function (t) { return t.id === i.on; }) : i.t === 'house' ? 900 : i.t === 'up' || i.floor || GEAR[i.t] && !floats(i.t) ? 800 : 700; };
-    var L = look.items.filter(function (i) { return i.lvl != null && !i.hide && !(GEAR[i.t] && GEAR[i.t].v); }).sort(function (a, b) { return rank(a) - rank(b) || (a.t === 'house' ? Math.round((a.y - b.y) / 25) : 0) || a.x - b.x; });
+    var L = look.items.filter(function (i) { return hasDmx(i) && (all || !i.hide); }).sort(function (a, b) { return rank(a) - rank(b) || (a.t === 'house' ? Math.round((a.y - b.y) / 25) : 0) || a.x - b.x; });
     return { tr: tr, L: L };
   }
   function plotSheet() {
@@ -1750,6 +1814,14 @@
       var b = bounds(it), up = it.on || it.t === 'house' || floats(it.t), x = clamp((b[0] + b[2] / 2 - x0) * z, R, 1500 - R), y = clamp((up ? b[1] : b[1] + b[3] / 2) * z - y0 * z - (up ? R * 0.7 : 0), R, c.height - R), y2 = y;
       for (var t = 1; t < 8 && taken.some(function (q) { return Math.hypot(q[0] - x, q[1] - y) < R * 1.9; }); t++) y = clamp(y2 + (t % 2 ? -1 : 1) * Math.ceil(t / 2) * R * 2, R, c.height - R); taken.push([x, y]);
       g.fillStyle = '#fff'; g.strokeStyle = '#111'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#111'; g.font = '700 25px Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n + 1, x, y + 1);
+    });
+    g.font = '700 19px Arial,sans-serif'; var tags = [];   // the address goes under its number, or over it, where there is room
+    L.forEach(function (it, n) {
+      var a = dmxName(it), q = taken[n]; if (!a) return; var w = g.measureText(a).width + 12, h = 24, x = clamp(q[0], w / 2, 1500 - w / 2);
+      [R + 13, -R - 13].some(function (dy) {
+        var y = q[1] + dy, hit = y < h / 2 || y > c.height - h / 2 || taken.some(function (o, i) { return i !== n && Math.abs(o[0] - x) < R + w / 2 && Math.abs(o[1] - y) < R + h / 2 - 3; }) || tags.some(function (o) { return Math.abs(o[0] - x) < (o[2] + w) / 2 && Math.abs(o[1] - y) < h; }); if (hit) return false;
+        tags.push([x, y, w]); g.fillStyle = '#111'; g.fillRect(x - w / 2, y - h / 2, w, h); g.fillStyle = '#fff'; g.fillText(a, x, y + 1); return true;
+      });
     });
     var im = new Image(); im.src = c.toDataURL('image/jpeg', 0.88); im.alt = 'The stage with every light numbered'; art.append(im);
     if (st) {                          // from above
@@ -1769,16 +1841,19 @@
       if (L.some(function (q) { return q.t === 'house'; })) put('text', { x: V / 2, y: 428, 'text-anchor': 'middle', 'font-size': 19, fill: '#555' }, 'House pendants hang over the seats and are numbered on the picture.');
       art.append(svg);
     }
+    var dmx = L.some(function (q) { return q.adr; }), wrong = dmxCheck(), clash = L.map(function (q, n) { return wrong[q.id] && wrong[q.id].bad ? n + 1 : 0; }).filter(Boolean);
     for (i = 0; i < L.length; i++) {
-      var it = L[i], j = i, key = function (q) { return modelOf(q) + '|' + Math.round(deg(q.spread)) + '|' + q.c; };
-      if (it.t === 'house') while (L[j + 1] && L[j + 1].t === 'house' && key(L[j + 1]) === key(it)) j++;
+      var it = L[i], j = i, key = function (q) { return modelOf(q) + '|' + Math.round(deg(q.spread)) + '|' + q.c + '|' + chans(q); }, step = null;
+      if (it.t === 'house') while (L[j + 1] && L[j + 1].t === 'house' && key(L[j + 1]) === key(it)) {   // pendants share a line while their addresses are the same or count up evenly
+        var p = L[j], q = L[j + 1], d = p.adr && q.adr && (p.uni || 1) === (q.uni || 1) ? q.adr - p.adr : p.adr || q.adr ? NaN : 0; if (d !== 0 && d !== chans(q) || step != null && d !== step) break; step = d; j++;
+      }
       var hang = it.on ? 'Truss ' + (P.tr.findIndex(function (t) { return t.id === it.on; }) + 1) : it.t === 'house' ? 'Ceiling' : it.floor || it.t === 'up' || GEAR[it.t] && !floats(it.t) ? 'Floor' : 'Hanging', up = '', where = '';
       if (st && it.t !== 'house') { var fy = floorUnder(it); where = side(across(it.x, fy)); if (hang !== 'Floor') { up = feetOf((fy - it.y) / perCm(fy)); if (up < 1) { hang = 'Back wall'; up = ''; } else up += ' ft'; } }
-      rows.push([i === j ? String(i + 1) : (i + 1) + ' to ' + (j + 1), modelOf(it) + (i === j ? '' : ' ×' + (j - i + 1)), hang, where, up, aimText(it), it.spread && !it.face ? Math.round(deg(it.spread)) + '°' : '', colorName(it.c), Math.round(live(it).lvl * 100) + '%']); i = j;
+      rows.push([i === j ? String(i + 1) : (i + 1) + ' to ' + (j + 1), modelOf(it) + (i === j ? '' : ' ×' + (j - i + 1))].concat(dmx ? [i === j || !it.adr || L[j].adr === it.adr ? dmxName(it) : dmxName(it) + ' to ' + L[j].adr] : [], [hang, where, up, aimText(it), it.spread && !it.face ? Math.round(deg(it.spread)) + '°' : '', colorName(it.c), Math.round(live(it).lvl * 100) + '%'])); i = j;
     }
-    s.append(art); var cols = el('div', 'cols'), per = Math.ceil(rows.length / 2), head = ['#', 'Light', 'On', 'Across', 'Height', 'Points at', 'Beam', 'Color', 'Level'];
-    if (!rows.length) cols.append(el('p', '', 'No lights yet.')); else for (i = 0; i < rows.length; i += per) cols.append(table('', head, rows.slice(i, i + per)));
-    s.append(cols, el('p', 'sub fine', (st ? 'Distances are estimates from the photo, not measurements; front to back is not to scale. ' : 'Mark the stage in Stage Designer to add distances and a view from above. ') + 'Check weight, power and rigging with someone qualified before hanging anything.'));
+    s.append(art); var cols = el('div', 'cols'), per = Math.ceil(rows.length / 2), head = ['#', 'Light'].concat(dmx ? ['DMX'] : [], ['On', 'Across', 'Height', 'Points at', 'Beam', 'Color', 'Level']);
+    if (!rows.length) cols.append(el('p', '', 'No lights yet.')); else for (i = 0; i < rows.length; i += per) cols.append(table(dmx ? 'dmx' : '', head, rows.slice(i, i + per)));
+    s.append(cols, el('p', 'sub fine', (dmx ? 'DMX is universe/address. ' : '') + (clash.length ? 'CHECK THE ADDRESSES of ' + (clash.length > 1 ? 'lights ' : 'light ') + clash.join(', ') + '. ' : '') + (st ? 'Distances are estimates from the photo, not measurements; front to back is not to scale. ' : 'Mark the stage in Stage Designer to add distances and a view from above. ') + 'Check weight, power and rigging with someone qualified before hanging anything.'));
     return { node: s };
   }
   function fitPlot(s) { var z = 11; s.style.setProperty('--z', z + 'px'); while (z > 6 && s.scrollHeight > s.clientHeight + 1) { z -= 0.25; s.style.setProperty('--z', z + 'px'); } }
