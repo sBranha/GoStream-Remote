@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stage Designer — Tech Booth Apps</title>
-<meta name="description" content="Upload a photo of your stage and drag lights, truss, instruments and mic stands onto it to plan a lighting look. Free, in your browser.">
+<meta name="description" content="Upload a photo of your stage and drag lights, video walls, speakers, instruments and truss onto it to plan a lighting look. Free, in your browser.">
 <meta name="theme-color" content="#0F1216">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F1216'/%3E%3Crect x='6' y='9' width='8' height='6' rx='1.5' fill='%23C92A2F'/%3E%3Crect x='6' y='17' width='8' height='6' rx='1.5' fill='%232FB774'/%3E%3Crect x='18' y='9' width='8' height='14' rx='1.5' fill='%23F2A93B'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/site.css">
@@ -24,7 +24,7 @@
 
   <div class="sd-empty" id="sd-empty" hidden>
     <h2>Start with a photo of your stage</h2>
-    <p>Any photo with the whole stage in it works. Mark where the stage is, then drag lights, truss, instruments and mic stands onto it. The photo stays on your device.</p>
+    <p>Any photo with the whole stage in it works. Mark where the stage is, then drag lights, screens, speakers, instruments and truss onto it. The photo stays on your device.</p>
     <div class="sd-row">
       <label class="sd-b main">Upload a stage photo<input type="file" id="sd-file" accept="image/*"></label>
       <button class="sd-b" type="button" id="sd-sample">Try it on a practice stage</button>
@@ -44,14 +44,20 @@
     </div>
     <div class="sd-grid" id="sd-grid">
       <div class="sd-tray" id="sd-trays">
-      <div class="sd-seg" role="group" aria-label="What to add"><button type="button" data-tray="sd-lights" aria-pressed="true">Lights</button><button type="button" data-tray="sd-gear" aria-pressed="false">Stage gear</button></div>
+      <div class="sd-seg sd-tabs" role="group" aria-label="What to add"><button type="button" data-tray="sd-lights" aria-pressed="true">Lights</button><button type="button" data-tray="sd-av" aria-pressed="false">Sound, video</button><button type="button" data-tray="sd-band" aria-pressed="false">Band</button><button type="button" data-tray="sd-stage" aria-pressed="false">Stage</button></div>
       <div class="sd-parts" id="sd-lights" role="group" aria-label="Lights: drag onto the photo, or tap to add">
-        <button type="button" data-add="mover"><canvas width="240" height="180" aria-hidden="true"></canvas>Mover</button>
-        <button type="button" data-add="par"><canvas width="240" height="180" aria-hidden="true"></canvas>Par</button>
-        <button type="button" data-add="up"><canvas width="240" height="180" aria-hidden="true"></canvas>Uplight</button>
         <button type="button" data-add="truss"><canvas width="240" height="180" aria-hidden="true"></canvas>Truss</button>
+        <button type="button" data-add="mover"><canvas width="240" height="180" aria-hidden="true"></canvas>Mover</button>
+        <button type="button" data-add="wash"><canvas width="240" height="180" aria-hidden="true"></canvas>Wash mover</button>
+        <button type="button" data-add="par"><canvas width="240" height="180" aria-hidden="true"></canvas>Par</button>
+        <button type="button" data-add="spot"><canvas width="240" height="180" aria-hidden="true"></canvas>Spotlight</button>
+        <button type="button" data-add="up"><canvas width="240" height="180" aria-hidden="true"></canvas>Uplight</button>
+        <button type="button" data-add="house"><canvas width="240" height="180" aria-hidden="true"></canvas>House pendant</button>
+        <button type="button" data-add="laser"><canvas width="240" height="180" aria-hidden="true"></canvas>Laser</button>
       </div>
-      <div class="sd-parts" id="sd-gear" role="group" aria-label="Stage gear: drag onto the photo, or tap to add" hidden></div>
+      <div class="sd-parts sd-things" id="sd-av" role="group" aria-label="Sound and video: drag onto the photo, or tap to add" hidden></div>
+      <div class="sd-parts sd-things" id="sd-band" role="group" aria-label="Band: drag onto the photo, or tap to add" hidden></div>
+      <div class="sd-parts sd-things" id="sd-stage" role="group" aria-label="Stage: drag onto the photo, or tap to add" hidden></div>
       </div>
       <div class="sd-stick"><div id="sd-holder"><div id="sd-view"><canvas id="sd-canvas" tabindex="0" role="application" aria-label="Your stage. Arrow keys move the picked light, Delete removes it."></canvas><div class="sd-zoom" role="group" aria-label="Zoom the photo"><button type="button" id="sd-zout" aria-label="Zoom out">−</button><button type="button" id="sd-zfit">Whole photo</button><button type="button" id="sd-zin" aria-label="Zoom in">+</button></div></div></div></div>
       <div class="sd-panel">
@@ -67,18 +73,22 @@
         <div class="sd-box" id="sd-one" hidden>
           <h2 id="sd-kind"></h2><p id="sd-hint"></p>
           <div class="sd-f" id="sd-c-color"><span>Color</span><div id="sd-sws" role="group" aria-label="Color"><label class="sd-sw" id="sd-custom" title="Any color"><input type="color" id="sd-pick" aria-label="Any color"></label></div></div>
+          <div class="sd-f" id="sd-c-dims"><span>Real size in feet</span><div class="sd-dims"><label>Wide <input type="number" id="sd-ww" min="1" max="98" step="0.5" inputmode="decimal"></label><label>High <input type="number" id="sd-hh" min="0.5" max="49" step="0.5" inputmode="decimal"></label></div></div>
           <div class="sd-f" id="sd-c-show"><span>On the screen</span><div class="sd-seg" data-k="show" role="group" aria-label="On the screen"><button type="button" data-v="glow">Color</button><button type="button" data-v="rays">Rays</button><button type="button" data-v="hills">Hills</button><button type="button" data-v="pic">Picture</button></div>
-            <label class="sd-b" id="sd-c-pic">Choose a picture<input type="file" id="sd-wallpic" accept="image/*"></label></div>
+            <label class="sd-b" id="sd-c-pic">Choose a picture<input type="file" id="sd-wallpic" accept="image/*"></label>
+            <div class="sd-seg" data-k="fit" id="sd-c-fit" role="group" aria-label="How the picture fits"><button type="button" data-v="fill">Fill and crop</button><button type="button" data-v="stretch">Stretch to fit</button></div></div>
           <label class="sd-f" id="sd-c-lvl"><span>Brightness <output id="sd-lvl-v"></output></span><input type="range" id="sd-lvl" min="0" max="100"></label>
           <label class="sd-f" id="sd-c-spread"><span>Beam width <output id="sd-spread-v"></output></span><input type="range" id="sd-spread" min="3" max="80"></label>
           <label class="sd-f" id="sd-c-dep"><span>Front to back <output id="sd-dep-v"></output></span><input type="range" id="sd-dep" min="0" max="100"></label>
           <label class="sd-f"><span>Bigger or smaller <output id="sd-size-v"></output></span><input type="range" id="sd-size" min="3" max="300"></label>
           <label class="sd-f" id="sd-c-rot"><span>Tilt <output id="sd-rot-v"></output></span><input type="range" id="sd-rot" min="-90" max="90"></label>
+          <div class="sd-f" id="sd-c-lens"><span>Lens</span><div class="sd-seg" data-k="lens" role="group" aria-label="Lens angle"><button type="button" data-v="25">25°</button><button type="button" data-v="35">35°</button><button type="button" data-v="45">45°</button><button type="button" data-v="60">60°</button></div></div>
           <div class="sd-f" id="sd-c-land"><span>Light lands on</span><div class="sd-seg" data-k="land" role="group" aria-label="Light lands on"><button type="button" data-v="floor">Floor</button><button type="button" data-v="wall">Wall</button><button type="button" data-v="air">Just air</button></div></div>
           <div class="sd-f" id="sd-c-face"><span>Points at</span><div class="sd-seg" data-k="face" role="group" aria-label="Points at"><button type="button" data-v="0">The stage</button><button type="button" data-v="1">The crowd</button></div></div>
           <div class="sd-f" id="sd-c-floor"><span>Mounted</span><div class="sd-seg" data-k="floor" role="group" aria-label="Mounted"><button type="button" data-v="0">Hanging</button><button type="button" data-v="1">On the floor</button></div></div>
           <div class="sd-two">
             <button class="sd-b" type="button" data-act="dup">Duplicate</button><button class="sd-b" type="button" data-act="mirror">Mirror copy</button>
+            <button class="sd-b wide" type="button" data-act="down" id="sd-down">Point straight down</button>
             <button class="sd-b wide" type="button" data-act="turn" id="sd-turn">Turn it upright or flat</button>
             <button class="sd-b wide" type="button" data-act="flip" id="sd-flip">Flip left and right</button>
             <button class="sd-b wide" type="button" data-act="match" id="sd-match"></button>

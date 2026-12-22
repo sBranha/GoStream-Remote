@@ -4,10 +4,14 @@
 (function () {
   'use strict';
   var W = 1200;                       // the photo is always 1200 units wide, whatever its real size
-  var COLORS = [['Amber', '#f0a020'], ['Blue', '#3d9bff'], ['Green', '#2fbf5b'], ['Red', '#e5483f'], ['White', '#f4f1e8'], ['Purple', '#a35cff'], ['Pink', '#ff4fa3'], ['Cyan', '#22d3ee']];
+  var COLORS = [['Amber', '#f0a020'], ['Blue', '#3d9bff'], ['Green', '#2fbf5b'], ['Red', '#e5483f'], ['White', '#f4f1e8'], ['Purple', '#a35cff'], ['Pink', '#ff4fa3'], ['Cyan', '#22d3ee'], ['Warm white', '#ffd9a0']];
   var NAMES = { mover: 'Mover', par: 'Par', up: 'Uplight', truss: 'Truss' };
   var PLURAL = { mover: 'movers', par: 'pars', up: 'uplights', truss: 'truss pieces' };
   var GEAR = window.StageGear.kinds, CM = 0.9;   // CM: units on the photo for one centimetre at size 1
+  // Lights built on the mover or the par: same controls, different look and starting beam
+  var KIN = { wash: 'mover', laser: 'mover', spot: 'par', house: 'par' };
+  function B(t) { return KIN[t] || t; }
+  NAMES.wash = 'Wash mover'; PLURAL.wash = 'wash movers'; NAMES.spot = 'Spotlight'; PLURAL.spot = 'spotlights'; NAMES.house = 'House pendant'; PLURAL.house = 'house pendants'; NAMES.laser = 'Laser'; PLURAL.laser = 'lasers';
   Object.keys(GEAR).forEach(function (k) { NAMES[k] = GEAR[k].n; PLURAL[k] = GEAR[k].p; });
   var DEPTH = 32;                     // truss thickness at size 1
 
@@ -15,7 +19,7 @@
   var cv = $('sd-canvas'), cx = cv.getContext('2d'), holder = $('sd-holder');
   var look = null, photo = null, photoBlob = null;   // photo: canvas with the picture on it
   var sel = null, undo = [], redo = [], moving = false, t0 = 0, color = COLORS[1][1];
-  var last = { mover: { size: 0.8, spread: 0.13 }, par: { size: 0.8, spread: 0.3 }, up: { size: 0.8, spread: 0.3 }, truss: { size: 0.8 }, gear: { size: 1 } };
+  var last = { mover: { size: 0.8, spread: 0.13 }, par: { size: 0.8, spread: 0.3 }, up: { size: 0.8, spread: 0.3 }, wash: { size: 0.8, spread: 0.3 }, spot: { size: 0.8, spread: 0.1 }, house: { size: 0.8, spread: 0.4142 }, laser: { size: 0.8, spread: 0.6 }, truss: { size: 0.8 }, gear: { size: 1 } };
   function lastFor(t) { return last[GEAR[t] ? 'gear' : t]; }
 
   function H() { return look ? W * look.h / look.w : 675; }
@@ -42,16 +46,19 @@
     var t = e - b > 0.5 ? (y - b) / (e - b) : 0.5;
     return { x: clamp(x, mix(q[0][0], q[3][0], t), mix(q[1][0], q[2][0], t)), y: y };
   }
-  function dims(it) { return it.t === 'wall' ? { w: it.ww, h: it.hh } : GEAR[it.t]; }
+  function dims(it) { var q = GEAR[it.t]; return q.r ? { w: it.ww + (it.t === 'roof' ? it.ww * 0.06 : 6), h: it.hh + (q.up || 0) } : q; }
+  function floats(t) { return GEAR[t] && GEAR[t].f; }
+  function clips(t) { return B(t) === 'mover' || B(t) === 'par' && t !== 'house' || GEAR[t] && GEAR[t].clip; }
   function trueSize(t, y) {            // life size on this photo; fixtures a touch bigger so they read
     if (!look.stage) return null;
-    if (t === 'wall') return perCm(floor(look.stage).by) / CM;
+    var f = floor(look.stage); if (floats(t)) return perCm(mix(f.fy, f.by, GEAR[t].dp == null ? 1 : GEAR[t].dp)) / CM;
+    if (t === 'house') return perCm(f.fy) * 1.5;
     return GEAR[t] ? perCm(y) / CM : perCm(floor(look.stage).my) * 1.25;
   }
   function newSize(t, y) { var z = trueSize(t, y), l = lastFor(t); return z ? clamp(z * (l.k || 1), 0.03, 3) : l.size; }
 
   // How far back something is: 0 at the front edge of the stage, 1 at the back. A clamped light goes with its truss.
-  function depthOf(it) { var b = it.on && byId(it.on) || it, f = floor(look.stage); return clamp(GEAR[b.t] && b.t !== 'wall' || b.t === 'up' || b.floor ? (f.fy - b.y) / (f.fy - f.by || 1) : b.dep == null ? (b.t === 'wall' ? 1 : 0.5) : b.dep, 0, 1); }
+  function depthOf(it) { var b = it.on && byId(it.on) || it, f = floor(look.stage); return clamp(GEAR[b.t] && !floats(b.t) || b.t === 'up' || b.floor ? (f.fy - b.y) / (f.fy - f.by || 1) : b.dep == null ? (floats(b.t) && GEAR[b.t].dp == null ? 1 : floats(b.t) ? GEAR[b.t].dp : 0.5) : b.dep, 0, 1); }
   function setDepth(it, d) {
     var b = it.on && byId(it.on) || it, f = floor(look.stage), y0 = mix(f.fy, f.by, depthOf(b)), y1 = mix(f.fy, f.by, d), k = perCm(y1) / perCm(y0);
     function X(x) { return clamp(f.cx + (x - f.cx) * k, 0, W); } function Y(y) { return clamp(y1 + (y - y0) * k, 0, H()); }
@@ -81,7 +88,7 @@
       if (!t) { delete it.on; delete it.u; return; }
       if (t.t === 'gstand') { it.x = t.x; it.y = t.y - window.StageGear.seat * CM * t.size; return; }
       it.u = clamp(it.u, 0, trussInfo(t).len);
-      var p = trussPoint(t, it.u); it.x = p.x; it.y = p.y;
+      var p = trussPoint(t, it.u); it.x = p.x; it.y = p.y + (GEAR[it.t] ? dims(it).h * CM * it.size : 0);
     });
   }
   function nearTruss(x, y) {
@@ -100,29 +107,40 @@
     look.items.forEach(function (t) {
       if (t.t !== 'gstand' || look.items.some(function (o) { return o.on === t.id && o !== it; })) return;
       var z = CM * t.size, dx = Math.abs(t.x - it.x), dy = Math.abs(t.y - window.StageGear.seat * z - it.y);
-      if (dx < 24 * z && dy < 32 * z && dx + dy < d0) { d0 = dx + dy; best = t; }
+      if (dx < Math.max(30 * z, 26 / css) && dy < Math.max(45 * z, 34 / css) && dx + dy < d0) { d0 = dx + dy; best = t; }
     });
     return best;
+  }
+  function pickUp(st) {                // an empty stand put down by a loose guitar takes it
+    if (st.t !== 'gstand' || look.items.some(function (o) { return o.on === st.id; })) return;
+    var best = null, d0 = Infinity, z = CM * st.size;
+    look.items.forEach(function (o) {
+      if (!GEAR[o.t] || !GEAR[o.t].g || o.on) return;
+      var dx = Math.abs(o.x - st.x), dy = Math.abs(o.y - st.y);
+      if (dx < Math.max(30 * z, 26 / css) && dy < Math.max(45 * z, 34 / css) && dx + dy < d0) { d0 = dx + dy; best = o; }
+    });
+    if (best) { best.on = st.id; best.rot = 0; place(); }
   }
   function attach(it) {
     delete it.on; delete it.u;
     if (GEAR[it.t]) {                  // a guitar dropped at an empty guitar stand sits on it
+      if (clips(it.t)) { var c = nearTruss(it.x, it.y - dims(it).h * CM * it.size); if (c) { it.on = c.id; it.u = c.u; place(); } return; }
       if (!GEAR[it.t].g) return;
-      var st = freeStand(it); if (st) { it.on = st.id; place(); } return;
+      var st = freeStand(it); if (st) { it.on = st.id; it.rot = 0; place(); } return;
     }
-    if (it.t === 'up' || it.t === 'truss' || it.floor) return;
+    if (it.t === 'up' || it.t === 'truss' || it.t === 'house' || it.floor) return;
     var n = nearTruss(it.x, it.y);
     if (n) { it.on = n.id; it.u = n.u; place(); }
   }
   function pivot(it) {
     if (it.t === 'up') return { x: it.x, y: it.y - 12 * it.size };
-    var d = (it.t === 'mover' ? 32 : 24) * it.size;
+    var d = (B(it.t) === 'mover' ? 32 : 24) * it.size;
     return { x: it.x, y: it.y + (it.floor ? -d : d) };
   }
   // Direction and reach of a light right now. Moving heads swing with the saved parts' real pan (80 deg) and tilt (38 deg).
   function aim(it, time) {
     var p = pivot(it), ax = it.ax, ay = it.ay, near = 1;
-    if (time != null && it.t === 'mover') {
+    if (time != null && B(it.t) === 'mover') {
       var ph = (it.x / W) * 5, pan = 1.396 * Math.sin(time * 0.35 + ph), tl = 0.663 * Math.sin(time * 0.775 + ph);
       var vx = Math.sin(tl) * Math.sin(pan), vy = Math.cos(tl), vz = Math.sin(tl) * Math.cos(pan);
       near = 1 / (1 - vz * 0.35);
@@ -157,7 +175,15 @@
   }
   // s: light landing on the stage. a: light you see in the air.
   function light(it, s, a, time) {
-    if (it.t === 'truss' || GEAR[it.t] || !it.lvl) return;
+    if (it.t === 'truss' || !it.lvl) return;
+    if (GEAR[it.t]) {
+      if (!GEAR[it.t].halo) return;
+      var hs = Math.sin((it.rot || 0) * Math.PI / 180), hc = Math.cos((it.rot || 0) * Math.PI / 180), hz = it.size * CM, hl = rgb(it.c);
+      GEAR[it.t].halo(it).forEach(function (p) {
+        var x = it.x + (p[0] * hc - p[1] * hs) * hz, y = it.y + (p[0] * hs + p[1] * hc) * hz, q = p[2] * hz;
+        blob(a, x, y, q, q, hl, [[0, 0.7 * it.lvl], [0.3, 0.3 * it.lvl], [1, 0]]); blob(s, x, y, q * 2.4, q * 2.4, hl, [[0, 0.4 * it.lvl], [1, 0]]);
+      }); return;
+    }
     var col = rgb(it.c), v = it.lvl, z = it.size, m = aim(it, time);
     if (it.t === 'up') {
       var r = m.len * it.spread * 1.3;
@@ -166,17 +192,26 @@
       blob(a, m.px, m.py, 26 * z, 14 * z, col, [[0, 0.8 * v], [1, 0]]);
       return;
     }
-    if (it.t === 'par' && it.face) {
+    if (B(it.t) === 'par' && it.face) {
       blob(a, m.px, m.py, 120 * z, 120 * z, col, [[0, 0.75 * v], [0.2, 0.4 * v], [0.5, 0.1 * v], [1, 0]]);
       blob(s, m.px, m.py, 230 * z, 230 * z, col, [[0, 0.35 * v], [1, 0]]);
       return;
     }
-    var mover = it.t === 'mover', w = m.len / Math.max(0.35, Math.hypot(m.dx, m.dy)) * it.spread * (mover ? m.near : 1);
+    if (it.t === 'laser') {            // a fan of thin beams
+      a.lineCap = 'round';
+      for (var n = -5; n <= 5; n++) {
+        var an = Math.atan2(m.dy, m.dx) + n / 5 * it.spread * 0.8, lx = m.px + Math.cos(an) * m.len, ly = m.py + Math.sin(an) * m.len, lg = a.createLinearGradient(m.px, m.py, lx, ly);
+        lg.addColorStop(0, 'rgba(' + col + ',' + v + ')'); lg.addColorStop(1, 'rgba(' + col + ',' + 0.25 * v + ')');
+        a.strokeStyle = lg; a.lineWidth = 3.2 * z; a.beginPath(); a.moveTo(m.px, m.py); a.lineTo(lx, ly); a.stroke();
+      }
+      blob(a, m.px, m.py, 22 * z, 22 * z, col, [[0, v], [1, 0]]); return;
+    }
+    var mover = B(it.t) === 'mover', w = m.len / Math.max(0.35, Math.hypot(m.dx, m.dy)) * it.spread * (mover ? m.near : 1);
     var air = it.land === 'air';
     cone(a, m, (mover ? 11 : 13) * z, (mover ? 11 : 10) * z, w, col, (mover ? 0.95 : 0.45) * v, mover ? 6 : 8,
       air ? [[0, 0.75], [0.5, 0.25], [1, 0]] : [[0, 0.75], [0.35, 0.3], [0.75, 0.13], [1, 0.04]]);
     if (!air) {
-      var rx = Math.max(3, w * 1.3), ry = rx, hot = mover ? 1 : 0.8, clip = it.land === 'floor' && look && look.stage;
+      var rx = Math.max(3, w * 1.3), ry = rx, hot = mover ? 1 : 0.8, clip = it.land === 'floor' && it.t !== 'house' && look && look.stage;
       if (it.land === 'floor') ry = rx * 0.34;
       s.save();
       if (clip) {                      // light on the stage floor stays on the stage floor
@@ -222,7 +257,7 @@
   function drawGear(g, it) {
     var z = CM * it.size, k = GEAR[it.t];
     g.save(); g.translate(it.x, it.y); g.scale(z, z);
-    if (!it.on && it.t !== 'wall') {   // a soft shadow so it sits on the floor
+    if (!it.on && !floats(it.t)) {   // a soft shadow so it sits on the floor
       g.save(); g.scale(1, 0.14); var r = k.w * 0.58, sh = g.createRadialGradient(0, 0, 0, 0, 0, r); sh.addColorStop(0, 'rgba(0,0,0,.5)'); sh.addColorStop(0.6, 'rgba(0,0,0,.25)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = sh; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.restore();
     }
@@ -231,14 +266,14 @@
   }
   // Farther back (higher on the photo) is drawn first, unless it was sent to the front or back.
   function gearOrder() {
-    function key(i) { var b = i.on && byId(i.on) || i; return [b.z || 0, b.y, i.on ? 1 : 0]; }
+    function key(i) { var b = i.on && byId(i.on) || i; if (!GEAR[b.t]) b = i; return [b.z || 0, b.y, b !== i ? 1 : 0]; }
     return look.items.filter(function (i) { return GEAR[i.t]; }).map(function (i, n) { return { i: i, k: key(i).concat(n) }; }).sort(function (a, b) {
       for (var n = 0; n < 4; n++) if (a.k[n] !== b.k[n]) return a.k[n] - b.k[n]; return 0;
     }).map(function (o) { return o.i; });
   }
   function drawAllGear(g) {
     gearOrder().forEach(function (it) {
-      drawGear(g, it); var t = it.on && byId(it.on); if (!t) return;
+      drawGear(g, it); var t = it.on && byId(it.on); if (!t || t.t !== 'gstand') return;
       g.save(); g.translate(t.x, t.y); g.scale(CM * t.size, CM * t.size); g.rotate((t.rot || 0) * Math.PI / 180); window.StageGear.cradle(g); g.restore();
     });
   }
@@ -253,9 +288,10 @@
   function drawGlow(l, store, w, h, k) {
     var seen = false;
     gearOrder().forEach(function (it) {
-      if (it.t === 'wall') {
+      if (GEAR[it.t].v || GEAR[it.t].glow) {
         var z = CM * it.size; l.g.setTransform(k, 0, 0, k, 0, 0); l.g.save(); l.g.translate(it.x, it.y); l.g.scale(z, z); l.g.rotate((it.rot || 0) * Math.PI / 180);
-        window.StageGear.wallFace(l.g, it, wallPic(it.pic)); l.g.restore(); seen = true; return;
+        if (GEAR[it.t].glow) GEAR[it.t].glow(l.g, it); else { l.g.translate(0, -(GEAR[it.t].up || 0)); window.StageGear.wallFace(l.g, it, wallPic(it.pic)); }
+        l.g.restore(); seen = true; return;
       }
       if (!seen) return;
       var m = layer(store, 'cut', w, h); m.g.clearRect(0, 0, w, h); m.g.setTransform(k, 0, 0, k, 0, 0);
@@ -292,14 +328,22 @@
     }
     var m = aim(it, time), dir = it.floor ? -1 : 1;
     g.translate(it.x, it.y); g.scale(z, z);
-    if (it.t === 'mover') {
+    if (it.t === 'house') {            // a hanging house light
+      g.strokeStyle = '#8b919c'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -30); g.lineTo(0, -6); g.stroke(); g.lineWidth = 2.6; g.beginPath(); g.moveTo(-11, 4); g.lineTo(-11, -6); g.lineTo(11, -6); g.lineTo(11, 4); g.stroke();
+      g.translate(0, 24); g.rotate(clamp(Math.atan2(-m.dx, m.dy), -1.2, 1.2));
+      var tubeFill = g.createLinearGradient(-13, 0, 13, 0); tubeFill.addColorStop(0, '#17181b'); tubeFill.addColorStop(0.35, '#4a4d55'); tubeFill.addColorStop(1, '#121316');
+      box(g, -13, -26, 26, 27, [3, 3, 0, 0], tubeFill, '#6b6e76'); g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 1; for (var fin = 0; fin < 4; fin++) { g.beginPath(); g.moveTo(-12, -22 + fin * 3); g.lineTo(12, -22 + fin * 3); g.stroke(); }
+      lens(g, 0, 1, 12, 3.4, it); g.restore(); return;
+    }
+    if (B(it.t) === 'mover') {
       if (it.floor) box(g, -20, -12, 40, 12, 3, '#1f2024', '#5a5d66');
       else { clampArt(g); box(g, -18, 4, 36, 11, [0, 0, 4, 4], '#1f2024', '#5a5d66'); }
       g.strokeStyle = '#33353b'; g.lineWidth = 5; g.lineJoin = 'round';
       g.beginPath(); g.moveTo(-17, 14 * dir); g.lineTo(-17, 32 * dir); g.moveTo(17, 14 * dir); g.lineTo(17, 32 * dir); g.moveTo(-17, 15 * dir); g.lineTo(17, 15 * dir); g.stroke();
       g.translate(0, 32 * dir); g.rotate(Math.atan2(-m.dx, m.dy));
-      box(g, -13, -13, 26, 24, [8, 8, 4, 4], '#1c1d21', '#5a5d66');
-      lens(g, 0, 11, 12, 3.4, it);
+      if (it.t === 'wash') { box(g, -17, -14, 34, 25, [14, 14, 5, 5], '#1c1d21', '#5a5d66'); lens(g, 0, 11, 16, 4.6, it); }
+      else if (it.t === 'laser') { box(g, -15, -9, 30, 19, 2, '#1c1d21', '#5a5d66'); lens(g, 0, 10, 5, 2.4, it); }
+      else { box(g, -13, -13, 26, 24, [8, 8, 4, 4], '#1c1d21', '#5a5d66'); lens(g, 0, 11, 12, 3.4, it); }
     } else {
       if (it.floor) { box(g, -14, -4, 28, 4, 1, '#26272b', '#5a5d66'); }
       else { g.save(); g.scale(0.8, 0.8); clampArt(g); g.restore(); }
@@ -311,7 +355,8 @@
         lens(g, 0, 0, 11, 11, it);
       } else {
         g.rotate(Math.atan2(-m.dx, m.dy));
-        box(g, -13, -12, 26, 25, [6, 6, 2, 2], '#1c1d21', '#5a5d66');
+        if (it.t === 'spot') { box(g, -9, -24, 18, 26, [4, 4, 0, 0], '#1c1d21', '#5a5d66'); box(g, -11, 0, 22, 13, 1, '#26272b', '#5a5d66'); }
+        else box(g, -13, -12, 26, 25, [6, 6, 2, 2], '#1c1d21', '#5a5d66');
         lens(g, 0, 13, 12, 3.6, it);
       }
     }
@@ -335,7 +380,7 @@
     if (store.key !== key || store.of !== photo) {
       var a = layer(store, 'scene', w, h), b = layer(store, 'only', w, h); store.key = key; store.of = photo;
       a.g.drawImage(photo, 0, 0, w, h); [a.g, b.g].forEach(function (q) { q.setTransform(k, 0, 0, k, 0, 0); drawAllGear(q); });
-      store.walls = list.some(function (i) { return i.t === 'wall'; }); if (store.walls) drawGlow(layer(store, 'glow', w, h), store, w, h, k);
+      store.walls = list.some(function (i) { return GEAR[i.t].v || GEAR[i.t].glow; }); if (store.walls) drawGlow(layer(store, 'glow', w, h), store, w, h, k);
     }
     return { c: store.scene, only: store.only, glow: store.walls ? store.glow : null };
   }
@@ -368,8 +413,9 @@
   var css = 1;                         // screen pixels per unit
   function handles(it) {
     if (it.t === 'truss') return [{ k: 'a', x: it.x1, y: it.y1 }, { k: 'b', x: it.x2, y: it.y2 }];
-    if (it.t === 'wall') { var a = (it.rot || 0) * Math.PI / 180, z = it.size * CM, wx = it.ww / 2 * z, wy = -it.hh * z; return [{ k: 'wall', x: it.x + wx * Math.cos(a) - wy * Math.sin(a), y: it.y + wx * Math.sin(a) + wy * Math.cos(a) }]; }
-    if (GEAR[it.t] || it.t === 'par' && it.face) return [];
+    if (GEAR[it.t] && GEAR[it.t].r) { var a = (it.rot || 0) * Math.PI / 180, z = it.size * CM, wx = it.ww / 2 * z, wy = -(it.hh + (GEAR[it.t].up || 0)) * z; var low = -(GEAR[it.t].up || 0) * z, spin = function (k, x, y) { return { k: k, x: it.x + x * Math.cos(a) - y * Math.sin(a), y: it.y + x * Math.sin(a) + y * Math.cos(a) }; };
+      return [spin('wall', wx, wy), spin('wallw', wx, (wy + low) / 2), spin('wallh', 0, wy)]; }
+    if (GEAR[it.t] || B(it.t) === 'par' && it.face) return [];
     var p = pivot(it), pad = 14 / css;
     return [{ k: 'aim', x: clamp(p.x + it.ax, pad, W - pad), y: clamp(p.y + it.ay, pad, H() - pad) }];
   }
@@ -381,7 +427,7 @@
       var x0 = Math.min.apply(null, X), y0 = Math.min.apply(null, Y); return [x0, y0, Math.max.apply(null, X) - x0, Math.max.apply(null, Y) - y0];
     }
     if (it.t === 'up') return [it.x - 18 * z, it.y - 20 * z, 36 * z, 22 * z];
-    var h = (it.t === 'mover' ? 58 : 48) * z, w = (it.t === 'mover' ? 44 : 38) * z;
+    var h = (B(it.t) === 'mover' ? 58 : 48) * z, w = (B(it.t) === 'mover' ? 44 : 38) * z;
     return [it.x - w / 2, it.floor ? it.y - h + 6 * z : it.y - 8 * z, w, h];
   }
   function overlay() {
@@ -453,12 +499,12 @@
   function endMark(keep) {
     if (keep) {
       look.stage = mark; mark = null;
-      last.mover.k = last.par.k = last.up.k = last.truss.k = last.gear.k = 1;
+      Object.keys(last).forEach(function (t) { last[t].k = 1; });
       look.items.forEach(function (it) {
         if (it.t === 'truss') { it.size = clamp(trueSize('truss'), 0.03, 3); return; }
-        if (it.t !== 'wall' && (GEAR[it.t] || it.t === 'up' || it.floor)) { var p = onStage(it.x, it.y); it.x = p.x; it.y = p.y; }
+        if (!floats(it.t) && !(GEAR[it.t] && GEAR[it.t].o) && (GEAR[it.t] || it.t === 'up' || it.floor)) { var p = onStage(it.x, it.y); it.x = p.x; it.y = p.y; }
         var c0 = GEAR[it.t] ? null : pivot(it); it.size = clamp(trueSize(it.t, it.y), 0.03, 3);
-        if (it.land === 'floor') { var e = onStage(c0.x + it.ax, c0.y + it.ay), c = pivot(it); it.ax = e.x - c.x; it.ay = e.y - c.y; }
+        if (it.land === 'floor' && it.t !== 'house') { var e = onStage(c0.x + it.ax, c0.y + it.ay), c = pivot(it); it.ax = e.x - c.x; it.ay = e.y - c.y; }
       });
       place(); commit(); zoomStage();
     } else { mark = null; fit(); }
@@ -559,7 +605,7 @@
   }
   function toBlob(c, type, q) { return new Promise(function (ok, no) { c.toBlob(function (b) { b ? ok(b) : no(new Error('blob')); }, type, q); }); }
   function show(l, c, b) {
-    look = l; photo = c; photoBlob = b; sel = null; mark = null; view = { z: 1, x: 0, y: 0 }; last.gear.k = 1; ['mover', 'par', 'up', 'truss'].forEach(function (t) { last[t].k = 1; }); undo = []; redo = []; before = snap();
+    look = l; photo = c; photoBlob = b; sel = null; mark = null; view = { z: 1, x: 0, y: 0 }; Object.keys(last).forEach(function (t) { last[t].k = 1; }); undo = []; redo = []; before = snap();
     $('sd-empty').hidden = true; $('sd-app').hidden = false; $('sd-name').value = look.name;
     fit(); refresh(); if (!l.stage) startMark();
   }
@@ -605,7 +651,13 @@
   function make(t, x, y) {
     var l = lastFor(t), it = { id: uid(), t: t, size: newSize(t, y) }, h = H(), st = look.stage, u = st ? perCm(floor(st).my) : 0;
     if (GEAR[t]) { it.x = x; it.y = y; it.rot = 0; if (GEAR[t].c) it.c = GEAR[t].c;
-      if (t === 'wall') { it.z = -1; it.lvl = 0.9; it.show = 'rays'; it.ww = st ? Math.round(clamp(floor(st).bw * 0.45 / (it.size * CM), 150, 1200)) : 480; it.hh = Math.round(it.ww * 9 / 16); it.y = clamp(y + it.hh * CM * it.size / 2, 10, h); }
+      var q = GEAR[t]; if (q.z) it.z = q.z; if (q.l) it.lvl = 0.9; if (q.v) it.show = q.show;
+      if (q.r) {
+        var rw = st ? floor(st).mw / (it.size * CM) : W / (it.size * CM), share = { wall: 0.4, screen: 0.26, drape: 0.9, strings: 0.9, roof: 1.12 }[t];
+        it.ww = share ? Math.round(clamp(rw * share, 120, { wall: 700, screen: 450, roof: 1600 }[t] || 3000)) : q.r[0]; it.hh = Math.round(t === 'strings' || !share ? q.r[1] : it.ww * q.r[1] / q.r[0]);
+        if (t === 'drape' || t === 'roof') it.hh = Math.round(clamp(it.hh, 200, t === 'roof' ? 800 : 480));
+      }
+      if (q.f) it.y = clamp(y + dims(it).h * CM * it.size / 2, 2, h);
       return it; }
     if (t === 'truss') { var tl = st ? clamp(floor(st).bw * 0.6, 40, W - 20) : 420; it.x1 = clamp(x - tl / 2, 5, W - tl - 5); it.x2 = it.x1 + tl; it.y1 = it.y2 = y; return it; }
     it.x = x; it.y = y; it.c = color; it.lvl = 1; it.spread = l.spread;
@@ -613,6 +665,9 @@
     it.land = 'floor'; it.floor = false; it.ax = 0; it.ay = Math.max(80, h * 0.82 - y - 30);
     if (st) { var c = pivot(it), e = onStage(x, floor(st).my); it.ax = e.x - c.x; it.ay = e.y - c.y; if (it.ay < 20 * u) { it.land = 'air'; it.ax = 0; it.ay = 200 * u; } }
     if (t === 'par') it.face = false;
+    if (t === 'house') { it.c = '#ffd9a0'; it.lvl = 0.7; it.land = 'floor'; it.ax = 0; it.ay = Math.max(40, (st ? mix(floor(st).fy, h, 0.45) : h * 0.9) - it.y); }
+    if (t === 'spot') it.c = '#f4f1e8';
+    if (t === 'laser') { it.c = '#2fbf5b'; it.land = 'air'; }
     return it;
   }
   function add(t, x, y) {
@@ -626,18 +681,23 @@
         var fl = floor(look.stage), cm = perCm(fl.my); x = fl.cx + (f - 0.5) * fl.bw;
         y = t === 'up' ? fl.by + (fl.fy - fl.by) * 0.15 : Math.max(20 * cm, fl.by - (t === 'truss' ? 520 - 70 * (n % 4) : 430) * cm);
       }
+      if (t === 'house') { x = W * (0.5 + [0, -0.18, 0.18, -0.36, 0.36][n % 5]); y = H() * (0.08 + 0.05 * (Math.floor(n / 5) % 4)); }
       if (GEAR[t]) {
         n = look.items.filter(function (i) { return GEAR[i.t] && !i.on; }).length; x = W * spots[n % spots.length]; y = H() * (0.84 - 0.03 * (n % 3));
         if (look.stage) { x = fl.cx + (spots[n % spots.length] - 0.5) * fl.bw; y = mix(fl.by, fl.fy, 0.75 - 0.25 * (n % 3)); }
+        if (GEAR[t].o) { n = look.items.filter(function (i) { return i.t === t; }).length; var cu = look.stage ? perCm(fl.fy) : CM; x = (look.stage ? fl.cx : W / 2) + [0, -1, 1, -2, 2, -3, 3, -4, 4][n % 9] * (GEAR[t].w + 2) * cu; y = Math.min(H() - 4, (look.stage ? fl.fy : H() * 0.86) + 75 * cu); }
         if (GEAR[t].g) { var open = look.items.find(function (s) { return s.t === 'gstand' && !look.items.some(function (o) { return o.on === s.id; }); }); if (open) { x = open.x; y = open.y - window.StageGear.seat * CM * open.size; } }
       }
-      if (tr && (t === 'mover' || t === 'par')) { var p = trussPoint(tr, trussInfo(tr).len * (t === 'par' ? clamp(f + 0.075, 0, 1) : f)); x = p.x; y = p.y; }
+      if (GEAR[t] && floats(t)) {      // hung things: screens in the middle, speakers at the sides
+        n = look.items.filter(function (i) { return i.t === t; }).length; var st = look.stage, up = st ? perCm(fl.by) : 0.6, bw = st ? fl.bw : W * 0.8, mx = st ? fl.cx : W / 2, by = st ? fl.by : H() * 0.72;
+        x = mx + bw * (t === 'screen' ? [-0.36, 0.36, 0][n % 3] : t === 'array' ? [-0.56, 0.56, 0][n % 3] : t === 'wall' || t === 'drape' || t === 'strings' ? 0 : spots[n % spots.length] - 0.5); y = by - ({ wall: 270, screen: 300, drape: 235, strings: 430, array: 420, projector: 480 }[t] || 330) * up; y = Math.max(10, y);
+      }
+      if (tr && clips(t) && t !== 'array') { var used = look.items.filter(function (i) { return i.on === tr.id; }).length, p = trussPoint(tr, trussInfo(tr).len * [0.5, 0.26, 0.74, 0.08, 0.92, 0.38, 0.62, 0.17, 0.83, 0.32, 0.68, 0.44, 0.56, 0.02, 0.98][used % 15]); x = p.x; y = p.y; }
     }
-    if (t === 'wall') { if (y == null || add.tap) { y = look.stage ? fl.by - (70 + fl.bw * 0.45 / perCm(fl.by) * 9 / 32) * perCm(fl.by) : H() * 0.42; x = look.stage ? fl.cx : W / 2; } }
-    else if (look.stage && (GEAR[t] || t === 'up')) { var sp = onStage(x, y); if (!(GEAR[t] && GEAR[t].g)) { x = sp.x; y = sp.y; } }
+    if (!floats(t) && !(GEAR[t] && GEAR[t].o) && look.stage && (GEAR[t] || t === 'up')) { var sp = onStage(x, y); if (!(GEAR[t] && GEAR[t].g)) { x = sp.x; y = sp.y; } }
     var it = make(t, clamp(x, 0, W), clamp(y, 0, H()));
     if (t === 'truss') look.items.unshift(it); else look.items.push(it);
-    attach(it); sel = it.id; commit();
+    attach(it); if (!add.tap) pickUp(it); sel = it.id; commit();
   }
   function moveBy(it, o, dx, dy) {
     if (it.t === 'truss') {
@@ -645,7 +705,7 @@
       it.x1 = o.x1 + dx; it.x2 = o.x2 + dx; it.y1 = o.y1 + dy; it.y2 = o.y2 + dy; place(); return;
     }
     it.x = clamp(o.x + dx, 0, W); it.y = clamp(o.y + dy, 0, H());
-    if (look.stage && GEAR[it.t] && it.t !== 'wall') it.size = clamp(o.size * perCm(it.y) / perCm(o.y), 0.03, 3);   // farther back looks smaller
+    if (look.stage && GEAR[it.t] && !floats(it.t)) it.size = clamp(o.size * perCm(it.y) / perCm(o.y), 0.03, 3);   // farther back looks smaller
     attach(it); place();
   }
   function copyOf(it, map) {           // truss brings its lights along, a guitar stand its guitar
@@ -689,6 +749,7 @@
     flip: function (it) { it.flip = !it.flip; },
     front: function (it) { if (GEAR[it.t]) { setZ(it, 1); return; } look.items.splice(look.items.indexOf(it), 1); look.items.push(it); },
     back: function (it) { if (GEAR[it.t]) { setZ(it, -1); return; } look.items.splice(look.items.indexOf(it), 1); look.items.unshift(it); },
+    down: function (it) { it.ay = Math.max(Math.hypot(it.ax, it.ay) * (it.ay > 0 ? 0 : 1), Math.abs(it.ay), 20 * it.size); it.ax = 0; },
     turn: function (it) {
       var mx = (it.x1 + it.x2) / 2, my = (it.y1 + it.y2) / 2, dx = (it.x2 - it.x1) / 2, dy = (it.y2 - it.y1) / 2;
       if (Math.abs(dx) > H() / 2) dx = H() / 2 * Math.sign(dx);
@@ -772,9 +833,9 @@
     if (drag.k === 'move') { cv.style.cursor = 'grabbing'; moveBy(it, drag.o, dx, dy); }
     else {
       p.x = clamp(p.x, 0, W); p.y = clamp(p.y, 0, H());
-      if (drag.k === 'wall') {         // drag the corner: any width and height
+      if (drag.k.slice(0, 4) === 'wall') {   // corner: both ways; side: width only; top: height only
         var ra = -(it.rot || 0) * Math.PI / 180, ux = p.x - it.x, uy = p.y - it.y, zc = it.size * CM;
-        it.ww = Math.round(clamp((ux * Math.cos(ra) - uy * Math.sin(ra)) * 2 / zc, 60, 3000)); it.hh = Math.round(clamp(-(ux * Math.sin(ra) + uy * Math.cos(ra)) / zc, 40, 1500));
+        if (drag.k !== 'wallh') it.ww = Math.round(clamp((ux * Math.cos(ra) - uy * Math.sin(ra)) * 2 / zc, 60, 3000)); if (drag.k !== 'wallw') it.hh = Math.round(clamp(-(ux * Math.sin(ra) + uy * Math.cos(ra)) / zc - (GEAR[it.t].up || 0), 15, 1500));
       } else if (drag.k === 'aim') {
         var c = pivot(it), ax = p.x - c.x, ay = p.y - c.y;
         if (it.t === 'up') ay = Math.min(ay, -20 * it.size);
@@ -790,14 +851,14 @@
   function endDrag(e) {
     markDrag = pan = null;
     if (!drag || e.pointerId !== drag.id) return;
-    if (e.type === 'pointercancel') { Object.assign(drag.it, drag.o); place(); draw(); } else if (drag.go) commit();
+    if (e.type === 'pointercancel') { Object.assign(drag.it, drag.o); place(); draw(); } else if (drag.go) { pickUp(drag.it); commit(); }
     drag = null; cv.style.cursor = 'default';
   }
   cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
 
   Object.keys(GEAR).forEach(function (k) {
     var b = document.createElement('button'), c = newCanvas(240, 180); b.type = 'button'; b.setAttribute('data-add', k); c.setAttribute('aria-hidden', 'true');
-    b.append(c, GEAR[k].n); $('sd-gear').appendChild(b);
+    b.append(c, GEAR[k].n); $('sd-' + GEAR[k].tray).appendChild(b);
   });
   document.querySelectorAll('[data-tray]').forEach(function (b) {
     b.onclick = function () { document.querySelectorAll('[data-tray]').forEach(function (o) { var on = o === b; o.setAttribute('aria-pressed', on); $(o.dataset.tray).hidden = !on; }); };
@@ -837,7 +898,7 @@
     var d = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
     if (d) {
       e.preventDefault(); var n = (e.shiftKey ? 20 : 4) / view.z;
-      if (it.on && GEAR[it.t]) { it = byId(it.on); }
+      if (it.on && byId(it.on).t === 'gstand') it = byId(it.on);
       if (it.on) { var i = trussInfo(byId(it.on)); it.u += (d[0] * i.ux + d[1] * i.uy) * n; place(); } else moveBy(it, JSON.parse(JSON.stringify(it)), d[0] * n, d[1] * n);
       commit();
     }
@@ -865,13 +926,15 @@
   $('sd-pick').addEventListener('input', function (e) { setColor(e.target.value); });
   $('sd-pick').addEventListener('change', commit);
   function markColors() {
-    var c = (S().c || color).toLowerCase(), known = false, set = GEAR[S().t] ? 'gear' : 'light';
+    var c = (S().c || color).toLowerCase(), known = false, set = GEAR[S().t] && !GEAR[S().t].l ? 'gear' : 'light';
     document.querySelectorAll('.sd-sw[data-c]').forEach(function (b) { b.hidden = b.dataset.set !== set; var on = !b.hidden && b.dataset.c === c; known = known || on; b.setAttribute('aria-pressed', on); });
     $('sd-custom').classList.toggle('on', !known); $('sd-pick').value = c;
   }
   document.querySelectorAll('.sd-seg[data-k] button').forEach(function (b) {
     b.onclick = function () {
       var it = byId(sel); if (!it) return; var k = b.parentNode.dataset.k, v = b.dataset.v;
+      if (k === 'fit') it.fit = v;
+      if (k === 'lens') { it.spread = Math.tan(v * Math.PI / 360); last.house.spread = it.spread; }
       if (k === 'show') it.show = v;
       if (k === 'land') it.land = v;
       if (k === 'face') it.face = v === '1';
@@ -884,21 +947,26 @@
     };
   });
   document.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () { run(b.dataset.act); }; });
+  function feet(id, key, lo, hi) {
+    $(id).addEventListener('change', function () { var it = byId(sel), v = parseFloat(this.value); if (it && GEAR[it.t] && GEAR[it.t].r && v > 0) { it[key] = clamp(v * 30.48, lo, hi); commit(); } refresh(); });
+  }
+  feet('sd-ww', 'ww', 20, 3000); feet('sd-hh', 'hh', 10, 1500);
   $('sd-rot').addEventListener('input', function () { S().rot = +this.value; $('sd-rot-v').textContent = this.value + '°'; draw(); });
   $('sd-rot').addEventListener('change', commit);
   function seg(k, v) { document.querySelectorAll('.sd-seg[data-k="' + k + '"] button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === String(v)); }); }
   function hide(id, h) { $(id).hidden = h; }
   function refresh() {
     if (!look) return;
-    var it = byId(sel), stuff = it && GEAR[it.t], light = it && it.t !== 'truss' && !stuff, rig = it && (it.t === 'mover' || it.t === 'par');
+    var it = byId(sel), stuff = it && GEAR[it.t], light = it && it.t !== 'truss' && !stuff, rig = it && (B(it.t) === 'mover' || B(it.t) === 'par');
     hide('sd-one', !it); hide('sd-tip', !!it || !!mark); hide('sd-mark', !mark); hide('sd-roombox', !!mark); hide('sd-listbox', !!mark); hide('sd-trays', !!mark); $('sd-grid').classList.toggle('marking', !!mark);
     $('sd-png').disabled = $('sd-move').disabled = !!mark; $('sd-mark-no').textContent = look.stage ? 'Cancel' : 'Skip for now'; if (mark) $('sd-ph').value = mark.ph / H() * 100;
     if (it) {
       $('sd-kind').textContent = NAMES[it.t];
-      hide('sd-c-color', !it.c); hide('sd-c-dep', !look.stage); if (look.stage) showDep(); hide('sd-c-rot', !stuff); hide('sd-flip', !stuff || it.t === 'wall'); hide('sd-c-lvl', it.lvl == null); hide('sd-c-show', it.t !== 'wall'); hide('sd-c-spread', !light || it.face); hide('sd-c-land', !rig || it.face); hide('sd-c-face', it.t !== 'par'); hide('sd-c-floor', !rig); hide('sd-turn', it.t !== 'truss');
-      $('sd-hint').textContent = it.t === 'wall' ? 'Drag the orange corner to make it any width and height.' : stuff ? (stuff.g ? (it.on ? 'On its stand. Drag it off to move it by itself, or drag the stand to move both.' : 'Drop it on a guitar stand and it sits there.') : it.t === 'gstand' ? 'Drop a guitar here and it moves with the stand.' : 'Lower on the photo puts it closer to the front.') : it.t === 'truss' ? 'Drag an orange end to stretch or tilt it. Lights dropped on it clamp on and move with it.' : it.face ? 'This par shines straight at the crowd.' : it.t === 'up' ? 'Drag the orange dot to set how high it washes.' : 'Drag the orange dot to aim it.';
+      hide('sd-c-color', !it.c); hide('sd-c-dep', !look.stage); if (look.stage) showDep(); hide('sd-c-rot', !stuff); hide('sd-flip', !stuff || !!stuff.v || !!stuff.l); hide('sd-c-lvl', it.lvl == null); hide('sd-c-dims', !stuff || !stuff.r); if (stuff && stuff.r) { $('sd-ww').value = +(it.ww / 30.48).toFixed(1); $('sd-hh').value = +(it.hh / 30.48).toFixed(1); }
+      hide('sd-c-show', !stuff || !stuff.v); hide('sd-c-spread', !light || it.face); hide('sd-c-land', !rig || it.face || it.t === 'house' || it.t === 'laser'); hide('sd-c-lens', it.t !== 'house'); if (it.t === 'house') seg('lens', [25, 35, 45, 60].find(function (d) { return Math.abs(Math.tan(d * Math.PI / 360) - it.spread) < 0.012; })); hide('sd-down', !rig || !!it.face || !!it.floor); hide('sd-c-face', it.t !== 'par'); hide('sd-c-floor', !rig || it.t === 'house'); hide('sd-turn', it.t !== 'truss');
+      $('sd-hint').textContent = stuff && stuff.r ? 'Drag the side or top dot to stretch it one way, or the corner for both.' : stuff && stuff.clip ? 'Drop it on a truss and it hangs there, or put it anywhere.' : it.t === 'house' ? 'Lights the seats. For the whole room at once, use Room lights below.' : stuff ? (stuff.g ? (it.on ? 'On its stand. Drag it off to move it by itself, or drag the stand to move both.' : 'Drop it on a guitar stand and it sits there.') : it.t === 'gstand' ? 'Drop a guitar here and it moves with the stand.' : 'Lower on the photo puts it closer to the front.') : it.t === 'truss' ? 'Drag an orange end to stretch or tilt it. Lights dropped on it clamp on and move with it.' : it.face ? 'This par shines straight at the crowd.' : it.t === 'up' ? 'Drag the orange dot to set how high it washes.' : 'Drag the orange dot to aim it.';
       $('sd-match').textContent = stuff ? 'Make all stage gear this scale' : 'Make all ' + PLURAL[it.t] + ' match'; hide('sd-match', look.items.filter(function (o) { return stuff ? GEAR[o.t] : o.t === it.t; }).length < 2);
-      showSize(); if (it.lvl != null) showLvl(); if (it.t === 'wall') { seg('show', it.show); hide('sd-c-pic', it.show !== 'pic'); } if (it.c) markColors(); if (stuff) { $('sd-rot').value = it.rot || 0; $('sd-rot-v').textContent = (it.rot || 0) + '°'; }
+      showSize(); if (it.lvl != null) showLvl(); if (stuff && stuff.v) { seg('show', it.show); seg('fit', it.fit || 'fill'); hide('sd-c-fit', it.show !== 'pic'); hide('sd-c-pic', it.show !== 'pic'); } if (it.c) markColors(); if (stuff) { $('sd-rot').value = it.rot || 0; $('sd-rot-v').textContent = (it.rot || 0) + '°'; }
       if (light) { showSpread(); seg('land', it.land); seg('face', it.face ? 1 : 0); seg('floor', it.floor ? 1 : 0); }
     }
     showRoom(); showHaze();
@@ -920,7 +988,7 @@
   $('sd-move').onclick = function () { moving = !moving; t0 = 0; this.setAttribute('aria-pressed', moving); this.textContent = moving ? 'Stop movers' : 'Move the movers'; draw(); };
   $('sd-name').addEventListener('input', function () { look.name = this.value.slice(0, 60) || 'My stage'; save(); });
   function wallPicture(f) {
-    var it = byId(sel); if (!f || !it || it.t !== 'wall') return;
+    var it = byId(sel); if (!f || !it || !GEAR[it.t] || !GEAR[it.t].v) return;
     readPhoto(f).then(function (c) {
       var k = Math.min(1, 1280 / Math.max(c.width, c.height)), o = newCanvas(c.width * k, c.height * k), id = uid(); o.getContext('2d').drawImage(c, 0, 0, o.width, o.height);
       look.pics = look.pics || {}; look.pics[id] = o.toDataURL('image/jpeg', 0.85); it.pic = id; it.show = 'pic'; commit();
@@ -947,7 +1015,11 @@
       if (GEAR[i.t]) {
         o.x = num(i.x, 0, W, 600); o.y = num(i.y, 0, h, h * 0.8); o.rot = num(i.rot, -90, 90, 0); o.flip = !!i.flip; o.z = num(i.z, -999, 999, 0);
         if (GEAR[i.t].c) o.c = /^#[0-9a-f]{6}$/i.test(i.c) ? i.c : GEAR[i.t].c;
-        if (i.t === 'wall') { o.ww = num(i.ww, 60, 3000, 480); o.hh = num(i.hh, 40, 1500, 270); o.lvl = num(i.lvl, 0, 1, 0.9); o.show = ['glow', 'rays', 'hills', 'pic'].indexOf(i.show) < 0 ? 'rays' : i.show; if (typeof i.pic === 'string' && /^[a-z0-9]+$/.test(i.pic)) o.pic = i.pic; }
+        var q = GEAR[i.t]; if (typeof i.dep === 'number') o.dep = num(i.dep, 0, 1, 0.5);
+        if (q.r) { o.ww = num(i.ww, 20, 3000, q.r[0]); o.hh = num(i.hh, 10, 1500, q.r[1]); }
+        if (q.l) o.lvl = num(i.lvl, 0, 1, 0.9);
+        if (q.v) { o.show = ['glow', 'rays', 'hills', 'pic'].indexOf(i.show) < 0 ? q.show : i.show; if (typeof i.pic === 'string' && /^[a-z0-9]+$/.test(i.pic)) o.pic = i.pic; if (i.fit === 'stretch') o.fit = 'stretch'; }
+        if (q.clip && i.on != null) { o.on = String(i.on); o.u = num(i.u, 0, 5000, 0); }
         if (GEAR[i.t].g && i.on != null) o.on = String(i.on);
         return o;
       }
@@ -956,11 +1028,11 @@
       o.x = num(i.x, 0, W, 600); o.y = num(i.y, 0, h, 100); o.c = /^#[0-9a-f]{6}$/i.test(i.c) ? i.c : COLORS[1][1]; o.lvl = num(i.lvl, 0, 1, 1); o.spread = num(i.spread, 0.03, 0.8, 0.2);
       o.ax = num(i.ax, -3000, 3000, 0); o.ay = num(i.ay, -3000, 3000, i.t === 'up' ? -250 : 250);
       if (i.t !== 'up') { o.floor = !!i.floor; o.land = ['floor', 'wall', 'air'].indexOf(i.land) < 0 ? 'floor' : i.land; }
-      if (i.t === 'par') o.face = !!i.face;
+      if (B(i.t) === 'par') o.face = !!i.face;
       if (i.on != null) { o.on = String(i.on); o.u = num(i.u, 0, 5000, 0); }
       return o;
     });
-    out.forEach(function (o) { if (o.on) { var t = ids[o.on]; if (t && t.t === (GEAR[o.t] ? 'gstand' : 'truss')) o.on = t.id; else { delete o.on; delete o.u; } } });
+    out.forEach(function (o) { if (o.on) { var t = ids[o.on]; if (t && t.t === (GEAR[o.t] && GEAR[o.t].g ? 'gstand' : 'truss')) o.on = t.id; else { delete o.on; delete o.u; } } });
     return out;
   }
   function cleanStage(t, w, h) {
@@ -1023,11 +1095,16 @@
   document.addEventListener('dragover', function (e) { e.preventDefault(); });
   document.addEventListener('drop', function (e) { e.preventDefault(); var f = e.dataTransfer.files[0]; if (f) /\.json$/i.test(f.name) ? openFile(f) : newFromFile(f); });
 
+  function demo2(d, t) { d.t = t; return d; }
   // little pictures on the parts tray, drawn with the real parts
   document.querySelectorAll('[data-add] canvas').forEach(function (c) {
     var g = c.getContext('2d'), t = c.parentNode.getAttribute('data-add'), k = c.width / 120;
-    if (GEAR[t]) { var q = GEAR[t], z = Math.min(104 / q.w, 82 / q.h); g.scale(k, k); g.translate(60 - (q.x || 0) * z, 86); g.scale(z, z); q.d(g, q.c); if (t === 'wall') window.StageGear.wallFace(g, { ww: 160, hh: 90, c: '#3d7be0', lvl: 1, show: 'rays' }); return; }
-    var it = t === 'truss' ? { t: t, size: 0.9, x1: 8, y1: 45, x2: 112, y2: 45 } : { t: t, size: 1, x: 60, y: t === 'up' ? 84 : 16, c: { mover: '#3d9bff', par: '#f0a020', up: '#a35cff' }[t], lvl: 1, spread: t === 'mover' ? 0.35 : 0.42, land: 'air', ax: t === 'mover' ? -20 : 0, ay: t === 'up' ? -80 : 56 };
+    if (GEAR[t]) { var q = GEAR[t], z = Math.min(104 / q.w, 82 / q.h); g.scale(k, k); g.translate(60 - (q.x || 0) * z, 86); g.scale(z, z); q.d(g, q.c);
+      var demo = { ww: 160, hh: t === 'tv' ? 70 : t === 'screen' ? 100 : t === 'strings' ? 60 : 90, c: q.c || '#3d9bff', lvl: 1, show: q.show, size: 1 / CM, x: 0, y: 0 }; if (t === 'tv') demo.ww = 124;
+      if (q.v) { g.translate(0, -(q.up || 0)); window.StageGear.wallFace(g, demo); }
+      if (q.glow) { q.glow(g, demo); g.globalCompositeOperation = 'lighter'; light(demo2(demo, t), newCanvas(1, 1).getContext('2d'), g, null); }
+      return; }
+    var it = t === 'truss' ? { t: t, size: 0.9, x1: 8, y1: 45, x2: 112, y2: 45 } : { t: t, size: 1, x: 60, y: t === 'up' ? 84 : 16, c: { mover: '#3d9bff', par: '#f0a020', up: '#a35cff', wash: '#ff4fa3', spot: '#f4f1e8', house: '#ffd9a0', laser: '#2fbf5b' }[t], lvl: 1, spread: t === 'laser' ? 0.7 : t === 'spot' ? 0.2 : t === 'wash' ? 0.6 : B(t) === 'mover' ? 0.35 : 0.42, land: 'air', ax: B(t) === 'mover' ? -20 : 0, ay: t === 'up' ? -80 : 56 };
     g.scale(k, k); gear(g, it, null); g.globalCompositeOperation = 'lighter'; light(it, newCanvas(1, 1).getContext('2d'), g, null); if (t === 'up') light(it, g, newCanvas(1, 1).getContext('2d'), null);
   });
 
