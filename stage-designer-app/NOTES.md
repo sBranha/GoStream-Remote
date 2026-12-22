@@ -6,3 +6,4 @@ Stage Designer as a program for Windows and Mac. Same tool as the website, and i
 - Pictures and videos on the video wall
 - Gear list and one-page light plot to print or save as PDF
 - Share a look with a link
+
