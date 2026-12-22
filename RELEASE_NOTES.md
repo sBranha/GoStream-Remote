@@ -1,4 +1,9 @@
-GoStream Remote 1.9.0
+GoStream Remote 1.9.1
+
+**What's new in 1.9.1**
+
+- **Fade to black takes the sound with it.** "FTB fades sound" now starts out on: the sound slides down with the picture, and comes back to where it was when you come back from black. If you'd rather fade only the picture, tap that button once to turn it off. If you already set it yourself, it stays how you left it.
+- A tip link at the bottom of Layout, if this helps your production.
 
 **What's new in 1.9.0**
 

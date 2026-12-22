@@ -972,7 +972,7 @@ function pTransBar(){const s=sw.s;
 // sound down over the FTB time, and back to where it was when the picture comes back. Only the booth computer does
 // it, so screens never fight over the faders. Main sound = the channel named PGM / Program / Master if the switcher
 // lists one, otherwise every channel in the audio mixer (each goes back to its own level).
-const ftbSoundOn=()=>{const sh=load(lkey(),{});return !!(sh.ftbSound!==undefined?sh.ftbSound:L.ftbSound)};
+const ftbSoundOn=()=>{const sh=load(lkey(),{});return !!(sh.ftbSound!==undefined?sh.ftbSound:L.ftbSound!==undefined?L.ftbSound:true)};   // on unless someone turned it off
 function ftbAfvBtn(){const on=ftbSoundOn();return `<button class="ftbafv ${on?'on-green':''}" data-act="ftbafv" aria-pressed="${on}" title="When on, Fade to black also fades the sound down, and coming back brings it back up">🔊 FTB fades sound: ${on?'On':'Off'}</button>`}
 function ftbRateSec(){if(!sw)return 1;const it=mItems().find(x=>x.id==='ftbRate');const v=it?+mGetVals(it)[0]:NaN;return v>=0.2&&v<=10?v:1}
 function ftbSoundChans(){if(!sw||!sw.s.audio)return [];const names=sw.m.audio||[],all=sw.s.audio.map((_,k)=>k);
@@ -1959,7 +1959,8 @@ function renderDrawer(){const d=$('drawer');if(!drawerOpen||!sw){d.innerHTML='';
  <p class="hint">Names like “Pulpit cam” show on the buttons; the input number stays small above.</p>
  ${GSAPP&&GSAPP.checkUpdate?`<h3>UPDATES</h3><div class="opt"><span>This app: ${esc(updNow.current||'')}</span><button data-act="updcheck" ${updNow.state==='checking'||updNow.state==='downloading'?'disabled':''}>Check for updates</button></div>
  <p class="hint">${esc(updText())} New versions download by themselves; nothing restarts until you press <b>Restart and update</b>. Phones and other computers get the new screens from this computer automatically.</p>`:''}
- <button data-act="reset" class="ftb">Reset this layout</button></aside>`}
+ <button data-act="reset" class="ftb">Reset this layout</button>
+ <p class="hint" style="margin:14px 0 0">If this helps your production and you'd like to leave a tip, <a href="https://techboothapps.com/tip" target="_blank" rel="noopener" style="color:inherit;font-weight:700">here's how</a>.</p></aside>`}
 
 /* ---------- Updates (desktop app): a bar under the top bar when a new version is ready ---------- */
 let updNow={},updLater='';

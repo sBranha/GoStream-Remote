@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.1
+- Fade to black fades the sound too unless you turn it off (the "FTB fades sound" button now starts out on).
+- A tip link at the bottom of Layout.
+
 ## 1.9.0
 - Public release of everything from the 1.7.1 to 1.8.26 test builds: Graphics, the rebuilt Follow a person, the new Recordings browser, camera order and undo, and addresses kept off phones.
 
