@@ -74,7 +74,7 @@
           <div class="sd-row"><span class="sd-row" id="sd-seat-nav" role="group" aria-label="Move to another seat"><button class="sd-b" type="button" id="sd-seat-f">Closer</button><button class="sd-b" type="button" id="sd-seat-k">Farther back</button><button class="sd-b" type="button" id="sd-seat-l">Left</button><button class="sd-b" type="button" id="sd-seat-r">Right</button></span><button class="sd-b" type="button" id="sd-seat-again">Pick another seat</button><button class="sd-b" type="button" id="sd-seat-cols">Mark columns</button><button class="sd-b main" type="button" id="sd-seat-x">Leave seat view</button></div>
         </div>
         <div class="sd-scenebar" id="sd-scenebar">
-          <div class="sd-scenerow"><b>Scenes</b><div id="sd-scenes" role="group" aria-label="Scenes"></div><button class="sd-b" type="button" id="sd-scene-add">+ Add scene</button></div>
+          <div class="sd-scenerow"><b>Scenes</b><div id="sd-scenes" role="group" aria-label="Scenes"></div><button class="sd-b" type="button" id="sd-cmp-b" hidden>Compare two</button><button class="sd-b" type="button" id="sd-scene-add">+ Add scene</button></div>
           <p id="sd-scene-hint">Save different lighting for the same stage, like Walk-in and Worship, then tap to fade between them.</p>
           <div class="sd-scenerow" id="sd-scene-edit" hidden><input id="sd-scene-name" maxlength="30" aria-label="Name of this scene"><label><span>Fade</span><select id="sd-fade"><option value="0">Snap</option><option value="1">1 second</option><option value="2">2 seconds</option><option value="5">5 seconds</option></select></label><button class="sd-b del" type="button" id="sd-scene-del">Delete scene</button></div>
         </div></div>
@@ -149,7 +149,7 @@
         <div class="sd-box" id="sd-listbox"><h2>In this look</h2><p id="sd-count"></p><div class="sd-list" id="sd-list"></div></div>
       </div>
     </div>
-    <p class="sd-foot">Looks save on this computer only. Your photo goes online only if you press Share and make a link. To move a look to another computer, open My looks and save a design file. The light on the photo is an estimate for planning, not a measurement.<span class="sd-get"> Prefer to work offline? <a href="/lighting">Download it for Windows or Mac.</a></span></p>
+    <p class="sd-foot">Looks save on this computer only. Your photo goes online only if you press Share and make a link. To move a look to another computer, open My looks and save a design file. The light on the photo is an estimate for planning, not a measurement.<span class="sd-get"> Prefer to work offline? <a href="/lighting">Download it for Windows or Mac.</a></span> If this helps your production and you'd like to leave a tip, <a class="textlink" id="sd-tip-a" href="/tip">here's how</a>.</p>
   </div>
 </div>
 
@@ -162,6 +162,13 @@
     <button class="sd-b" type="button" id="sd-copy">Copy the open look</button>
     <button class="sd-b" type="button" id="sd-export">Save design file</button>
     <label class="sd-b">Open design file<input type="file" id="sd-open2" accept=".stagelook,.json,application/json"></label>
+  </div>
+</dialog>
+<dialog class="sd-dlg" id="sd-cmp" aria-labelledby="sd-cmp-h">
+  <div class="sd-row"><h2 id="sd-cmp-h">Compare two scenes</h2><button class="sd-b main" type="button" id="sd-cmp-png">Save both as a picture</button><button class="sd-b" type="button" id="sd-cmp-x" autofocus>Close</button></div>
+  <div class="sd-pair" id="sd-pair">
+    <div class="sd-half"><canvas id="sd-cmp-ca" role="img"></canvas><div class="sd-row"><select id="sd-cmp-sa" aria-label="First scene"></select><button class="sd-b" type="button" id="sd-cmp-ga">Open this one</button></div></div>
+    <div class="sd-half"><canvas id="sd-cmp-cb" role="img"></canvas><div class="sd-row"><select id="sd-cmp-sb" aria-label="Second scene"></select><button class="sd-b" type="button" id="sd-cmp-gb">Open this one</button></div></div>
   </div>
 </dialog>
 <dialog class="sd-dlg" id="sd-share" aria-labelledby="sd-share-h">
@@ -179,7 +186,7 @@
 
 <footer><div class="wrap">
   <span>Tech Booth Apps · free apps for live production and church tech booths</span>
-  <span><a href="/switchers">Switchers</a> · <a href="/lighting">Lighting</a> · <a href="/sound">Sound</a> · <a href="/contact">Contact</a> · <a href="/tip">Tips</a></span>
+  <span><a href="/switchers">Switchers</a> · <a href="/lighting">Lighting</a> · <a href="/sound">Sound</a> · <a href="/contact">Contact</a> · <a href="/tip">Tip</a></span>
 </div></footer>
 
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>

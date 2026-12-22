@@ -1312,7 +1312,7 @@
   });
 
   document.addEventListener('keydown', function (e) {
-    if (!look || mark || $('sd-looks').open || $('sd-paper').open || $('sd-share').open || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range') return;
+    if (!look || mark || $('sd-looks').open || $('sd-paper').open || $('sd-share').open || $('sd-cmp').open || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range') return;
     var mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (seat || picking) {
       if (k === 'escape') { e.preventDefault(); leaveSeat(); return; }
@@ -1426,9 +1426,50 @@
       var b = document.createElement('button'), im = new Image(), t = document.createElement('span'); b.type = 'button'; b.dataset.scene = q.id; b.setAttribute('aria-pressed', q.id === look.scene); im.alt = ''; im.src = look.sceneThumbs && look.sceneThumbs[q.id] || 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=';
       t.textContent = q.name; b.title = i < 9 ? 'Key ' + (i + 1) : ''; b.append(im, t); b.onclick = function () { goScene(q.id); }; box.append(b); if (was === q.id) b.focus({ preventScroll: true });
     });
-    hide('sd-scene-edit', !now); hide('sd-scene-hint', !!list.length); if (now && document.activeElement !== $('sd-scene-name')) $('sd-scene-name').value = now.name;
+    hide('sd-cmp-b', list.length < 2); hide('sd-scene-edit', !now); hide('sd-scene-hint', !!list.length); if (now && document.activeElement !== $('sd-scene-name')) $('sd-scene-name').value = now.name;
     $('sd-fade').value = look.fadeT == null ? 2 : look.fadeT; hide('sd-scenebar', !!mark);
   }
+  /* ---------- two scenes next to each other. Each side is drawn from a copy, so nothing in the look changes. ---------- */
+  var cmpSide = { a: {}, b: {} };
+  function drawAs(id, g, w, h, store) {
+    var L = look, F = fade, q = L.scenes.find(function (o) { return o.id === id; }); if (!q) return; fade = null;
+    try {
+      look = Object.assign({}, L, { items: JSON.parse(JSON.stringify(L.items)), groups: JSON.parse(JSON.stringify(L.groups || {})), scene: id }); applyScene(q);
+      if (seat) composeSeat(g, w, h, store, null); else compose(g, w, h, store, null);
+    } finally { look = L; fade = F; }
+  }
+  function cmpFit() {                  // next to each other, or one over the other on a phone held upright
+    var r = look.w / look.h, W0 = window.innerWidth - 58, H0 = window.innerHeight - 100, up = window.innerWidth < window.innerHeight && window.innerWidth < 1000;
+    $('sd-pair').classList.toggle('tall', up); $('sd-pair').style.setProperty('--pw', Math.floor(up ? W0 : Math.max(240, Math.min((W0 - 14) / 2, (H0 - 60) * r))) + 'px');
+  }
+  function cmpDraw(k) {
+    var c = $('sd-cmp-c' + k), id = $('sd-cmp-s' + k).value, q = look.scenes.find(function (o) { return o.id === id; }), w = Math.round(Math.min(1600, Math.max(320, c.clientWidth) * Math.min(window.devicePixelRatio || 1, 2))), h = Math.round(w * look.h / look.w);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } if (!q) return;
+    drawAs(id, c.getContext('2d'), w, h, cmpSide[k]); c.setAttribute('aria-label', 'The stage in the scene ' + q.name);
+    $('sd-cmp-g' + k).disabled = id === look.scene; $('sd-cmp-g' + k).textContent = id === look.scene ? 'Open now' : 'Open this one';
+  }
+  function openCompare() {
+    if (!look || mark || (look.scenes || []).length < 2) return; capture(); var at = Math.max(0, look.scenes.findIndex(function (q) { return q.id === look.scene; })), other = look.scenes[at + 1] ? at + 1 : at - 1;
+    ['a', 'b'].forEach(function (k) { var s = $('sd-cmp-s' + k); s.textContent = ''; look.scenes.forEach(function (q) { s.add(new Option(q.name, q.id)); }); });
+    $('sd-cmp-sa').value = look.scenes[Math.min(at, other)].id; $('sd-cmp-sb').value = look.scenes[Math.max(at, other)].id;
+    $('sd-cmp').showModal(); cmpFit(); cmpDraw('a'); cmpDraw('b');
+  }
+  $('sd-cmp-b').onclick = openCompare; $('sd-cmp-x').onclick = function () { $('sd-cmp').close(); };
+  $('sd-cmp').addEventListener('close', function () { cmpSide = { a: {}, b: {} }; draw(); });
+  ['a', 'b'].forEach(function (k) {
+    $('sd-cmp-s' + k).addEventListener('change', function () { cmpDraw(k); });
+    $('sd-cmp-g' + k).onclick = function () { var id = $('sd-cmp-s' + k).value; $('sd-cmp').close(); goScene(id); };
+  });
+  var cmpT = null; window.addEventListener('resize', function () { if (!$('sd-cmp').open) return; clearTimeout(cmpT); cmpT = setTimeout(function () { if ($('sd-cmp').open) { cmpFit(); cmpDraw('a'); cmpDraw('b'); } }, 150); });
+  $('sd-cmp-png').onclick = function () {
+    var w = 1600, h = Math.round(w * look.h / look.w), gap = 24, bar = 84, c = newCanvas(w * 2 + gap * 3, h + gap + bar), g = c.getContext('2d'), names = [];
+    g.fillStyle = '#0F1216'; g.fillRect(0, 0, c.width, c.height);
+    ['a', 'b'].forEach(function (k, i) {
+      var id = $('sd-cmp-s' + k).value, q = look.scenes.find(function (o) { return o.id === id; }), p = newCanvas(w, h), x = gap + i * (w + gap); names.push(q.name);
+      drawAs(id, p.getContext('2d'), w, h, {}); g.drawImage(p, x, gap); g.fillStyle = '#E8EAED'; g.font = '700 40px Inter, "Segoe UI", Arial, sans-serif'; g.textBaseline = 'middle'; g.fillText(q.name, x, gap + h + bar / 2, w);
+    });
+    toBlob(c, 'image/jpeg', 0.92).then(function (b) { download(b, fname(' - ' + names.join(' and ').replace(/[^\p{L}\p{N} ._-]/gu, '').trim() + '.jpg')); say(window.stageApp ? '' : 'Picture saved to your downloads.'); }).catch(function () { say('The picture could not be made. Try a smaller photo.'); });
+  };
   $('sd-scene-add').onclick = addScene; $('sd-scene-del').onclick = dropScene;
   $('sd-scene-name').addEventListener('input', function () { var q = sceneNow(); if (!q) return; q.name = this.value.slice(0, 30) || 'Scene'; var b = $('sd-scenes').querySelector('[aria-pressed="true"] span'); if (b) b.textContent = q.name; });
   $('sd-scene-name').addEventListener('change', commit);
@@ -1850,7 +1891,7 @@
   // forget videos no saved look uses any more
   tx('looks', 'readonly', function (q) { return q.getAll(); }).then(function (all) { var used = {}; all.forEach(function (l) { vidsUsed(l).forEach(function (v) { used['v' + v] = 1; }); }); return tx('photos', 'readonly', function (q) { return q.getAllKeys(); }).then(function (keys) { var old = keys.filter(function (k) { return /^v/.test(k) && !used[k]; }); if (old.length && !Object.keys(films).length) return tx('photos', 'readwrite', function (q) { old.forEach(function (k) { q.delete(k); }); }); }); }).catch(function () {});
   if (window.stageApp) {                // running as the installed program
-    document.documentElement.classList.add('sd-app'); hide('sd-paper-pdf', false); $('sd-paper-print').textContent = 'Print';
+    document.documentElement.classList.add('sd-app'); hide('sd-paper-pdf', false); $('sd-paper-print').textContent = 'Print'; $('sd-tip-a').href = window.stageApp.site + '/tip'; $('sd-tip-a').target = '_blank';
     window.sdFlush = function () { return saveT ? saveNow() : null; };
     window.stageApp.onUpdate(function (u) { hide('sd-update', u.state !== 'ready'); $('sd-update-m').textContent = 'Version ' + u.version + ' is ready.'; });
     $('sd-update-go').onclick = function () { this.disabled = true; this.textContent = 'Updating…'; window.stageApp.install(); };

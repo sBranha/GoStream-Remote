@@ -61,7 +61,7 @@ function menu() {
     { label: 'File', submenu: [{ label: 'Open a design file…', accelerator: 'CmdOrCtrl+O', click: async () => { const r = await dialog.showOpenDialog(win, { filters: [{ name: 'Stage Designer looks', extensions: ['stagelook', 'json'] }], properties: ['openFile'] }); if (!r.canceled) openLook(r.filePaths[0]); } }, { type: 'separator' }, mac ? { role: 'close' } : { role: 'quit', label: 'Exit' }] },
     ...(mac ? [{ label: 'Edit', submenu: [{ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] }] : []),
     { label: 'View', submenu: [{ role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
-    { label: 'Help', submenu: [{ label: 'Version ' + app.getVersion(), enabled: false }, { label: 'Check for a new version', click: () => updater.check(true) }, { label: 'Tech Booth Apps website', click: () => shell.openExternal(SITE) }] },
+    { label: 'Help', submenu: [{ label: 'Version ' + app.getVersion(), enabled: false }, { label: 'Check for a new version', click: () => updater.check(true) }, { label: 'Tech Booth Apps website', click: () => shell.openExternal(SITE) }, { type: 'separator' }, { label: 'Leave a tip', click: () => shell.openExternal(SITE + '/tip') }] },
   ]));
 }
 app.whenReady().then(() => {

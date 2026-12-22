@@ -144,3 +144,11 @@ dialog#sd-looks::backdrop{background:rgba(5,7,10,.72)}
 .sd-seatbar h2{font-size:18px;letter-spacing:-.01em;margin:0 0 4px}.sd-seatbar p{margin:0;font-size:15px;color:#C3C9D1}
 .sd-sitting .sd-zoom,.sd-picking .sd-zoom,.sd-showing .sd-seatbar{display:none}
 @media (max-width:900px){.sd-seatbar{margin-top:8px;padding:10px;gap:8px}.sd-seatbar h2{font-size:16px}.sd-seatbar p{font-size:14px}.sd-seatbar .sd-b{padding:0 10px;font-size:13px}}
+/* two scenes side by side */
+#sd-cmp{width:calc(100vw - 24px);max-width:none;max-height:calc(100vh - 24px);padding:16px}
+.sd-pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start;justify-items:center}.sd-half{min-width:0;width:100%;max-width:var(--pw,100%)}
+.sd-pair canvas{display:block;width:100%;height:auto;border-radius:10px;background:#000;margin-bottom:10px}
+.sd-pair .sd-row{flex-wrap:nowrap}.sd-pair select{flex:1 1 auto;min-width:0;height:42px;font:600 15px Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:0 10px}.sd-pair .sd-b{flex:none}
+.sd-pair.tall{grid-template-columns:1fr}
+@media (max-width:600px){#sd-cmp>.sd-row{flex-wrap:wrap}#sd-cmp-png{order:3;width:100%}}
+@media (max-width:600px){.sd-scenebar>.sd-scenerow:first-child{flex-wrap:wrap}.sd-scenebar #sd-scenes{flex:1 0 100%}.sd-scenebar>.sd-scenerow:first-child>.sd-b{flex:1 1 0;min-height:36px}}
