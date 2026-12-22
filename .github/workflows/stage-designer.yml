@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.v.outputs.tag }}
-      go: ${{ steps.v.outputs.go }}
+      todo: ${{ steps.v.outputs.todo }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,19 +33,20 @@ jobs:
         run: |
           V=$(node -p "require('./stage-designer-app/package.json').version"); TAG=stage-designer-v$V
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          STATE=$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null || echo none)
-          if [ "$STATE" = none ]; then gh release create "$TAG" --draft --latest=false --target "$GITHUB_SHA" --title "Stage Designer $V" --notes-file stage-designer-app/NOTES.md; fi
-          if [ "$STATE" = false ]; then echo "$TAG is already out; raise the version to release again."; echo "go=no" >> "$GITHUB_OUTPUT"; else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --latest=false --target "$GITHUB_SHA" --title "Stage Designer $V" --notes-file stage-designer-app/NOTES.md
+          # only what is still missing, so a run that lost one computer can be finished by the next
+          HAVE=$(gh release view "$TAG" --json assets -q '.assets[].name'); L=
+          echo "$HAVE" | grep -q '\.exe$' || L='{"os":"windows-latest","target":"--win","files":"dist/*.exe"}'
+          echo "$HAVE" | grep -q '\.dmg$' || L="$L${L:+,}"'{"os":"macos-15-intel","target":"--mac","files":"dist/*.dmg"}'
+          echo "todo=[$L]" >> "$GITHUB_OUTPUT"
 
   build:
     needs: start
-    if: needs.start.outputs.go == 'yes'
+    if: needs.start.outputs.todo != '[]'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: windows-latest, target: --win, files: 'dist/*.exe' }
-          - { os: macos-latest, target: --mac, files: 'dist/*.dmg' }
+        include: ${{ fromJSON(needs.start.outputs.todo) }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -68,9 +69,5 @@ jobs:
           if (-not $p.WaitForExit(90000)) { $p.Kill(); throw 'it did not finish opening' }
           if ($p.ExitCode -ne 0) { throw "self test failed: $($p.ExitCode)" }
       - run: gh release upload "${{ needs.start.outputs.tag }}" ${{ matrix.files }} --clobber
-
-  publish:
-    needs: [start, build]
-    runs-on: ubuntu-latest
-    steps:
+      # out as soon as one installer is up; the program's updater waits for the file its own computer needs
       - run: gh release edit "${{ needs.start.outputs.tag }}" --draft=false --latest=false
