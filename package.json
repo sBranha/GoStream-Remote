@@ -1,7 +1,7 @@
 {
   "name": "gostream-remote",
   "productName": "GoStream Remote",
-  "version": "1.7.0",
+  "version": "1.8.26",
   "description": "Control any OSEE GoStream switcher (Deck, Duet, Duet 8 ISO, Omni 12 ISO) and PTZOptics cameras from Windows, Mac and Android.",
   "main": "src/main.js",
   "author": "sBranha",
@@ -14,6 +14,11 @@
     "dist:win": "electron-builder --win --publish never",
     "dist:mac": "electron-builder --mac --publish never"
   },
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0",
+    "jpeg-js": "^0.4.4",
+    "onnxruntime-node": "1.31.1"
+  },
   "devDependencies": {
     "electron": "~32.3.0",
     "electron-builder": "^25.1.8"
@@ -24,7 +29,10 @@
     "files": [
       "src/**/*",
       "ui/**/*",
-      "package.json"
+      "package.json",
+      "models/**/*",
+      "!node_modules/onnxruntime-node/bin/napi-v6/linux/**",
+      "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**"
     ],
     "directories": {
       "output": "dist"
@@ -37,6 +45,9 @@
             "x64"
           ]
         }
+      ],
+      "files": [
+        "!node_modules/onnxruntime-node/bin/napi-v6/darwin/**"
       ]
     },
     "nsis": {
@@ -64,10 +75,21 @@
         "NSCameraUsageDescription": "GoStream Remote shows the GoStream switcher's USB video output behind the Multi Source editor.",
         "NSMicrophoneUsageDescription": "GoStream Remote passes the switcher's program sound from the USB capture device to the view-only Program page."
       },
-      "minimumSystemVersion": "10.15"
+      "minimumSystemVersion": "10.15",
+      "files": [
+        "!node_modules/onnxruntime-node/bin/napi-v6/win32/**"
+      ]
     },
     "dmg": {
       "artifactName": "GoStream-Remote-${version}.dmg"
-    }
+    },
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**",
+      "src/persons-worker.js",
+      "models/**",
+      "node_modules/onnxruntime-node/**",
+      "node_modules/onnxruntime-common/**",
+      "node_modules/jpeg-js/**"
+    ]
   }
 }

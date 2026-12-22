@@ -193,3 +193,86 @@ test('stills: finds the picture folder and only ADDS new pictures', async () => 
   assert.ok(!srv.log.some((l) => /^(DELE|RNFR|RNTO|RMD|MKD|APPE)\b/.test(l)));
   await srv.close();
 });
+
+test('four-input Duet style server: SD card as a shortcut, no LIST for names with spaces, empty folders', async () => {
+  const files = {
+    '/sdcard/videos 1/Sunday PGM.mp4': fakeMp4(120000),
+    '/sdcard/videos 2/.keep': Buffer.alloc(1),
+    '/sdcard/empty/x/.hidden': Buffer.alloc(1),
+  };
+  const srv = await createFakeFtp(files, { noEpsv: true, duet: true });
+  const dest = tmp();
+  const rec = createRecordings({ settingsFile: path.join(dest, 's.json'), defaultDest: dest, broadcast: () => {}, switcherBusy: () => ({ busy: false }) });
+  rec.setSettings({ port: srv.port });
+  const r = await rec.scan('127.0.0.1');
+  assert.strictEqual(r.ok, true, JSON.stringify(rec.state().catalog.log));
+  const cat = rec.state().catalog;
+  assert.deepStrictEqual(cat.storages, ['sdcard'], 'the shortcut is followed');
+  assert.strictEqual(cat.files.length, 1, JSON.stringify(cat.log));
+  assert.strictEqual(cat.files[0].path, '/sdcard/videos 1/Sunday PGM.mp4');
+  assert.ok(cat.log.some((l) => /sdcard \(shortcut\)/.test(l)), 'the Details box says what was found');
+  rec.queue({ ip: '127.0.0.1', files: [{ path: cat.files[0].path }], switcherName: 'LOUNGE' });
+  await until(() => rec.state().jobs.every((j) => j.state === 'done' || j.state === 'failed'));
+  const j = rec.state().jobs[0];
+  assert.strictEqual(j.state, 'done', j.error);
+  assert.ok(fs.readFileSync(j.local).equals(files['/sdcard/videos 1/Sunday PGM.mp4']));
+  rec.stop();
+  await srv.close();
+  assert.ok(!srv.log.some((l) => WRITE_VERBS.test(l)), 'read only');
+});
+
+test('browse opens one folder at a time, hides system folders and finds ISO_record', async () => {
+  const files = {
+    '/UNTITLED/ISO_record/CC/CAM1.mp4': fakeMp4(30000),
+    '/UNTITLED/ISO_record/CC/PGM.mp4': fakeMp4(20000),
+    '/UNTITLED/ISO_record/CC_2/CAM1.mp4': fakeMp4(25000),
+    '/UNTITLED/ISO_record/12-13-26/CC_3/CAM2.mp4': fakeMp4(10000),
+    '/UNTITLED/$RECYCLE.BIN/x.mp4': fakeMp4(1000),
+    '/UNTITLED/System Volume Information/IndexerVolumeGuid': Buffer.alloc(5),
+  };
+  const srv = await createFakeFtp(files);
+  const dest = tmp();
+  const rec = createRecordings({ settingsFile: path.join(dest, 's.json'), defaultDest: dest, switcherBusy: () => ({ busy: false }) });
+  rec.setSettings({ port: srv.port });
+  const top = await rec.browse('127.0.0.1', '/');
+  assert.strictEqual(top.ok, true);
+  assert.strictEqual(top.iso, '/UNTITLED/ISO_record');
+  const drive = await rec.browse('127.0.0.1', '/UNTITLED');
+  assert.deepStrictEqual(drive.entries.map((e) => e.name), ['ISO_record'], 'recycle bin and system folders are hidden');
+  const iso = await rec.browse('127.0.0.1', '/UNTITLED/ISO_record');
+  assert.deepStrictEqual(iso.entries.map((e) => [e.name, e.type]).sort(), [['12-13-26', 'dir'], ['CC', 'dir'], ['CC_2', 'dir']]);
+  const cc = await rec.browse('127.0.0.1', '/UNTITLED/ISO_record/CC/');
+  assert.deepStrictEqual(cc.entries.map((e) => [e.name, e.type, e.size]).sort(), [['CAM1.mp4', 'file', files['/UNTITLED/ISO_record/CC/CAM1.mp4'].length], ['PGM.mp4', 'file', files['/UNTITLED/ISO_record/CC/PGM.mp4'].length]]);
+  assert.strictEqual((await rec.browse('127.0.0.1', '/UNTITLED/../etc')).ok, false);
+  rec.stop();
+  await srv.close();
+  assert.ok(!srv.log.some((l) => WRITE_VERBS.test(l)));
+});
+
+test('downloading a whole folder copies every file inside it, folders kept', async () => {
+  const files = {
+    '/UNTITLED/ISO_record/CC/CAM1.mp4': fakeMp4(30000),
+    '/UNTITLED/ISO_record/CC/PGM.mp4': fakeMp4(20000),
+    '/UNTITLED/ISO_record/CC/audio/MIC.wav': Buffer.alloc(4000, 1),
+    '/UNTITLED/ISO_record/CC_2/CAM1.mp4': fakeMp4(25000),
+  };
+  const srv = await createFakeFtp(files);
+  const dest = tmp();
+  const rec = createRecordings({ settingsFile: path.join(dest, 's.json'), defaultDest: dest, switcherBusy: () => ({ busy: false }) });
+  rec.setSettings({ port: srv.port, organize: false });
+  const q = rec.queue({ ip: '127.0.0.1', dirs: [{ path: '/UNTITLED/ISO_record/CC' }, '/UNTITLED/ISO_record/CC_2'] });
+  assert.strictEqual(q.ok, true);
+  assert.strictEqual(q.added, 2);
+  await until(() => {
+    const j = rec.state().jobs;
+    return j.length === 6 && j.every((x) => ['done', 'skipped', 'failed'].includes(x.state));
+  }, 15000);
+  const jobs = rec.state().jobs;
+  assert.ok(jobs.every((x) => x.state === 'done'), JSON.stringify(jobs.map((x) => [x.name, x.state, x.error])));
+  assert.strictEqual(fs.readFileSync(path.join(dest, 'CC', 'CAM1.mp4')).length, files['/UNTITLED/ISO_record/CC/CAM1.mp4'].length);
+  assert.strictEqual(fs.readFileSync(path.join(dest, 'CC', 'PGM.mp4')).length, files['/UNTITLED/ISO_record/CC/PGM.mp4'].length);
+  assert.strictEqual(fs.readFileSync(path.join(dest, 'CC', 'audio', 'MIC.wav')).length, 4000);
+  assert.strictEqual(fs.readFileSync(path.join(dest, 'CC_2', 'CAM1.mp4')).length, files['/UNTITLED/ISO_record/CC_2/CAM1.mp4'].length, 'same file name in another folder is not mixed up');
+  rec.stop();
+  await srv.close();
+});

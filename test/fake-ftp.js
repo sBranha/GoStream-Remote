@@ -4,6 +4,8 @@
  * files: { '/UNTITLED/videos 1/CC_PGM.mp4': Buffer, ... } (folders are worked out from the paths)
  * opts.dropOnce: a path whose first download is cut off half-way (to test resuming)
  * opts.mlsd: offer MLSD (default false: LIST only, Unix style, like many embedded servers)
+ * opts.duet: act like a small switcher's server: top-level folders shown as shortcuts (sdcard -> /mnt/sdcard),
+ *   LIST can't take a folder name with spaces (go into the folder with CWD first), empty folders answer 226 at once
  * Every command received is kept in .log so tests can check nothing but reads were sent.
  */
 const net = require('net');
@@ -38,6 +40,7 @@ function createFakeFtp(files, opts = {}) {
     c.on('error', () => {});
     let pasv = null;
     let rest = 0;
+    let cwd = '/';
     const reply = (t) => c.write(t + '\r\n');
     const openPasv = () =>
       new Promise((resolve) => {
@@ -101,10 +104,33 @@ function createFakeFtp(files, opts = {}) {
             if (files[arg]) reply('213 20261205124200');
             else reply('550 No such file');
             break;
+          case 'CWD': {
+            const t = arg.startsWith('/') ? arg : (cwd === '/' ? '' : cwd) + '/' + arg;
+            const n = t.replace(/\/+$/, '') || '/';
+            if (dirsOf().has(n)) {
+              cwd = n;
+              reply('250 OK');
+            } else reply('550 No such folder');
+            break;
+          }
           case 'LIST':
           case 'MLSD': {
-            const dir = arg || '/';
+            if (opts.duet && / /.test(arg)) {
+              if (pasv) pasv.close();
+              pasv = null;
+              reply('550 No such file or directory');
+              break;
+            }
+            const dir = arg || cwd;
+            if (opts.duet && !children(dir).size && dirsOf().has(dir.replace(/\/+$/, '') || '/')) {
+              if (pasv) pasv.close();
+              pasv = null;
+              reply('226 Nothing here');
+              break;
+            }
             if (!dirsOf().has(dir.replace(/\/+$/, '') || '/')) {
+              if (pasv) pasv.close();
+              pasv = null;
               reply('550 No such folder');
               break;
             }
@@ -115,6 +141,7 @@ function createFakeFtp(files, opts = {}) {
             const lines = [];
             for (const [name, e] of children(dir)) {
               if (verb === 'MLSD') lines.push('type=' + e.type + ';size=' + (e.size || 0) + ';modify=20261205124200; ' + name);
+              else if (opts.duet && e.type === 'dir' && (dir === '/' || dir === '')) lines.push('lrwxrwxrwx    1 0        0              11 Dec  5 12:42 ' + name + ' -> /mnt/' + name);
               else lines.push((e.type === 'dir' ? 'drwxr-xr-x' : '-rw-r--r--') + ' 1 root root ' + String(e.size || 4096).padStart(10) + ' Dec  5 12:42 ' + name);
             }
             s.end(lines.join('\r\n') + '\r\n', () => {

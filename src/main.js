@@ -6,7 +6,7 @@
  *            network and shares the control screen with other computers and phones.
  *   remote - another computer that controls the switcher through the host.
  */
-const { app, BrowserWindow, ipcMain, dialog, powerSaveBlocker, shell, screen, session, systemPreferences } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, powerSaveBlocker, shell, screen, session, systemPreferences, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -38,6 +38,7 @@ const PANEL_TITLES = {
   audio: 'Audio',
   mv: 'Multi Source & multiview',
   mvv: 'Multiview',
+  gfx: 'Graphics',
 };
 
 // ---------- settings ----------
@@ -64,10 +65,19 @@ function saveSettings() {
 }
 
 // ---------- windows ----------
+// The app's own pages that may open in the computer's browser (only on this app's port, no other path).
+function ownPage(url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost') &&
+      String(u.port) === String(activePort || settings.port || DEFAULT_PORT) && ['/graphics', '/quick', '/host', '/program'].includes(u.pathname);
+  } catch { return false; }
+}
 function guardWindow(w) {
   w.on('page-title-updated', (e) => e.preventDefault());
   w.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url) && !/^http:\/\/(127\.0\.0\.1|localhost)/.test(url)) shell.openExternal(url);
+    else if (ownPage(url)) shell.openExternal(url); // "Open in browser" for the graphics page, second page, quick-fire, host view
     return { action: 'deny' };
   });
   w.webContents.on('will-navigate', (e, url) => {
@@ -123,7 +133,7 @@ function openPanel(id) {
   }
   const saved = settings.panels.bounds[id];
   const pw = new BrowserWindow(
-    Object.assign(visibleBounds(saved), {
+    Object.assign(visibleBounds(saved || (id === 'gfx' ? { width: 1280, height: 860 } : null)), {
       minWidth: 320,
       minHeight: 240,
       backgroundColor: '#0F1216',
@@ -193,6 +203,8 @@ function createWindow() {
     webPreferences: webPrefs(),
   });
   guardWindow(win);
+  // coming back to the window: make sure the page has the keyboard (text boxes can lose it on Windows)
+  win.on('focus', () => win && !win.isDestroyed() && win.webContents.focus());
   win.on('close', (e) => {
     if (quitting) return;
     if (settings.mode !== 'host') {
@@ -231,6 +243,60 @@ function localPanelUrl() {
   return 'http://127.0.0.1:' + activePort + '/';
 }
 
+// ---------- camera pictures for "Follow a person" ----------
+// Asked with Chrome's own network code, so the camera sees exactly what the Chrome browser sends (some PTZOptics
+// cameras refuse anything else). The camera's login is answered when it asks for one (simple or Digest).
+function chromeCameraPicture(host, port, p, user, pass) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (r) => {
+      if (!done) {
+        done = true;
+        clearTimeout(timer);
+        resolve(r);
+      }
+    };
+    let req;
+    try {
+      req = net.request({ method: 'GET', url: 'http://' + host + (port && port !== 80 ? ':' + port : '') + p, redirect: 'error', cache: 'no-store', useSessionCookies: true });
+    } catch (e) {
+      return resolve({ ok: false, error: e.message });
+    }
+    const timer = setTimeout(() => {
+      try {
+        req.abort();
+      } catch (e) {}
+      finish({ ok: false, error: 'the camera did not answer' });
+    }, 4000);
+    let asked = 0;
+    req.on('login', (authInfo, callback) => {
+      if (asked++ || !user) return callback();
+      callback(String(user), String(pass || ''));
+    });
+    req.on('response', (res) => {
+      const parts = [];
+      let n = 0;
+      res.on('data', (d) => {
+        n += d.length;
+        if (n <= 8 * 1024 * 1024) parts.push(d);
+      });
+      res.on('end', () => {
+        const buf = Buffer.concat(parts);
+        if (res.statusCode === 401) return finish({ ok: false, error: user ? 'the camera did not accept the user name and password' : 'the camera wants a user name and password' });
+        if (res.statusCode !== 200) {
+          const body = buf.toString('latin1').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+          return finish({ ok: false, error: 'the camera answered ' + res.statusCode + (body ? ' ("' + body + '")' : '') });
+        }
+        finish({ ok: true, buf });
+      });
+      res.on('error', (e) => finish({ ok: false, error: e.message }));
+    });
+    req.on('error', (e) => finish({ ok: false, error: e.message }));
+    req.end();
+  });
+}
+require('./cameras').useChromeFetch(chromeCameraPicture);
+
 // ---------- host mode ----------
 async function startHost() {
   createWindow();
@@ -242,6 +308,8 @@ async function startHost() {
     openFolder: (dir) => shell.openPath(dir),
     recSettingsFile: path.join(app.getPath('userData'), 'recordings.json'),
     peopleFile: path.join(app.getPath('userData'), 'people.json'),
+    graphicsFile: path.join(app.getPath('userData'), 'graphics.json'),
+    graphicsDir: path.join(app.getPath('userData'), 'graphics'),
     downloadsDir: path.join(app.getPath('videos'), 'GoStream Recordings'),
     pickFolder: async (current) => {
       const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, {
@@ -249,7 +317,23 @@ async function startHost() {
         defaultPath: current || app.getPath('videos'),
         properties: ['openDirectory', 'createDirectory'],
       });
+      refocus(win);
       return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+    },
+    // Graphics: pick pictures, videos or fonts on this computer to use where they are (not copied)
+    pickFiles: async (kind) => {
+      const filters =
+        kind === 'video' ? [{ name: 'Videos', extensions: ['mp4', 'webm', 'mov'] }]
+        : kind === 'font' ? [{ name: 'Fonts', extensions: ['ttf', 'otf', 'woff', 'woff2'] }]
+        : kind === 'image' ? [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }]
+        : [{ name: 'Pictures, videos and fonts', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'mp4', 'webm', 'mov', 'ttf', 'otf', 'woff', 'woff2'] }];
+      const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, {
+        title: 'Pick a file to use in Graphics',
+        properties: ['openFile', 'multiSelections'],
+        filters,
+      });
+      refocus(win);
+      return r.canceled ? [] : r.filePaths.slice(0, 20);
     },
     getName: () => settings.hostName,
     getPin: () => settings.pin,
@@ -441,6 +525,14 @@ ipcMain.handle('update:check', (e) => (fromAppScreen(e) && updater ? updater.che
 ipcMain.handle('update:install', (e) => (fromAppScreen(e) && updater ? updater.install() : { ok: false }));
 
 ipcMain.on('app:openSetup', () => showSetup());
+// Windows: after a pop-up or file picker, give the keyboard back so text boxes take the cursor again
+function refocus(w) {
+  if (!w || w.isDestroyed()) return;
+  if (process.platform === 'win32') w.blur();
+  w.focus();
+  w.webContents.focus();
+}
+ipcMain.on('app:refocus', (e) => refocus(BrowserWindow.fromWebContents(e.sender)));
 ipcMain.on('app:backToPanel', () => {
   if (!win) return;
   if (settings.mode === 'host') win.loadURL(localPanelUrl());

@@ -22,7 +22,25 @@ const api = {
   setCaptureCompat: (on) => ipcRenderer.invoke('capture:setCompat', !!on),
   openCameraPrivacy: () => ipcRenderer.send('capture:openPrivacy'),
   setZoom: (f) => webFrame.setZoomFactor(Math.max(0.5, Math.min(2, Number(f) || 1))),
+  // give the keyboard back to this window (Windows: after a pop-up, text boxes stop taking the cursor)
+  refocus: () => ipcRenderer.send('app:refocus'),
 };
+
+// On Windows, after alert / confirm / prompt, Electron can leave the page unable to focus text boxes
+// until you switch away and back. Wrap them so the window takes the keyboard back right after.
+webFrame.executeJavaScript(`(function () {
+  ['alert', 'confirm', 'prompt'].forEach(function (n) {
+    var orig = window[n];
+    if (typeof orig !== 'function' || orig.__refocus) return;
+    var wrapped = function () {
+      var r = orig.apply(window, arguments);
+      try { window.gsapp && window.gsapp.refocus && window.gsapp.refocus(); } catch (e) {}
+      return r;
+    };
+    wrapped.__refocus = true;
+    window[n] = wrapped;
+  });
+})();`).catch(() => {});
 
 if (isLocal) {
   Object.assign(api, {

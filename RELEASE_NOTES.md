@@ -1,6 +1,5 @@
-GoStream Remote 1.7.0
+GoStream Remote 1.8.26 (test build, Windows)
 
-**What's new in 1.7.0**
+**New in 1.8.26:** addresses stay off phones. Phones on the church Wi-Fi no longer get the booth computer's address, and the bar at the top shows only the switcher's name, not its address.
 
-- **Fade to black takes the sound down too:** turn on 🔊 FTB fades sound next to Fade to black, and the sound slides down with the picture and comes back up when you come back. It works no matter where FTB is pressed (the app, a phone, the Stream Deck or the switcher itself) while the app is open on the booth computer.
-- **Everything stays in its own box:** when the window or a column gets narrow, the buttons and sliders shrink and wrap to fit instead of spilling outside their panel.
+Includes everything in 1.8.25 (follow the same person on several cameras at once).

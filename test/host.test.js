@@ -362,3 +362,24 @@ test('view-only program picture: /program page, program stream gets only the pgm
     await host.close();
   }
 });
+
+test('booth addresses go only to the booth computer, never to phones on the Wi-Fi', async (t) => {
+  const lan = Object.values(os.networkInterfaces()).flat().find((a) => a && a.family === 'IPv4' && !a.internal);
+  if (!lan) return t.skip('no network address to test from');
+  const host = createHost({ uiDir: path.join(__dirname, '..', 'ui'), autoScan: false, getAddresses: () => ['10.9.8.7'] });
+  const port = await host.listen(0, '0.0.0.0');
+  try {
+    const local = JSON.parse((await request(port, 'GET', '/api/info')).body);
+    assert.deepStrictEqual(local.addresses, ['10.9.8.7'], 'the booth window still gets them');
+    const phone = await new Promise((resolve, reject) => {
+      http.get({ host: lan.address, port, path: '/api/info' }, (res) => {
+        let out = '';
+        res.on('data', (c) => (out += c));
+        res.on('end', () => resolve(out));
+      }).on('error', reject);
+    });
+    assert.ok(!phone.includes('10.9.8.7'), 'a phone does not');
+  } finally {
+    await host.close();
+  }
+});

@@ -142,6 +142,11 @@ class FtpClient extends EventEmitter {
       d.on('error', reject);
     });
     const r = await this.cmd(command);
+    if (r.code === 226 || r.code === 250) {
+      // some servers answer an empty listing with "226" straight away
+      d.destroy();
+      return '';
+    }
     if (r.code !== 150 && r.code !== 125) {
       d.destroy();
       throw new FtpError(r.text.replace(/^\d{3}[ -]/, ''), r.code);
@@ -152,17 +157,80 @@ class FtpClient extends EventEmitter {
     return Buffer.concat(chunks).toString('utf8');
   }
 
-  /** List a folder: [{ name, type: 'file'|'dir', size, mtime (ms or null) }] */
+  /** List a folder: [{ name, type: 'file'|'dir'|'link'|'unknown', size, mtime (ms or null) }]
+   *  'link' = a shortcut (often how small switchers show their SD card); 'unknown' = only the name was given.
+   *  Tries, in turn: MLSD, LIST <folder>, then going into the folder and LIST there (servers that can't take
+   *  folder names with spaces), then NLST (names only). What was tried is kept in .trace for the Details box. */
   async list(dir) {
     const p = dir || '/';
+    const note = (cmd, info) => {
+      this.trace = this.trace || [];
+      this.trace.push({ dir: p, cmd, ...info });
+      if (this.trace.length > 120) this.trace.shift();
+    };
     if (this.features.has('MLSD')) {
       try {
-        return parseMlsd(await this._readAll('MLSD ' + p));
+        const text = await this._readAll('MLSD ' + p);
+        const out = parseMlsd(text);
+        note('MLSD', { n: out.length, sample: out.length ? '' : sampleOf(text) });
+        if (out.length || !text.trim()) return out;
       } catch (e) {
         if (e.code === 'ECLOSED' || e.code === 'ETIMEDOUT') throw e;
+        note('MLSD', { error: e.message, code: e.code });
       }
     }
-    return parseList(await this._readAll('LIST ' + p));
+    let text = '';
+    let err = null;
+    try {
+      text = await this._readAll('LIST ' + p);
+      const out = parseList(text);
+      note('LIST', { n: out.length, sample: out.length ? '' : sampleOf(text) });
+      if (out.length) return out;
+    } catch (e) {
+      if (e.code === 'ECLOSED' || e.code === 'ETIMEDOUT') throw e;
+      err = e;
+      note('LIST', { error: e.message, code: e.code });
+    }
+    if (p !== '/' || err) {
+      // go into the folder and list it from there
+      try {
+        const cw = await this.cmd('CWD ' + p);
+        if (cw.code >= 200 && cw.code < 300) {
+          try {
+            const t2 = await this._readAll('LIST');
+            const out = parseList(t2);
+            note('CWD+LIST', { n: out.length, sample: out.length ? '' : sampleOf(t2) });
+            if (out.length) return out;
+            if (t2.trim()) text = t2;
+            const t3 = await this._readAll('NLST');
+            const names = t3.split(/\r?\n/).map((x) => x.trim().split('/').pop()).filter((x) => x && x !== '.' && x !== '..');
+            note('CWD+NLST', { n: names.length, sample: names.length ? '' : sampleOf(t3) });
+            if (names.length) return names.map((name) => ({ name, type: 'unknown', size: null, mtime: null }));
+          } finally {
+            await this.cmd('CWD /').catch(() => {});
+          }
+        } else note('CWD', { error: cw.text, code: cw.code });
+      } catch (e) {
+        if (e.code === 'ECLOSED' || e.code === 'ETIMEDOUT') throw e;
+        note('CWD', { error: e.message, code: e.code });
+      }
+    }
+    if (err && !text) throw err;
+    return [];
+  }
+
+  /** Is this path a folder? (CWD into it and back) */
+  async isDir(path) {
+    try {
+      const r = await this.cmd('CWD ' + path);
+      if (r.code >= 200 && r.code < 300) {
+        await this.cmd('CWD /').catch(() => {});
+        return true;
+      }
+    } catch (e) {
+      if (e.code === 'ECLOSED' || e.code === 'ETIMEDOUT') throw e;
+    }
+    return false;
   }
 
   async size(file) {
@@ -279,9 +347,15 @@ function parseMlsd(text) {
     const name = line.slice(sp + 1);
     const type = (facts.type || '').toLowerCase();
     if (type === 'cdir' || type === 'pdir' || name === '.' || name === '..') continue;
-    out.push({ name, type: type === 'dir' ? 'dir' : 'file', size: facts.size ? Number(facts.size) : null, mtime: parseFtpTime(facts.modify) });
+    const kind = type === 'dir' ? 'dir' : /link/.test(type) ? 'link' : 'file';
+    out.push({ name, type: kind, size: facts.size ? Number(facts.size) : null, mtime: parseFtpTime(facts.modify) });
   }
   return out;
+}
+
+/** A few raw lines of a listing we couldn't read, for the Details box */
+function sampleOf(text) {
+  return String(text || '').split(/\r?\n/).filter((l) => l.trim()).slice(0, 4).join(' | ').slice(0, 300);
 }
 
 const MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
@@ -306,7 +380,7 @@ function parseList(text, now = new Date()) {
           mtime = t > now.getTime() + 86400000 ? Date.UTC(y - 1, mon, +m[4], h, mi) : t;
         } else mtime = Date.UTC(+m[5], mon, +m[4]);
       }
-      out.push({ name, type: m[1] === 'd' ? 'dir' : 'file', size: Number(m[2]), mtime });
+      out.push({ name, type: m[1] === 'd' ? 'dir' : m[1] === 'l' ? 'link' : 'file', size: Number(m[2]), mtime });
       continue;
     }
     // DOS: 12-05-26  12:42PM       <DIR>          name

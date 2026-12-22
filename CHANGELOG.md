@@ -1,5 +1,200 @@
 # Changelog
 
+## 1.8.26 (test build, Windows only)
+- **Addresses stay off phones.** Phones and other screens on the Wi-Fi no longer get the booth computer's address, and the bar at the top no longer shows the switcher's address (just its name). The booth computer still shows its links for phones, and the switcher and camera addresses are still where you set them up.
+- Includes everything in 1.8.25.
+
+## 1.8.25 (test build, Windows only)
+- **Follow the same person on several cameras at once** (different angles, e.g. three close-ups for social media shorts). While a camera is following someone, its Follow window has **Also follow them on** with a button for each other camera. That camera's picture is searched for someone who clearly looks like the person being followed (clothes colours and build); if it's clear, that camera starts following them by itself, keeping its own zoom. If no one there clearly looks like them, or two people look alike, it says so and you tap them in that camera's own Follow window instead.
+- Includes everything in 1.8.24.
+
+## 1.8.24 (test build, Windows only)
+- **Fixed: Follow a person went to the Christmas tree.** The person finder sometimes mistakes a decorated tree for a person, and 1.8.23 was too forgiving about taking it. Now:
+  - anything the finder isn't sure is a person is only taken if it clearly looks like the person you picked;
+  - one fixed limit on how different someone may look (1.8.23 allowed far more after a moment's gap);
+  - everyone is also checked against how the person looked when you tapped them, so the learned look can't drift onto something else;
+  - it only learns more of their look from pictures that clearly match.
+- **Loses the pastor less:** each picture it takes a second, closer look around where the person is, so someone far from the camera (small in the shot) is found much more reliably.
+- **Keeps up with a pastor who moves fast:** when it loses sight of someone who was walking, it keeps turning with them for up to 1.5 s (easing off) instead of stopping after 0.6 s; near the edge of the shot it may turn faster than usual to keep them in.
+
+## 1.8.23 (test build, Windows only)
+- **Fixed: Follow a person flung the camera off the person the moment it started.** 1.8.22 assumed a wide camera view and turned zoomed-in church cameras several times too fast. Now it:
+  - starts by assuming a zoomed-in view and turns slowly for the first moment, then opens up gradually;
+  - never turns faster than the older follower did (gentle 6, normal 10, fast 16);
+  - measures how far the camera really turns at your zoom within a second and adjusts (remembered per camera);
+  - stops a move at once if it ever turns past the person, and slows down for that camera from then on (the log says "turned too fast for this zoom").
+- **No more quiet fall back to the older follower** (the one that locks onto things that aren't people). If the person finder can't run on a computer, the Follow window says so in plain words and the camera doesn't move.
+- Messages like "No one found there" now stay on screen instead of flashing away.
+- The person finder now always runs on the processor (the graphics-card route can give wrong answers with some graphics drivers).
+
+## 1.8.22 (test build, Windows only)
+- **Follow a person, rebuilt to work like a camera operator.** The old follower tracked a patch of picture; this one finds the actual people in every picture and keeps hold of the one you picked. It works the same on every PTZ camera (Camera 1, the Move SE and Camera 3), so the Move SE no longer needs its own tracking.
+  - **Finds people:** a small AI person detector (YOLOX-Nano) runs on the booth computer (on the graphics card when Windows allows it, otherwise the processor), about 10 pictures a second per camera. In the Follow window the people it found are outlined (in that window only), so you just tap the one to follow.
+  - **Stays on that person:** it keeps a few pictures of what they look like (clothes colours and build) and only learns more when it's certain it's them. Each picture it takes the person who is where they should be *and* looks like them. When two people cross or stand together and it can't clearly tell which is which, it holds the shot instead of guessing, so it doesn't bounce to the person they walk past. When it loses them it waits for *them*: someone else stepping into the gap isn't taken.
+  - **Moves like an operator:** the camera's own movement is measured from the pictures, so it knows how fast the person is really walking. It turns at their speed plus a gentle pull to the middle, eases into and out of every move, lets them move a little before reacting, leaves room ahead of someone walking, and corrects harder near the edge of the shot. How far the camera turns at each speed is learned while following (and remembered per camera), so it fits any zoom.
+  - Zoom is still never changed. Moving the camera by hand still stops following.
+  - If the person finder can't start on a computer, the app falls back to the older follower and says so in the Follow window's log.
+- The approach is adapted from Churchfront Video's auto tracking (Apache License 2.0); credits and licences are in the app's models folder (NOTICE.md).
+
+## 1.8.21 (test build, Windows only)
+- **"File not found" in Graphics can be cleared:** each missing file gets its own line saying which graphics use it (or that none do), a **Show me** button that selects the graphic that uses it, and **Forget it**, which (after asking) stops the app looking for the file. Graphics that used it keep everything else. The file itself is never deleted. Before, there was no way to remove a file you'd browsed to once, so the warning stayed for good.
+
+## 1.8.20 (test build, Windows only)
+- **Graphics in its own window:** the Graphics button opens Graphics in a separate window (desktop app: a real window you can move to another monitor; browser: a pop-up window), so the switcher stays usable in the main window at the same time. Pressing Graphics again brings the same window forward; Close shuts the window. Its size and place are remembered, and it reopens if it was open when the app was closed. Phones and narrow screens keep the old view over the screen.
+
+## 1.8.19 (test build, Windows only)
+- **Follow a person finds them again:** after about a second without them, it looks across the whole picture for someone in the picked person's colours (best 5 places) and checks each against their look; it locks back on only with a strong match (their colours and a clear picture), so it still never jumps to someone else. Before, it only looked near where they were lost, so someone coming out the other side of the Christmas tree wasn't found.
+- **Remembers the picked look:** the person's look from when you picked them is kept as well as the learned one, so hiding, turning or bending down can't spoil it; both are tried when the picture isn't clear.
+- **Bending down:** a shorter (crouched) version of the person is tried too, so bending down no longer loses them for long.
+- The Follow window's log says when it found them again and how (nearby / searched the whole picture).
+
+## 1.8.18 (test build, Windows only)
+- **Follow a person on older cameras:** the Move SE moved but older PTZOptics cameras sat still, while their arrows worked. Following used speeds down to 1, which older cameras barely move at, and sent a new command for every small speed change (up to 10 a second). Now:
+  - **Slowest speed that moves this camera** (per camera, 1–10, starts at 3) in the Follow window, with **◀ Test 1 s / Test 1 s ▶** buttons that turn the camera at that speed so you can see it move.
+  - Commands: a change of direction or a stop goes at once; a speed change only when it changes by 2 or more, at most 5 a second; a move is repeated every 1.5 s in case the camera missed it.
+- **Log** in the Follow window: each move sent (with its bytes), what the camera answered (OK / done / error such as "busy" or "not understood"), and what the tracker saw (Following / Lost, how sure, colour match, where across the picture).
+
+## 1.8.17 (test build, Windows only)
+- **Follow a person on live video:** the booth computer reads each camera's RTSP stream with FFmpeg (now bundled with the app) and keeps the newest frame (about 10 a second, 640 wide). Tries /2 (the smaller second stream), /1, /stream2, /stream1 and remembers what works. One reader per camera, stopped 20 s after the last use; restarts by itself if the stream drops. Edit cameras: "Video for Follow a person" (Live video from the camera (RTSP), the default, or Still pictures), RTSP port, stream, and a login only if RTSP authentication is on.
+- **Tells people apart by colour:** the colours of the picked person are kept; a spot that doesn't match isn't followed, and the tracker only learns from clear pictures of the right person, so someone walking in front no longer takes over.
+- **Safety stops:** the camera stops turning if the video stops coming (0.7 s), if what it follows reaches the edge of the shot, and if it keeps turning but the person only gets further away while the tracker isn't sure ("Not sure it's still the right person: holding the shot").
+- Only one picture loop per camera, and pictures asked for before the person was picked are ignored (they could send the tracker the wrong way at the start).
+
+## 1.8.16 (test build, Windows only)
+- Follow a person: the booth computer asks the camera for its picture with Chrome's own network code (Electron net), so the camera sees exactly what the Chrome browser sends, and the camera's login (simple or Digest) is answered when the camera asks. The plain way stays as a fallback.
+
+## 1.8.15 (test build, Windows only)
+- **Camera order:** Edit cameras numbers the cameras and gives each ▲ / ▼ to move it. The camera buttons in PTZ Cameras (and scenes' camera lists) follow the same order, on every screen.
+
+## 1.8.14 (test build, Windows only)
+- Follow a person: the camera picture is asked for with the headers a web browser sends (User-Agent, Accept, Referer); some camera web servers answer "400" without them.
+- When a camera still refuses, the message includes the start of the camera's own answer.
+- Logins with characters like ! or * now work in the "login in the address" try; also tries /cgi-bin/snapshot.cgi?loginuse=&loginpas=.
+
+## 1.8.13 (test build, Windows only)
+- **Follow a person finds the camera's picture by itself:** the booth computer tries the picture address set in Edit cameras, then the other usual ones (/snapshot.jpg, /snapshot1.jpg, /snapshot0.jpg, /cgi-bin/snapshot.cgi, …, and the login in the address, ?user=&pwd=). The one that works is remembered and shown in Edit cameras. Fixes "the camera answered 400".
+- Cameras that answer 400 to the simple login are asked again so they can request their own (Digest) login.
+- Clearer messages: a wrong user name or password says so; otherwise the message lists what the camera answered for each address.
+
+## 1.8.12 (test build, Windows only)
+- **Fixed:** the Edit cameras list was rebuilt every time the screen refreshed (many times a second), so it jumped while you used it and a click could land on "Remove Camera 1". It is now only rebuilt when something in it changes, and keeps its scroll place.
+- **Removing a camera asks first** ("Remove the camera "Camera 1" (192.168.70.173)?"). Removed cameras are kept, with their settings and presets, under **Recently removed** at the bottom of Edit cameras, with **Put back**.
+- Deleting a saved lower-third page or a saved Multi Source layout now asks first too, and is written to the same removed log (last 30).
+
+## 1.8.11 (test build, Windows only)
+- **Fixed:** in Edit cameras, the camera user name and password boxes (for Follow a person) lost what you typed whenever the screen refreshed, so you couldn't type in them.
+- Follow a person: cameras that ask for a **Digest** login (not just the simple kind) now send their picture once the user name and password are filled in. A wrong login now says "the camera did not accept the user name and password".
+- Test builds now make the Windows installer only. Mac, Android and the Stream Deck plugin are built for the real release.
+
+## 1.8.10 (test build) — recordings folders, ISO channels, follow a person
+- **Recordings, like File Explorer:** the Recordings window now opens the switcher's drive one folder at a time, only when you click into it. Before, it read the whole drive at once (Downloads, the Recycle Bin, every service) and the switcher stopped answering part way ("timeout"). Breadcrumbs, Up, Refresh, search and sort in each folder, folder dates, and an **ISO recordings** button that jumps straight to ISO_record. The Recycle Bin and System Volume Information are hidden.
+- **Download whole folders:** tick folders (CC, CC_2, a dated folder…) and/or files and press Download selected, or use Download folder on a line. A folder is copied with everything in it (folders inside too) into a folder of the same name, so CC/In1.mp4 and CC_2/In1.mp4 never get mixed up. The download list shows one line per folder with its total progress; Retry failed retries just the files that didn't copy. A slow switcher is asked again (up to 3 times) instead of stopping.
+- **ISO channels fixed:** the switch for each channel now waits for the switcher to confirm. The app sends the value the way the switcher reports it (1/0 or true/false), asks back, and tries the other way once if the switcher didn't take it; what works is remembered. A channel only shows "Recording" when the switcher says so, and a Details box shows exactly what was sent and answered.
+- **Follow a person (any PTZ camera):** new button in PTZ Cameras. Frame the shot, draw a box around the person in the camera's picture (or tap them), and the app keeps them in the middle by panning and tilting gently. The zoom is never changed. It only looks near where the person was, so it doesn't jump to someone in the audience or someone walking past; if it loses them it holds the shot and picks them up again when they reappear. Nothing is drawn on the video (an optional dot shows only in the app's own window). Speed (Gentle / Normal / Fast) and "Follow up and down too". Moving the camera by hand stops it. Pictures come from the camera (PTZOptics /snapshot.jpg, set per camera in Edit cameras, with an optional camera login) through the booth computer. Each camera can follow its own person at the same time.
+- The Move SE's built-in tracking is now "Camera's own tracking (Move SE)", kept as a backup; turning on one turns off the other so they don't fight.
+
+## 1.8.9 (test build)
+- **Fixed (Windows):** after a pop-up question (like "Delete 3 graphics?") or the Browse file picker, text boxes such as the Weather town box could stop taking clicks and typing until you switched to another window and back. The app now takes the keyboard back right after every pop-up and file picker, and whenever its window comes to the front.
+
+## 1.8.8 (test build) — pictures only
+- **Video is taken out of graphics.** The GoStream's media players show pictures and web pages, not video, and the GoStream streams by itself, so there's no OBS or vMix in between. Graphics use pictures only: PNG, JPEG, WebP and **animated GIFs** (which do move on the switcher). The "Graphics go to" choice from 1.8.7 and the video self-test from 1.8.6 are removed. A graphic that had a video shows its color instead, with a note to pick a picture.
+- "Full screen + video" countdown template renamed "Full screen countdown". "Behind the graphics" now reads "Transparent (MP2K key)".
+- **Fixed:** the last row of add buttons (Scoreboard, Weather) was hidden behind the pinned "Tick all" bar.
+
+## 1.8.7 (test build) — no video on the GoStream
+- New **"Graphics go to"** choice in the Graphics window: **GoStream switcher** (the default) or **OBS, vMix or a computer**.
+- On the GoStream, video is left out, because the switcher's media players only show stills and web pages, not video. The video pickers are hidden, uploads and Browse only offer pictures, and a graphic that already has a video shows its picture or color instead, on the switcher and in the preview. A note in the editor says why.
+- Pick **OBS, vMix or a computer** and every video option comes back as before. Nothing you made is deleted.
+
+## 1.8.6 (test build) — why a video won't play on the switcher
+- The graphics page now **tests its own browser** a few seconds after it loads: it quietly plays three tiny clips (MP4 H.264, WebM, H.265/HEVC) and tells the booth what worked. The result shows in the Graphics window under "Behind the graphics", with advice (use H.264 MP4s, or play the video on the switcher's own media player).
+- When a video won't play on a graphics page, the Graphics window now says why: the browser won't start videos by itself, it can't play that kind of file, or it still hasn't started after 12 seconds (too big). Before, the page gave up silently.
+
+## 1.8.5 (test build) — see-through graphics page
+- The graphics page can now be used exactly like overlays.uno on a GoStream: load it into MP2 as a Browser and key it with **Type Luma · Fill source MP2 · Key source MP2K**. The see-through parts come from the page itself, so dark boxes, frosted glass and soft shadows stay on Program, with no green.
+- **Transparent is now the default** for new setups. If you already use green, your setting is kept.
+- The exact switcher key settings are shown under "Behind the graphics" for whichever background you pick, and after Send to switcher.
+- **Fixed:** the graphics page briefly showed solid green while loading, and stayed green if it couldn't reach the booth computer. It now starts see-through.
+
+## 1.8.4 (test build) — motion
+- **Build:** a new way for any graphic to come in. Its parts move one after another (box, accent line, photo or icon, name, title, then the extras) with a fast start and a soft, bouncy landing, and leave in reverse. Styles: Wipe open, Slide and settle, Pop with bounce, Lines rise up, Drop in, Draw on, Typing, Blur into focus, Flip down. Choose how it goes out, the speed, the gap between parts and how much bounce. **▶ Play** replays it in the preview without going on air. Graphics you already made keep moving as before until you pick a Build.
+- **Live extras** on lower thirds and text: bouncing sound bars, a pulsing dot, a check badge, and a spinning ring around a round photo.
+- **New templates (Podcast & creator):** podcast host with sound bars, guest with photo ring, creator profile card, follow pills, ON AIR badge, live podcast with mic, new episode tag, big bold name, paint stroke, thin line minimal, breaking news, accent line, bright call-out chip, and "now talking about". All original designs.
+- **New show packs:** Podcast pack (moving) and Creator pack (moving).
+- New box options: paint-stroke edges, and a label tab as plain text. New icons: headphones, sound wave, follow, share, sparkle, trophy, coffee.
+- The built-in lower thirds now use a Build too when you add them from Templates.
+
+## 1.8.3 (test build)
+- **Fixed:** Weather "Find" said "Nothing found" for a town with its state, like "Albertville Alabama". It now finds the town and picks the right state; "Albertville, AL", "Albertville, Alabama" and "Albertville Alabama" all work, and a country works too ("Albertville France").
+
+## 1.8.2 (test build) — clean-up and fixes
+- **Delete many graphics at once:** "Tick all" at the top of the Graphics list, a tick on each group to pick the whole group, and a red **Delete** button. It asks first, says if any are on air, keeps locked graphics, and one **Undo** brings them all back.
+- The picked bar (Put in group, Clear, Delete) stays at the top of the list while you scroll.
+- **Fixed:** Open in browser, Second page, Quick-fire panel and Host view did nothing in the desktop app. They now open in your web browser.
+- **Fixed:** a change made in the last moment before closing the app could be lost; it is now saved on close.
+
+## 1.8.1 (test build) — reliability and live safety
+- **CLEAR ALL** (Graphics window, quick-fire panel, new Stream Deck key): every graphic off, running sequences stopped, and sequences, repeats, schedules and camera names paused until **Resume**. The operator can still show graphics by hand.
+- **Fade to black** (with "take graphics off" on) now does the same, so a running sequence can't bring a graphic back after you fade out.
+- Sequences can be **paused, resumed and stopped**; what's running shows at the top of the Graphics window and on the quick-fire panel.
+- Graphics that leave by themselves still leave after the booth app restarts (the time is saved); graphics pages also take them down on time if the booth computer can't be reached.
+- **Export** is now a ZIP written as it goes (big videos no longer fill memory); 1.8.0 export files still import.
+- Graphics that are off stop playing their videos and animations.
+- Graphics pages (no PIN) only get what they draw: no file paths, comments, saved shows or settings.
+- A picture or video used from the booth computer reloads when the file changes, and "file not found" shows if it is moved.
+- Count-up timers can't go below 0:00; repeated graphics in a reorder are ignored.
+- Paste style, line up and Looks wait for **Update** while Edit off air is on.
+- Problems are shown in the Graphics window: graphics that couldn't be saved, files not found, and pictures or videos the graphics page couldn't load (the page reports them).
+
+## 1.8.0 (test build) — the big Graphics build
+- **Build your own:** separate rounded corners for each corner (or link all four), gradients, outline, frosted glass, slanted edges, label tabs, a second line in its own block, logo tiles and round headshots, text outline/glow/shadow, CAPITALS, letter spacing, long text that shrinks to fit; turn, flip, see-through, lock; copy and paste a style; pick several graphics and line them up; centre lines and snapping; Undo.
+- **New graphics:** news ticker (label box, speed, clock and temperature at the end, edit while it runs), shapes and icons, emoji stickers, QR codes, polls, scoreboard (+1 buttons, game clock), weather (Open-Meteo, no sign-up).
+- **Countdowns:** full screen with a picture or video behind, count down to a time of day, timer that counts up, layouts (numbers, progress ring, flip tiles, progress bar), last 10 seconds turn red and pulse, hold at 0:00 then leave with the transition.
+- **Clocks:** box, time with date, analog dial.
+- **Lists:** names list with Next / Previous on one lower third, sermon points that build up, lyrics / caption lines, social handles and sponsor logos that take turns; import from CSV or Excel, or read a Google Sheet.
+- **Moving pictures:** GIF, animated PNG/WebP and see-through WebM; video loops behind any box, full-screen page or countdown, used straight from the booth computer (Browse this computer…) or uploaded (up to 1 GB).
+- **Motion:** spin, pulse, bounce, float, wiggle, shimmer, glow, breathe, fly across (stack them); waving flag, ripple, heat shimmer; 3D: wrap around a can, globe, coin flip, card turn, cube, 3D tilt; new transitions (pop, blur, type in, slide down) and speed.
+- **Templates:** a Templates row under the preview (12 lower thirds, clocks, countdowns, text and show screens, extras), show packages (Church Sunday, Daily podcast, News show, Sports), looks (Clean, Bold, Neon, Elegant, Sports) and a brand kit (colours, font, logo — change one, every graphic follows). First-time setup.
+- **Running the show:** quick-fire panel (pop-out window or phone), host view for a tablet (show timer with wrap-up warning, rundown, comments), keys F1–F12 / 0–9, Edit off air (changes wait for Update), auto-hide (lower thirds leave after 6 s), Bring back, rundown with Next, sequences (show / wait / hide…), repeat every N minutes, show at a time of day, viewer comment queue, second graphics page, live view and a light that says the graphics page is connected.
+- **Stream Deck:** Graphics group (press to show, press again to hide, lit while on), single graphic, countdown, sequence, Next in the rundown or a list.
+- **Switcher:** take graphics off on fade to black; show a name the first time a camera goes to program.
+- **Save and share:** show files, export / import a graphics package.
+- Fonts that come with the app (SIL Open Font License): Inter, Montserrat, Poppins, Roboto, Open Sans, DM Sans, Source Sans 3, Fira Sans, Anton, Archivo Black, Bitter, Lora, Crimson Text, Comic Relief.
+
+## 1.7.8 (test build)
+- Graphics: choose which corners are rounded (tick top left, top right, bottom left, bottom right, or press All / Right side only / Left side only / Top only), so the side with the accent bar can stay square.
+
+## 1.7.7 (test build)
+- Graphics groups: tick graphics in the list, type or pick a group name and press "Put in group" (or "Take out of group").
+- Graphics: drag the extra picture (or its green dot) on the preview however it is set; the first drag makes it "Anywhere" right where it is.
+
+## 1.7.6 (test build)
+- Graphics: the extra picture can go "Anywhere (drag it)": drag it on the preview wherever you want and pull its green dot to make it as big or small as you want. It moves with its lower third and can sit in front of or behind the box.
+- Graphics groups: give graphics the same group name (e.g. "Guest pastor") and the list shows them together with one Show group / Hide group button.
+
+## 1.7.5 (test build)
+- Graphics: the extra picture can go behind the box or outside it, on the left or right. Outside, the whole picture stands on the box's bottom edge and can be taller than the box (a cut-out player sticking up beside the name).
+- Graphics: "Rounded corners" is now a slider.
+- Graphics page: reloads itself after the app updates, so the switcher's web input never keeps running old graphics code.
+
+## 1.7.4 (test build)
+- Graphics: put a picture behind a lower third, text, clock or countdown ("Picture behind the box"), such as another church's banner, with the logo still on top. Fit it as fill, whole picture or stretch; the box colour shows around and through it (use See-through to hide the colour).
+
+## 1.7.3 (test build)
+- Graphics: a lower third (or text, clock, countdown) can now run edge to edge. "Box fills the whole width of its frame" stretches the box to its frame, and "Full width (edge to edge)" does that and spans the whole screen in one click.
+- Graphics: a Colors section near the top of each graphic — text, second line, box, accent bar — so every colour is in one place.
+- Graphics: "Behind the graphics" can be any colour you pick.
+
+## 1.7.2 (test build)
+- Graphics (new, top bar → Graphics): design and run your own graphics for the switcher's web page input. Lower thirds (two lines, accent bar, optional logo), text, clock (12/24 h, seconds, date), countdowns (down to zero or counting up; start, pause, reset, ±1 min, label, text at zero, hide at zero), logos/images and full-screen pages (colour or picture with title). Each graphic has its own Show/Hide and comes in with slide, fade or wipe; several can be on at once.
+- Designer: live preview of the 1920×1080 page; drag graphics to move, drag the corner dot to resize; font (or upload your own TTF/OTF/WOFF), sizes, colours, box colour and see-through, accent bar, corners, padding, alignment, shadow; upload PNG/JPEG/WebP/GIF pictures.
+- The graphics page is http://<booth computer>:8733/graphics (green, blue, black or transparent behind the graphics). "Send to switcher" puts that address in the switcher's web page input; key out the green to lay the graphics over the cameras. Works without a switcher too: open the address in any browser.
+- Includes 1.7.1 (recordings on the four-input Duet).
+
+## 1.7.1 (test build)
+- Recordings on the four-input Duet (and Deck): follows the SD card when the switcher shows it as a shortcut (sdcard -> /mnt/...), lists folders whose names have spaces by going into them first, falls back to name-only lists, and accepts empty folders answered straight away. Still read only.
+- Recordings window: a Details box shows what the switcher answered (folders seen, refused commands, raw lines it couldn't read). It opens by itself when nothing is found.
+
 ## 1.7.0
 Public release; includes the 1.6.1–1.6.5 test builds below.
 

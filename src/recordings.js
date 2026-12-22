@@ -137,7 +137,7 @@ function createRecordings(opts) {
   }
   function jobView(j) {
     return { id: j.id, ip: j.ip, switcher: j.switcher, path: j.path, name: j.name, size: j.size, bytes: j.bytes, state: j.state, error: j.error, note: j.note,
-      speed: Math.round(j.speed || 0), eta: j.eta, local: j.local, resumed: !!j.resumed, verified: j.verified || '' };
+      speed: Math.round(j.speed || 0), eta: j.eta, local: j.local, resumed: !!j.resumed, verified: j.verified || '', folder: !!j.folder, files: j.files || 0, parent: j.parent || 0 };
   }
   function state() {
     return { settings: publicSettings(), catalog, jobs: jobs.map(jobView), busy: !!running };
@@ -167,22 +167,45 @@ function createRecordings(opts) {
     ip = String(ip || '').trim();
     if (!/^[a-zA-Z0-9.\-:]{1,100}$/.test(ip)) return { ok: false, error: 'No switcher address.' };
     if (catalog.scanning) return { ok: false, error: 'Already looking.' };
-    catalog = { ip, at: 0, files: [], storages: [], error: '', scanning: true, truncated: false };
+    catalog = { ip, at: 0, files: [], storages: [], error: '', scanning: true, truncated: false, log: [] };
+    const log = (t) => {
+      if (catalog.log.length < 200) catalog.log.push(t);
+    };
     changed(true);
     let c;
     try {
       c = await connect(ip);
+      log('Connected to ' + ip + ' and logged in as ' + (settings.user || 'anonymous') + '.');
+      // An entry that may be a folder: a real folder, a shortcut (how small switchers often show the SD card),
+      // or a bare name. Shortcuts and bare names are checked by stepping into them.
+      const asDir = async (p, e) => {
+        if (e.type === 'dir') return true;
+        if (e.type !== 'link' && e.type !== 'unknown') return false;
+        if (e.type === 'unknown' && kindOf(e.name)) {
+          const sz = await c.size(p).catch(() => null);
+          if (sz !== null && sz >= 0) {
+            e.size = sz;
+            return false;
+          }
+        }
+        return c.isDir(p);
+      };
       const root = await c.list('/');
-      const storages = root.filter((e) => e.type === 'dir' && !/^\./.test(e.name));
-      catalog.storages = storages.map((s) => s.name);
-      // Some switchers put files straight in the root folder
-      const queue = storages.map((s) => ({ dir: '/' + s.name, depth: 1 }));
-      root.filter((e) => e.type === 'file' && kindOf(e.name)).forEach((e) => addFile('/' + e.name, e));
+      const rootDirs = [];
+      for (const e of root) {
+        if (/^\./.test(e.name)) continue;
+        if (await asDir('/' + e.name, e)) rootDirs.push(e);
+        else if (kindOf(e.name)) addFile('/' + e.name, e);
+      }
+      catalog.storages = rootDirs.map((s) => s.name);
+      log('Top folder: ' + (root.length ? root.map((e) => e.name + (e.type === 'link' ? ' (shortcut)' : e.type === 'dir' ? '/' : '')).join(', ') : 'empty') + '.');
+      const queue = rootDirs.map((s) => ({ dir: '/' + s.name, depth: 1 }));
       let dirs = 0;
       while (queue.length) {
         const { dir, depth } = queue.shift();
         if (++dirs > LIMITS.dirs || catalog.files.length > LIMITS.files) {
           catalog.truncated = true;
+          log('Stopped after ' + LIMITS.dirs + ' folders.');
           break;
         }
         let list;
@@ -190,20 +213,33 @@ function createRecordings(opts) {
           list = await c.list(dir);
         } catch (e) {
           if (e.code === 'ECLOSED' || e.code === 'ETIMEDOUT') throw e;
+          log(dir + ': could not read (' + (e.message || e.code) + ').');
           continue; // a folder we can't read: skip it
         }
+        let nd = 0;
+        let nf = 0;
         for (const e of list) {
           const p = dir + '/' + e.name;
-          if (e.type === 'dir') {
-            if (depth < LIMITS.depth && !/^\./.test(e.name)) queue.push({ dir: p, depth: depth + 1 });
-          } else if (kindOf(e.name)) addFile(p, e);
+          if (/^\./.test(e.name)) continue;
+          if (await asDir(p, e)) {
+            nd++;
+            if (depth < LIMITS.depth) queue.push({ dir: p, depth: depth + 1 });
+          } else if (kindOf(e.name)) {
+            nf++;
+            addFile(p, e);
+          }
         }
+        if (dirs <= 60) log(dir + ': ' + nd + ' folder' + (nd === 1 ? '' : 's') + ', ' + nf + ' recording file' + (nf === 1 ? '' : 's') + (list.length && !nd && !nf ? ' (other files: ' + list.slice(0, 4).map((e) => e.name).join(', ') + ')' : '') + '.');
         if (dirs % 5 === 0) changed();
       }
+      // how the listings went (useful when a switcher answers in an unusual way)
+      (c.trace || []).filter((t) => t.error || t.sample || t.cmd !== 'LIST').slice(0, 12).forEach((t) => log('  ' + t.cmd + ' ' + t.dir + ': ' + (t.error ? 'refused ' + (t.code || '') + ' ' + t.error : (t.n || 0) + ' entries' + (t.sample ? ' · raw: ' + t.sample : ''))));
+      log('Found ' + catalog.files.length + ' recording file' + (catalog.files.length === 1 ? '' : 's') + '.');
       catalog.at = now();
       return { ok: true, count: catalog.files.length };
     } catch (e) {
       catalog.error = friendly(e);
+      log('Stopped: ' + catalog.error + (e.code ? ' (' + e.code + ')' : ''));
       return { ok: false, error: catalog.error };
     } finally {
       catalog.scanning = false;
@@ -216,10 +252,109 @@ function createRecordings(opts) {
     catalog.files.push({ path: p, name: e.name, size: e.size, mtime: e.mtime, kind: kindOf(e.name), ...d });
   }
 
+  // ---------- browsing one folder at a time (like File Explorer) ----------
+  // Reading the whole drive at once is slow and a switcher can stop answering part way, so the window
+  // opens one folder at a time, only when it's clicked. One FTP connection is kept for browsing and
+  // closed after a short quiet time; a dropped connection is opened again once.
+  let bconn = null; // { ip, client, timer }
+  let bchain = Promise.resolve();
+  const HIDDEN = /^(\.|\$recycle\.bin$|system volume information$|recycler$|found\.\d+$)/i;
+  function closeBrowse() {
+    if (!bconn) return;
+    clearTimeout(bconn.timer);
+    try {
+      bconn.client.close();
+    } catch (e) {}
+    bconn = null;
+  }
+  async function browseClient(ip) {
+    if (bconn && bconn.ip === ip && !bconn.client.closed) return bconn.client;
+    closeBrowse();
+    const client = await connect(ip);
+    bconn = { ip, client, timer: null };
+    return client;
+  }
+  function browseIdle() {
+    if (!bconn) return;
+    clearTimeout(bconn.timer);
+    bconn.timer = setTimeout(closeBrowse, 25000);
+    if (bconn.timer.unref) bconn.timer.unref();
+  }
+  /** One folder's contents: [{ name, path, type: 'dir'|'file', size, mtime, kind }] (system and hidden folders left out) */
+  async function readFolder(c, dir) {
+    const list = await c.list(dir);
+    const out = [];
+    for (const e of list) {
+      if (!e.name || HIDDEN.test(e.name)) continue;
+      const p = (dir === '/' ? '' : dir) + '/' + e.name;
+      let isDir = e.type === 'dir';
+      if (e.type === 'link' || e.type === 'unknown') {
+        if (kindOf(e.name) || /\.[a-z0-9]{2,4}$/i.test(e.name)) {
+          const sz = await c.size(p).catch(() => null);
+          if (sz !== null && sz >= 0) e.size = sz;
+          else isDir = await c.isDir(p);
+        } else isDir = await c.isDir(p);
+      }
+      out.push({ name: e.name, path: p, type: isDir ? 'dir' : 'file', size: isDir ? null : e.size, mtime: e.mtime || null, kind: isDir ? null : kindOf(e.name) });
+    }
+    return out;
+  }
+  function cleanDir(d) {
+    let s = String(d || '/').replace(/\\/g, '/').replace(/\/+/g, '/');
+    if (!s.startsWith('/')) s = '/' + s;
+    if (s.length > 1) s = s.replace(/\/$/, '');
+    if (/(^|\/)\.\.(\/|$)/.test(s) || /[\r\n]/.test(s)) return null;
+    return s;
+  }
+  /** Open one folder on the switcher. At the top, also finds the ISO_record folder so the window can jump straight there. */
+  function browse(ip, dir) {
+    ip = String(ip || '').trim();
+    if (!/^[a-zA-Z0-9.\-:]{1,100}$/.test(ip)) return Promise.resolve({ ok: false, error: 'No switcher address.' });
+    const d = cleanDir(dir);
+    if (!d) return Promise.resolve({ ok: false, error: 'That folder name does not look right.' });
+    const job = bchain.then(async () => {
+      let lastErr = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const c = await browseClient(ip);
+          const entries = await readFolder(c, d);
+          let iso = '';
+          if (d === '/') {
+            // the ISO folder sits on the SSD: /<drive>/ISO_record
+            const hit = entries.find((e) => e.type === 'dir' && /^iso[_ -]?rec/i.test(e.name));
+            if (hit) iso = hit.path;
+            for (const s of entries.filter((e) => e.type === 'dir').slice(0, 4)) {
+              if (iso) break;
+              const inner = await readFolder(c, s.path).catch(() => []);
+              const h = inner.find((e) => e.type === 'dir' && /^iso[_ -]?rec/i.test(e.name));
+              if (h) iso = h.path;
+            }
+          }
+          browseIdle();
+          return { ok: true, ip, dir: d, entries, iso };
+        } catch (e) {
+          lastErr = e;
+          closeBrowse();
+          if (!isNetwork(e) && e.code !== 'ECLOSED') break;
+          await new Promise((r) => setTimeout(r, 800));
+        }
+      }
+      return { ok: false, ip, dir: d, error: friendly(lastErr) + (lastErr && lastErr.code && typeof lastErr.code === 'string' ? ' (' + lastErr.code + ')' : '') };
+    });
+    bchain = job.catch(() => {});
+    return job;
+  }
+
   // ---------- downloading ----------
   function localPathFor(j) {
     const base = settings.dest;
     let dir = base;
+    if (j.base) {
+      // part of a folder download: keep the folder and everything inside it as it is on the switcher
+      const rel = j.path.slice(j.base.length).split('/').filter(Boolean).slice(0, -1).map(safeName);
+      const top = settings.organize ? [safeName(j.switcher || j.ip), j.day || isoDate(j.mtime)] : [];
+      return path.join(base, ...top, ...rel, safeName(j.name));
+    }
     if (settings.organize) {
       const rel = j.path.split('/').filter(Boolean).slice(0, -1).map(safeName);
       dir = path.join(base, safeName(j.switcher || j.ip), isoDate(j.mtime), ...rel);
@@ -242,14 +377,31 @@ function createRecordings(opts) {
     const ip = String(req.ip || catalog.ip || '').trim();
     if (!settings.dest) return { ok: false, error: 'Choose a download folder first.' };
     const list = Array.isArray(req.files) ? req.files : [];
-    if (!list.length) return { ok: false, error: 'Nothing selected.' };
+    const dirs = Array.isArray(req.dirs) ? req.dirs : [];
+    if (!list.length && !dirs.length) return { ok: false, error: 'Nothing selected.' };
     let added = 0;
     let dupes = 0;
+    const live = ['queued', 'downloading', 'waiting', 'listing'];
+    // Whole folders: one "folder" line that looks inside (and inside every folder in it), then adds each file
+    for (const d0 of dirs.slice(0, 200)) {
+      const d = cleanDir(typeof d0 === 'string' ? d0 : d0 && d0.path);
+      if (!d || d === '/') continue;
+      if (jobs.some((j) => j.folder && j.ip === ip && j.path === d && live.includes(j.state))) {
+        dupes++;
+        continue;
+      }
+      jobs.push({
+        id: nextId++, ip, switcher: safeName(req.switcherName || ip), path: d, name: d.split('/').pop(), folder: true,
+        mtime: (d0 && Number(d0.mtime)) || null, size: null, bytes: 0, files: 0, state: 'queued', error: '', note: '',
+        confirmIdle: !!req.confirmIdle, tries: 0,
+      });
+      added++;
+    }
     for (const f of list.slice(0, 2000)) {
       const p = String(f.path || '');
       if (!p.startsWith('/') || p.includes('/../') || /[\r\n]/.test(p)) continue;
       const known = catalog.files.find((x) => x.path === p);
-      if (jobs.some((j) => j.ip === ip && j.path === p && ['queued', 'downloading', 'waiting'].includes(j.state))) {
+      if (jobs.some((j) => !j.folder && j.ip === ip && j.path === p && live.includes(j.state))) {
         dupes++;
         continue;
       }
@@ -289,7 +441,78 @@ function createRecordings(opts) {
       });
   }
 
+  /** A whole folder: look through it (and every folder inside it) and put each file in the line, right after this one. */
+  async function runFolder(j) {
+    j.state = 'listing';
+    j.error = '';
+    j.note = 'Looking inside the folder…';
+    changed(true);
+    const found = [];
+    let c = null;
+    try {
+      const queue = [j.path];
+      let n = 0;
+      while (queue.length) {
+        const dir = queue.shift();
+        if (++n > LIMITS.dirs) throw Object.assign(new Error('The folder has too many folders inside it (over ' + LIMITS.dirs + ').'), { noRetry: true });
+        let entries = null;
+        for (let attempt = 0; attempt < 3 && !entries; attempt++) {
+          try {
+            if (!c || c.closed) c = await connect(j.ip);
+            entries = await readFolder(c, dir);
+          } catch (e) {
+            if (c) c.close();
+            c = null;
+            if (!isNetwork(e) && e.code !== 'ECLOSED') throw e;
+            if (attempt === 2) throw e;
+            j.note = 'The switcher was slow to answer, trying again…';
+            changed(true);
+            await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+          }
+        }
+        if (j.userCancel) throw Object.assign(new Error('Stopped.'), { cancelled: true });
+        for (const e of entries) {
+          if (e.type === 'dir') queue.push(e.path);
+          else found.push(e);
+        }
+        j.files = found.length;
+        j.note = 'Found ' + found.length + ' file' + (found.length === 1 ? '' : 's') + '…';
+        changed();
+        if (found.length > LIMITS.files) throw Object.assign(new Error('The folder has too many files (over ' + LIMITS.files + ').'), { noRetry: true });
+      }
+    } catch (e) {
+      if (e.cancelled || j.userCancel) {
+        j.state = 'cancelled';
+        j.note = 'Stopped.';
+        return;
+      }
+      j.tries++;
+      return fail(j, 'Could not look inside the folder: ' + friendly(e), 'failed');
+    } finally {
+      if (c) c.close();
+    }
+    const base = j.path.split('/').slice(0, -1).join('/');
+    const day = isoDate(j.mtime || (found.length ? Math.max(...found.map((f) => f.mtime || 0)) || null : null));
+    const at = jobs.indexOf(j) + 1;
+    const add = [];
+    for (const f of found) {
+      if (jobs.some((x) => !x.folder && x.ip === j.ip && x.path === f.path && ['queued', 'downloading', 'waiting'].includes(x.state))) continue;
+      add.push({ id: nextId++, ip: j.ip, switcher: j.switcher, path: f.path, name: f.name, size: f.size, mtime: f.mtime, base, day, parent: j.id,
+        bytes: 0, state: 'queued', error: '', note: '', confirmIdle: j.confirmIdle, tries: 0 });
+    }
+    jobs.splice(at, 0, ...add);
+    j.files = found.length;
+    j.size = found.reduce((a, f) => a + (f.size || 0), 0);
+    j.state = 'done';
+    j.note = found.length ? found.length + ' file' + (found.length === 1 ? '' : 's') + ' added to the downloads.' : 'The folder is empty.';
+    j.local = settings.dest ? path.join(settings.dest, ...(settings.organize ? [safeName(j.switcher || j.ip), day] : []), safeName(j.name)) : '';
+  }
+
   async function run(j) {
+    if (j.folder) {
+      j.userCancel = false;
+      return runFolder(j);
+    }
     j.state = 'downloading';
     j.userCancel = false;
     j.error = '';
@@ -441,7 +664,8 @@ function createRecordings(opts) {
   function cancel(id) {
     const j = jobs.find((x) => x.id === Number(id));
     if (!j) return { ok: false, error: 'Not found.' };
-    if (j.state === 'downloading' && j.abort) {
+    if (j.state === 'listing') j.userCancel = true;
+    else if (j.state === 'downloading' && j.abort) {
       j.userCancel = true;
       j.abort.abort();
     }
@@ -451,7 +675,7 @@ function createRecordings(opts) {
   }
   function retry(id, confirmIdle) {
     const j = jobs.find((x) => x.id === Number(id));
-    if (!j || ['downloading', 'queued', 'done'].includes(j.state)) return { ok: false, error: 'Nothing to retry.' };
+    if (!j || ['downloading', 'queued', 'done', 'listing'].includes(j.state)) return { ok: false, error: 'Nothing to retry.' };
     j.state = 'queued';
     j.error = '';
     j.tries = 0;
@@ -484,6 +708,7 @@ function createRecordings(opts) {
     login: () => ({ port: settings.port || 21, user: settings.user || '', pass: settings.pass || '' }),
     state,
     scan,
+    browse,
     queue,
     cancel,
     retry,
@@ -493,6 +718,7 @@ function createRecordings(opts) {
       return settings.dest;
     },
     stop() {
+      closeBrowse();
       jobs.forEach((j) => j.abort && j.abort.abort());
       clearTimeout(sendTimer);
     },
