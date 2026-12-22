@@ -75,6 +75,15 @@
           var el = document.getElementById(a.pre + k);
           if (f && el) el.href = own(f.browser_download_url);
         });
+        // A version whose installer for one system isn't built yet: give that system the newest one there is
+        var miss = Object.keys(a.pick).filter(function (k) { return document.getElementById(a.pre + k) && !rel.assets.some(function (x) { return a.pick[k].test(x.name); }); });
+        if (miss.length) fetch('https://api.github.com/repos/' + a.repo + '/releases?per_page=30').then(function (r) { return r.ok ? r.json() : []; }).then(function (l) {
+          miss.forEach(function (k) {
+            var el = document.getElementById(a.pre + k), f = null, from = l.filter(function (x) { return /^v\d/.test(x.tag_name || '') && !x.draft && !x.prerelease; }).find(function (x) { return (f = x.assets.find(function (y) { return a.pick[k].test(y.name); })); });
+            if (!f) return; el.href = own(f.browser_download_url); var em = el.querySelector('em'); if (em) em.textContent = 'Download ' + from.tag_name.replace(/^v/, '');
+            var h = document.getElementById(a.hero); if (k === os && h) h.href = el.href;
+          });
+        }).catch(function () {});
         var v = String(rel.tag_name || '').replace(/^v/, '');
         var d = rel.published_at ? new Date(rel.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : '';
         if (v) a.ver.forEach(function (id) { var e = document.getElementById(id); if (e) e.textContent = 'Version ' + v + (d ? ' · released ' + d : ''); });
