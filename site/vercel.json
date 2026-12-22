@@ -66,6 +66,11 @@
       "permanent": false
     },
     {
+      "source": "/get/capturepace/:tag(capturepace-v[0-9.]+)/:file",
+      "destination": "https://github.com/sBranha/Software-Updates/releases/download/:tag/:file",
+      "permanent": false
+    },
+    {
       "source": "/get/:app(hog-remote|wing-easy-mode)/:os/:file",
       "destination": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/:app/:os/:file",
       "permanent": false

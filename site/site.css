@@ -123,3 +123,5 @@ form.contact .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hi
 
 /* short clips of the apps */
 .clip{display:block;width:100%;height:auto;background:#0F1216}.phoneclip{max-width:330px;justify-self:center}
+@media (min-width:1000px){.cats{grid-template-columns:1fr 1fr}}
+@media (max-width:460px){nav{gap:0;justify-content:space-between}nav a{padding:8px 7px;font-size:13.5px}}

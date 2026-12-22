@@ -5,6 +5,7 @@
     return String(u)
       .replace(/^https:\/\/github\.com\/sBranha\/GoStream-Remote\/releases\/download\//i, '/get/gostream/')
       .replace(/^https:\/\/github\.com\/sBranha\/V8HD-Controller\/releases\/download\//i, '/get/v8hd/')
+        .replace(/^https:\/\/github\.com\/sBranha\/Software-Updates\/releases\/download\/(?=capturepace-v)/i, '/get/capturepace/')
       .replace(/^https:\/\/raw\.githubusercontent\.com\/sBranha\/Software-Updates\/main\//i, '/get/');
   }
   var ua = navigator.userAgent, pf = navigator.platform || ua;
@@ -94,6 +95,17 @@
     [['sdl-win', /\.exe$/], ['sdl-mac', /\.dmg$/]].forEach(function (q) { var f = rel.assets.find(function (x) { return q[1].test(x.name); }); if (f) document.getElementById(q[0]).href = own(f.browser_download_url); });
     document.getElementById('ver-sdl').textContent = 'Desktop version ' + rel.tag_name.replace('stage-designer-v', '');
   }).catch(function () {});
+
+  // CapturePace: releases in the Software-Updates repo, tagged capturepace-v<version>
+  if (document.getElementById('ver-cp') || document.getElementById('ver-cpb')) {
+    var cpMine = os && document.getElementById('cp-' + os); if (cpMine) cpMine.classList.add('mine');
+    fetch('https://api.github.com/repos/sBranha/Software-Updates/releases?per_page=100').then(function (r) { return r.ok ? r.json() : []; }).then(function (l) {
+      var rel = l.filter(function (x) { return /^capturepace-v\d/.test(x.tag_name || '') && !x.draft && !x.prerelease; })[0]; if (!rel) return;
+      [['cp-win', /\.exe$/], ['cp-mac', /\.dmg$/]].forEach(function (q) { var f = rel.assets.find(function (x) { return q[1].test(x.name); }), e = document.getElementById(q[0]); if (f && e) e.href = own(f.browser_download_url); });
+      ['ver-cp', 'ver-cpb'].forEach(function (id) { var e = document.getElementById(id); if (e) e.textContent = 'Version ' + rel.tag_name.replace('capturepace-v', ''); });
+      var n = document.getElementById('news-cp'); if (n && rel.body) { n.querySelector('div').innerHTML = md(rel.body); n.hidden = false; }
+    }).catch(function () {});
+  }
 
   // Hog Remote and WING Easy Mode publish their newest version to the Software-Updates feed
   var FEED = 'https://raw.githubusercontent.com/sBranha/Software-Updates/main/';
