@@ -71,6 +71,15 @@
     b.dep = d; place();
   }
 
+  /* ---------- light groups: each kind of light is linked on its own, or put lights in groups you name.
+     A group's slider works on top of each light's own brightness, so the balance inside it stays. ---------- */
+  function groupOf(it) { return it.lvl == null ? null : it.grp || it.t; }
+  function master(id) { var g = look.groups && look.groups[id]; return g ? (g.off ? 0 : g.v) : 1; }
+  function live(it) { if (it.lvl == null) return it; var m = master(groupOf(it)) * master('all'); return m === 1 ? it : Object.assign({}, it, { lvl: it.lvl * m }); }
+  function setGroup(id, k, v) { look.groups = look.groups || {}; var g = look.groups[id] = look.groups[id] || { v: 1 }; g[k] = v; }
+  function groupName(id) { var g = look.groups && look.groups[id], n; if (id === 'all') return 'All lights'; if (g && g.name) return g.name; n = PLURAL[id] || 'Group'; return n.charAt(0).toUpperCase() + n.slice(1); }
+  function groupList() { var out = [], n = {}; look.items.forEach(function (i) { var g = groupOf(i); if (!g) return; if (!n[g]) { n[g] = 0; out.push(g); } n[g]++; }); return out.map(function (g) { return { id: g, n: n[g] }; }); }
+
   /* ---------- where things are ---------- */
   function trussInfo(t) {
     var dx = t.x2 - t.x1, dy = t.y2 - t.y1, len = Math.hypot(dx, dy) || 1;
@@ -292,7 +301,7 @@
     gearOrder().forEach(function (it) {
       if (GEAR[it.t].v || GEAR[it.t].glow) {
         var z = CM * it.size; l.g.setTransform(k, 0, 0, k, 0, 0); l.g.save(); l.g.translate(it.x, it.y); l.g.scale(z, z); l.g.rotate((it.rot || 0) * Math.PI / 180);
-        if (GEAR[it.t].glow) GEAR[it.t].glow(l.g, it); else window.StageGear.face(l.g, it, wallPic(it.pic), tiltSeen());
+        if (GEAR[it.t].glow) GEAR[it.t].glow(l.g, live(it)); else window.StageGear.face(l.g, live(it), wallPic(it.pic), tiltSeen());
         l.g.restore(); seen = true; return;
       }
       if (!seen) return;
@@ -378,7 +387,7 @@
   function scene(store, w, h) {
     var list = look.items.filter(function (i) { return GEAR[i.t]; });
     if (!list.length) return { c: photo, only: null, glow: null };
-    var key = look.photo + w + 'x' + h + JSON.stringify(list) + ready, k = w / W;
+    var key = look.photo + w + 'x' + h + JSON.stringify(list) + JSON.stringify(look.groups || 0) + ready, k = w / W;
     if (store.key !== key || store.of !== photo) {
       var a = layer(store, 'scene', w, h), b = layer(store, 'only', w, h); store.key = key; store.of = photo;
       a.g.drawImage(photo, 0, 0, w, h); [a.g, b.g].forEach(function (q) { q.setTransform(k, 0, 0, k, 0, 0); drawAllGear(q); });
@@ -389,7 +398,7 @@
   function compose(g, w, h, store, time) {
     var pic = scene(store, w, h), k = w / W, s = layer(store, 's', w / 2, h / 2), a = layer(store, 'a', w / 2, h / 2), t = layer(store, 't', w, h);
     [s.g, a.g].forEach(function (q) { q.setTransform(k / 2, 0, 0, k / 2, 0, 0); q.globalCompositeOperation = 'lighten'; });   // lighten: stacked lights of one colour stay that colour
-    look.items.forEach(function (it) { light(it, s.g, a.g, time); });
+    look.items.forEach(function (it) { light(live(it), s.g, a.g, time); });
     // the photo, with the room lights down
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     g.drawImage(pic.c, 0, 0, w, h);
@@ -406,7 +415,7 @@
     g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.24; g.drawImage(s.c, 0, 0, w, h);
     // gear, then beams in the haze over it
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setTransform(k, 0, 0, k, 0, 0);
-    look.items.forEach(function (it) { gear(g, it, time); });
+    look.items.forEach(function (it) { gear(g, live(it), time); });
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.08 + 0.92 * look.haze;
     g.drawImage(a.c, 0, 0, w, h);
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
@@ -536,7 +545,7 @@
   $('sd-mark-ok').onclick = function () { endMark(true); }; $('sd-mark-no').onclick = function () { endMark(false); }; $('sd-mark-go').onclick = startMark;
 
   /* ---------- changes, undo, saving ---------- */
-  function snap() { return JSON.stringify({ items: look.items, room: look.room, haze: look.haze, stage: look.stage || null }); }
+  function snap() { return JSON.stringify({ items: look.items, room: look.room, haze: look.haze, stage: look.stage || null, groups: look.groups || {} }); }
   var before = '';
   function commit() {                  // call after a finished change
     var now = snap(); if (now === before) return;
@@ -546,7 +555,7 @@
   function step(from, to) {
     if (!look || !from.length) return;
     to.push(before); before = from.pop();
-    var s = JSON.parse(before); look.items = s.items; look.room = s.room; look.haze = s.haze; look.stage = s.stage;
+    var s = JSON.parse(before); look.items = s.items; look.room = s.room; look.haze = s.haze; look.stage = s.stage; look.groups = s.groups || {};
     if (!byId(sel)) sel = null;
     refresh(); save();
   }
@@ -959,6 +968,40 @@
   feet('sd-ww', 'ww', 20, 3000); feet('sd-hh', 'hh', 10, 1500);
   $('sd-rot').addEventListener('input', function () { S().rot = +this.value; $('sd-rot-v').textContent = this.value + '°'; draw(); });
   $('sd-rot').addEventListener('change', commit);
+  // one row per group: name, on/off, slider, colour for all
+  function groupRow(id, n) {
+    var d = document.createElement('div'), top = document.createElement('div'), nm, on = document.createElement('button'), sl = document.createElement('input'), out = document.createElement('output'), g = (look.groups || {})[id] || { v: 1 };
+    d.className = 'sd-group' + (g.off ? ' off' : ''); d.dataset.id = id; top.className = 'sd-gtop';
+    if (g.name) { nm = document.createElement('input'); nm.value = g.name; nm.maxLength = 30; nm.setAttribute('aria-label', 'Group name'); nm.addEventListener('change', function () { setGroup(id, 'name', nm.value.trim().slice(0, 30) || 'Group'); commit(); }); }
+    else { nm = document.createElement('b'); nm.textContent = groupName(id); }
+    top.append(nm); if (n) { var c = document.createElement('small'); c.textContent = n; c.title = n + ' linked'; top.append(c); }
+    out.textContent = g.off ? 'Off' : Math.round(g.v * 100) + '%'; top.append(out);
+    if (id !== 'all') {
+      var lab = document.createElement('label'), pick = document.createElement('input'), first = look.items.find(function (i) { return groupOf(i) === id; }); lab.className = 'sd-gcol'; lab.style.background = first.c; lab.title = 'Color for the whole group'; pick.type = 'color'; pick.value = first.c; pick.setAttribute('aria-label', 'Color for ' + groupName(id));
+      pick.addEventListener('input', function () { look.items.forEach(function (i) { if (groupOf(i) === id) i.c = pick.value; }); lab.style.background = pick.value; draw(); }); pick.addEventListener('change', commit); lab.append(pick); top.append(lab);
+    }
+    on.type = 'button'; on.textContent = g.off ? 'Turn on' : 'Turn off'; on.setAttribute('aria-label', (g.off ? 'Turn on ' : 'Turn off ') + groupName(id)); on.onclick = function () { setGroup(id, 'off', !g.off); commit(); }; top.append(on);
+    sl.type = 'range'; sl.min = 0; sl.max = 100; sl.value = Math.round(g.v * 100); sl.setAttribute('aria-label', groupName(id) + ' brightness');
+    sl.addEventListener('input', function () { setGroup(id, 'v', sl.value / 100); setGroup(id, 'off', false); d.classList.remove('off'); out.textContent = sl.value + '%'; draw(); }); sl.addEventListener('change', commit);
+    d.append(top, sl); return d;
+  }
+  function showGroups() {
+    var box = $('sd-groups'), list = groupList(), had = document.activeElement, keep = had && had.closest && had.closest('.sd-group'), kid = keep && keep.dataset.id, tag = keep && (had.type || ''); box.textContent = '';
+    hide('sd-groupbox', !!mark || !list.length); if (list.length > 1) box.append(groupRow('all', 0));
+    list.forEach(function (g) { box.append(groupRow(g.id, g.n)); });
+    if (kid) { var row = box.querySelector('[data-id="' + kid + '"]'), f = row && [].find.call(row.querySelectorAll('input,button'), function (q) { return q.type === tag; }); if (f) f.focus({ preventScroll: true }); }
+    var it = byId(sel), pick = $('sd-grp'); hide('sd-c-grp', !it || it.lvl == null); if (!it || it.lvl == null) return;
+    pick.textContent = ''; var own = document.createElement('option'); own.value = ''; own.textContent = 'All ' + PLURAL[it.t]; pick.append(own);
+    Object.keys(look.groups || {}).forEach(function (id) { if (!look.groups[id].name) return; var o = document.createElement('option'); o.value = id; o.textContent = look.groups[id].name; pick.append(o); });
+    var nw = document.createElement('option'); nw.value = '+'; nw.textContent = 'New group…'; pick.append(nw); pick.value = it.grp || '';
+  }
+  $('sd-grp').addEventListener('change', function () {
+    var it = byId(sel), v = this.value; if (!it) return;
+    if (v === '+') { v = 'g' + uid(); setGroup(v, 'name', 'Group ' + (Object.keys(look.groups).filter(function (k) { return look.groups[k].name; }).length + 1)); }
+    var was = it.grp; if (v) it.grp = v; else delete it.grp;
+    if (was && !look.items.some(function (i) { return i.grp === was; })) delete look.groups[was];
+    commit();
+  });
   function seg(k, v) { document.querySelectorAll('.sd-seg[data-k="' + k + '"] button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === String(v)); }); }
   function hide(id, h) { $(id).hidden = h; }
   function refresh() {
@@ -970,12 +1013,12 @@
       $('sd-kind').textContent = NAMES[it.t];
       hide('sd-c-color', !it.c); hide('sd-c-dep', !look.stage); if (look.stage) showDep(); hide('sd-c-rot', !stuff); hide('sd-c-yaw', !stuff || !stuff.d3); if (stuff && stuff.d3) { $('sd-yaw').value = it.yaw || 0; $('sd-yaw-v').textContent = (it.yaw || 0) + '°'; seg('yaw', it.yaw || 0); } hide('sd-flip', !stuff || !!stuff.v || !!stuff.l); hide('sd-c-lvl', it.lvl == null); hide('sd-c-dims', !stuff || !stuff.r); if (stuff && stuff.r) { $('sd-ww').value = +(it.ww / 30.48).toFixed(1); $('sd-hh').value = +(it.hh / 30.48).toFixed(1); }
       hide('sd-c-show', !stuff || !stuff.v); hide('sd-c-spread', !light || it.face); hide('sd-c-land', !rig || it.face || it.t === 'house' || it.t === 'laser'); hide('sd-c-lens', it.t !== 'house'); if (it.t === 'house') seg('lens', [25, 35, 45, 60].find(function (d) { return Math.abs(Math.tan(d * Math.PI / 360) - it.spread) < 0.012; })); hide('sd-down', !rig || !!it.face || !!it.floor); hide('sd-c-face', it.t !== 'par'); hide('sd-c-floor', !rig || it.t === 'house'); hide('sd-turn', it.t !== 'truss');
-      $('sd-hint').textContent = stuff && stuff.r ? 'Drag the side or top dot to stretch it one way, or the corner for both.' : stuff && stuff.clip ? 'Drop it on a truss and it hangs there, or put it anywhere.' : it.t === 'house' ? 'Lights the seats. For the whole room at once, use Room lights below.' : stuff ? (stuff.g ? (it.on ? 'On its stand. Drag it off to move it by itself, or drag the stand to move both.' : 'Drop it on a guitar stand and it sits there.') : it.t === 'gstand' ? 'Drop a guitar here and it moves with the stand.' : 'Lower on the photo puts it closer to the front.') : it.t === 'truss' ? 'Drag an orange end to stretch or tilt it. Lights dropped on it clamp on and move with it.' : it.face ? 'This par shines straight at the crowd.' : it.t === 'up' ? 'Drag the orange dot to set how high it washes.' : 'Drag the orange dot to aim it.';
+      $('sd-hint').textContent = stuff && stuff.r ? 'Drag the side or top dot to stretch it one way, or the corner for both.' : stuff && stuff.clip ? 'Drop it on a truss and it hangs there, or put it anywhere.' : it.t === 'house' ? 'Lights the seats. To dim all the house lights together, use Dimmers below.' : stuff ? (stuff.g ? (it.on ? 'On its stand. Drag it off to move it by itself, or drag the stand to move both.' : 'Drop it on a guitar stand and it sits there.') : it.t === 'gstand' ? 'Drop a guitar here and it moves with the stand.' : 'Lower on the photo puts it closer to the front.') : it.t === 'truss' ? 'Drag an orange end to stretch or tilt it. Lights dropped on it clamp on and move with it.' : it.face ? 'This par shines straight at the crowd.' : it.t === 'up' ? 'Drag the orange dot to set how high it washes.' : 'Drag the orange dot to aim it.';
       $('sd-match').textContent = stuff ? 'Make all stage gear this scale' : 'Make all ' + PLURAL[it.t] + ' match'; hide('sd-match', look.items.filter(function (o) { return stuff ? GEAR[o.t] : o.t === it.t; }).length < 2);
       showSize(); if (it.lvl != null) showLvl(); if (stuff && stuff.v) { seg('show', it.show); seg('fit', it.fit || 'fill'); hide('sd-c-fit', it.show !== 'pic'); hide('sd-c-pic', it.show !== 'pic'); } if (it.c) markColors(); if (stuff) { $('sd-rot').value = it.rot || 0; $('sd-rot-v').textContent = (it.rot || 0) + '°'; }
       if (light) { showSpread(); seg('land', it.land); seg('face', it.face ? 1 : 0); seg('floor', it.floor ? 1 : 0); }
     }
-    showRoom(); showHaze();
+    showRoom(); showHaze(); showGroups();
     $('sd-undo').disabled = mark || !undo.length; $('sd-redo').disabled = mark || !redo.length;
     var n = {}, list = $('sd-list'); list.textContent = '';
     look.items.forEach(function (o) {
@@ -1011,13 +1054,13 @@
   };
   $('sd-export').onclick = function () {
     var r = new FileReader();
-    r.onload = function () { download(new Blob([JSON.stringify({ stageDesigner: 1, name: look.name, room: look.room, haze: look.haze, stage: look.stage || null, items: look.items, pics: look.pics || {}, photo: r.result })], { type: 'application/json' }), fname('.stage.json')); say('Design file saved. Open it here on any computer to keep working.'); };
+    r.onload = function () { download(new Blob([JSON.stringify({ stageDesigner: 1, name: look.name, room: look.room, haze: look.haze, stage: look.stage || null, groups: look.groups || {}, items: look.items, pics: look.pics || {}, photo: r.result })], { type: 'application/json' }), fname('.stage.json')); say('Design file saved. Open it here on any computer to keep working.'); };
     r.readAsDataURL(photoBlob);
   };
   function cleanItems(list, h) {       // only take what we understand from a file
     var ids = {}, num = function (v, a, b, d) { return typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d; };
     var out = (Array.isArray(list) ? list : []).slice(0, 400).filter(function (i) { return i && NAMES.hasOwnProperty(i.t); }).map(function (i) {
-      var o = { id: uid(), t: i.t, size: num(i.size, 0.03, 3, 0.8) }; ids[String(i.id)] = o;
+      var o = { id: uid(), t: i.t, size: num(i.size, 0.03, 3, 0.8) }; ids[String(i.id)] = o; if (typeof i.grp === 'string' && /^[a-z0-9]+$/.test(i.grp)) o.grp = i.grp;
       if (GEAR[i.t]) {
         o.x = num(i.x, 0, W, 600); o.y = num(i.y, 0, h, h * 0.8); o.rot = num(i.rot, -90, 90, 0); o.yaw = num(i.yaw, -180, 180, 0); o.flip = !!i.flip; o.z = num(i.z, -999, 999, 0);
         if (GEAR[i.t].c) o.c = /^#[0-9a-f]{6}$/i.test(i.c) ? i.c : GEAR[i.t].c;
@@ -1056,6 +1099,9 @@
       return readPhoto(new Blob([u8], { type: 'image/jpeg' })).then(function (c) {
         return startLook(c, String(d.name || 'My stage').slice(0, 60), cleanStage(d.stage, c.width, W * c.height / c.width)).then(function () {
           look.pics = {}; Object.keys(d.pics || {}).slice(0, 40).forEach(function (id) { if (/^[a-z0-9]+$/.test(id) && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.pics[id])) look.pics[id] = d.pics[id]; });
+          look.groups = {}; Object.keys(d.groups || {}).slice(0, 60).forEach(function (id) {
+            var q = d.groups[id]; if (!/^[a-z0-9]+$/.test(id) || !q) return; var o = { v: typeof q.v === 'number' && isFinite(q.v) ? clamp(q.v, 0, 1) : 1 }; if (q.off) o.off = true; if (typeof q.name === 'string') o.name = q.name.slice(0, 30); look.groups[id] = o;
+          });
           look.items = cleanItems(d.items, H()); if (typeof d.room === 'number') look.room = clamp(d.room, 0, 1); if (typeof d.haze === 'number') look.haze = clamp(d.haze, 0, 1);
           if (mark) endMark(false);
           place(); undo = []; redo = []; before = snap(); refresh(); return saveNow();

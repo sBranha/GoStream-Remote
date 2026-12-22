@@ -79,6 +79,7 @@
             <label class="sd-b" id="sd-c-pic">Choose a picture<input type="file" id="sd-wallpic" accept="image/*"></label>
             <div class="sd-seg" data-k="fit" id="sd-c-fit" role="group" aria-label="How the picture fits"><button type="button" data-v="fill">Fill and crop</button><button type="button" data-v="stretch">Stretch to fit</button></div></div>
           <label class="sd-f" id="sd-c-lvl"><span>Brightness <output id="sd-lvl-v"></output></span><input type="range" id="sd-lvl" min="0" max="100"></label>
+          <label class="sd-f" id="sd-c-grp"><span>Linked with</span><select id="sd-grp"></select></label>
           <label class="sd-f" id="sd-c-spread"><span>Beam width <output id="sd-spread-v"></output></span><input type="range" id="sd-spread" min="3" max="80"></label>
           <label class="sd-f" id="sd-c-dep"><span>Front to back <output id="sd-dep-v"></output></span><input type="range" id="sd-dep" min="0" max="100"></label>
           <label class="sd-f"><span>Bigger or smaller <output id="sd-size-v"></output></span><input type="range" id="sd-size" min="3" max="300"></label>
@@ -97,6 +98,7 @@
             <button class="sd-b wide del" type="button" data-act="del">Delete</button>
           </div>
         </div>
+        <div class="sd-box" id="sd-groupbox" hidden><h2>Dimmers</h2><p>Lights of the same kind are linked. One slider dims them all.</p><div id="sd-groups"></div></div>
         <div class="sd-box" id="sd-roombox">
           <h2>The room</h2>
           <label class="sd-f"><span>Room lights <output id="sd-room-v"></output></span><input type="range" id="sd-room" min="0" max="100"></label>
