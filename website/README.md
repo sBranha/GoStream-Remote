@@ -5,5 +5,6 @@ The live site (gostream-remote.vercel.app) is now the multi-page site in the **`
 - Pages: home (Switchers / Lighting / Sound / Contact), one page per app.
 - `site.css`, `guides.js` (setup guides), `dl.js` (download buttons: GitHub releases for GoStream Remote, GoStream Switch and V-8HD Controller; the Software-Updates feed for Hog Remote and WING Easy Mode).
 - `stage-designer.html/.js/.css` and `stage-gear.js` (instruments, stands and furniture, drawn in cm): Stage Designer (under Lighting), a planning tool that runs in the browser. Its lights are redrawn from `stage-designer-parts` in the Hog-Remote repo; photos and looks stay in the visitor's browser.
+- `stage-demo.json` + `img/stage-demo.jpg`: the Stage Designer demo (`/stage-designer#demo`), built by `tools/make-stage-demo.py`. Bump `demo` in it when the demo changes, so returning visitors get the new one.
 - Pictures still load from `website/img/` through jsDelivr, pinned to a commit (`@<sha>`): after changing a picture, push it, then point the links at the new commit.
 - `website/index.html` is the old one-page site, kept for reference. Old `#section` links on the home page forward to the new pages.

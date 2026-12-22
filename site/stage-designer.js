@@ -458,7 +458,14 @@
     t.g.drawImage(s.c, 0, 0, w, h); t.g.globalCompositeOperation = 'multiply'; t.g.drawImage(pic.c, 0, 0, w, h);
     g.globalCompositeOperation = 'lighter'; g.drawImage(t.c, 0, 0); g.globalAlpha = 0.5; g.drawImage(t.c, 0, 0);
     if (pic.only) {                    // anything standing in a beam catches it
-      t = layer(store, 't', w, h); t.g.drawImage(a.c, 0, 0, w, h); t.g.globalCompositeOperation = 'multiply'; t.g.drawImage(pic.only, 0, 0);
+      t = layer(store, 't', w, h); t.g.drawImage(a.c, 0, 0, w, h);
+      t.g.setTransform(k, 0, 0, k, 0, 0); t.g.globalCompositeOperation = 'lighten';
+      look.items.forEach(function (o) {  // and people and gear standing where a light lands are lit from top to bottom, not just at their feet
+        var it = live(o); if (GEAR[it.t] || it.t === 'truss' || it.t === 'up' || it.t === 'house' || it.t === 'laser' || !it.lvl || it.face || it.floor || it.land !== 'floor') return;
+        var m = aim(it, time), tall = 190 * (look.stage ? perCm(m.ey) : CM), rx = Math.max(6, m.len / Math.max(0.35, Math.hypot(m.dx, m.dy)) * it.spread * (B(it.t) === 'mover' ? m.near : 1) * 1.3);
+        blob(t.g, m.ex, m.ey - tall * 0.4, rx, tall * 0.95, rgb(it.c), [[0, 0.6 * it.lvl], [0.6, 0.45 * it.lvl], [1, 0]]);
+      });
+      t.g.setTransform(1, 0, 0, 1, 0, 0); t.g.globalCompositeOperation = 'multiply'; t.g.drawImage(pic.only, 0, 0);
       g.globalAlpha = 1; g.drawImage(t.c, 0, 0); g.drawImage(t.c, 0, 0);
     }
     if (pic.glow) { g.globalAlpha = 1; g.drawImage(pic.glow, 0, 0); }
@@ -1113,6 +1120,7 @@
   }
   function pickInput(id, fn) { $(id).addEventListener('change', function () { var f = this.files[0]; this.value = ''; fn(f); }); }
   pickInput('sd-file', newFromFile); pickInput('sd-file2', newFromFile); pickInput('sd-swap', changePhoto); pickInput('sd-wallpic', wallPicture); pickInput('sd-open2', openFile);
+  $('sd-demo').onclick = openDemo; $('sd-demo2').onclick = openDemo;
   $('sd-sample').onclick = function () { startLook(sampleStage(), 'Practice stage', { q: [[128, 480], [1072, 480], [1155, 600], [45, 600]], ph: 150 }); };
   function fname(ext) { return ((look.name.replace(/[^\p{L}\p{N} ._-]/gu, '').trim()) || 'Stage look') + ext; }
   function download(b, n) { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = n; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 20000); }
@@ -1167,13 +1175,8 @@
       if (q.id === d.scene) out.at = o.id; out.push(o);
     }); return out;
   }
-  function openFile(f) {
-    if (!f) return;
-    say(''); f.text().then(function (txt) {
-      var d = JSON.parse(txt);
-      if (!d.stageDesigner || !/^data:image\/(jpeg|png|webp);base64,/.test(d.photo)) throw new Error('not ours');
-      var bin = atob(d.photo.split(',')[1]), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-      return readPhoto(new Blob([u8], { type: 'image/jpeg' })).then(function (c) {
+  function loadDesign(d, blob) {
+      return readPhoto(blob).then(function (c) {
         return startLook(c, String(d.name || 'My stage').slice(0, 60), cleanStage(d.stage, c.width, W * c.height / c.width)).then(function () {
           look.pics = {}; Object.keys(d.pics || {}).slice(0, 40).forEach(function (id) { if (/^[a-z0-9]+$/.test(id) && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.pics[id])) look.pics[id] = d.pics[id]; });
           look.groups = {}; Object.keys(d.groups || {}).slice(0, 60).forEach(function (id) {
@@ -1181,10 +1184,35 @@
           });
           var ids = {}; look.items = cleanItems(d.items, H(), ids); look.scenes = cleanScenes(d, H(), ids); look.scene = look.scenes.at || (look.scenes[0] && look.scenes[0].id) || null; look.sceneThumbs = {}; if ([0, 1, 2, 5].indexOf(d.fadeT) >= 0) look.fadeT = d.fadeT; if (typeof d.room === 'number') look.room = clamp(d.room, 0, 1); if (typeof d.haze === 'number') look.haze = clamp(d.haze, 0, 1);
           if (mark) endMark(false);
-          place(); undo = []; redo = []; before = snap(); refresh(); return saveNow();
+          place(); undo = []; redo = []; before = snap(); refresh(); 
+          if (look.scenes.length) {    // a small picture for every scene
+            var at = look.scene, hold = snap(); look.scenes.forEach(function (q) { look.scene = q.id; applyScene(q); look.sceneThumbs[q.id] = small(150, 0.7); });
+            var o = JSON.parse(hold); look.items = o.items; look.room = o.room; look.haze = o.haze; look.groups = o.groups; look.scenes = o.scenes; look.scene = at; capture(); before = snap(); refresh();
+          }
+          return saveNow();
         });
       });
+  }
+  function openFile(f) {
+    if (!f) return;
+    say(''); f.text().then(function (txt) {
+      var d = JSON.parse(txt);
+      if (!d.stageDesigner || !/^data:image\/(jpeg|png|webp);base64,/.test(d.photo)) throw new Error('not ours');
+      var bin = atob(d.photo.split(',')[1]), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      return loadDesign(d, new Blob([u8], { type: 'image/jpeg' }));
     }).then(function () { $('sd-looks').close(); }).catch(function () { $('sd-looks').close(); say('That is not a Stage Designer file.'); });
+  }
+  // The demo: a church stage with a full band, a light rig and five scenes. Opened again, it picks up where you left it.
+  var demoBusy = false;
+  function openDemo() {
+    if (demoBusy) return; demoBusy = true; say('Opening the demo…');
+    var get = function (u) { return fetch(u).then(function (q) { if (!q.ok) throw new Error(q.status); return q; }); };
+    get('/stage-demo.json').then(function (q) { return q.json(); }).then(function (d) {
+      return tx('looks', 'readonly', function (s) { return s.getAll(); }).catch(function () { return []; }).then(function (all) {
+        var had = all.find(function (l) { return l.demo === d.demo; }); if (had) return openLook(had.id);
+        return get('/img/stage-demo.jpg').then(function (q) { return q.blob(); }).then(function (b) { return loadDesign(d, b); }).then(function () { look.demo = d.demo; return saveNow(); });
+      });
+    }).then(function () { say('Tap a scene under the picture, or press 1 to 5, to fade between them.'); }).catch(function () { say('The demo would not open. Check the internet connection and try again.'); }).then(function () { demoBusy = false; if ($('sd-looks').open) $('sd-looks').close(); });
   }
 
   /* ---------- my looks ---------- */
@@ -1217,7 +1245,7 @@
   $('sd-mine').onclick = showLooks; $('sd-mine2').onclick = showLooks; $('sd-looks-x').onclick = function () { $('sd-looks').close(); };
   $('sd-copy').onclick = function () {
     if (!look) return;
-    saveNow().then(function () { look = JSON.parse(JSON.stringify(look)); look.id = uid(); look.name = (look.name + ' copy').slice(0, 60); $('sd-name').value = look.name; undo = []; redo = []; before = snap(); refresh(); return saveNow(); }).then(function () { say('This is a new copy. The first look is still in My looks.'); });
+    saveNow().then(function () { look = JSON.parse(JSON.stringify(look)); look.id = uid(); delete look.demo; look.name = (look.name + ' copy').slice(0, 60); $('sd-name').value = look.name; undo = []; redo = []; before = snap(); refresh(); return saveNow(); }).then(function () { say('This is a new copy. The first look is still in My looks.'); });
   };
 
   // drop a photo or a design file anywhere on the page
@@ -1239,6 +1267,8 @@
 
   // pick up where you left off
   var lastId = null; try { lastId = localStorage.getItem('sd-last'); } catch (e) {}
-  $('sd-empty').hidden = !!lastId;
-  if (lastId) openLook(lastId).catch(function () { $('sd-empty').hidden = false; });
+  var wantDemo = location.hash === '#demo';
+  if (wantDemo) { history.replaceState(null, '', location.pathname); openDemo(); if (!lastId) $('sd-empty').hidden = false; }
+  else $('sd-empty').hidden = !!lastId;
+  if (lastId && !wantDemo) openLook(lastId).catch(function () { $('sd-empty').hidden = false; });
 })();
