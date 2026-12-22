@@ -1,7 +1,8 @@
-# GoStream Remote website
+# Tech Booth Apps website
 
-The public page at the Vercel project **gostream-remote** (separate from aminoexchange).
-Deployed to Vercel as plain files (index.html, demo/index.html). Pictures load from this folder through jsDelivr, and /demo/ loads `ui/index.html` from GitHub the same way, so the online demo is always the current app in demo mode.
-Download buttons look up the newest GitHub release in the visitor's browser.
+The live site (gostream-remote.vercel.app) is now the multi-page site in the **`site/`** folder, deployed by the Vercel project **gostream-remote** with Root Directory `site`.
 
-Picture links are pinned to a commit (`@<sha>`), not `@main`: jsDelivr keeps `@main` files for up to a week, so a picture that was replaced kept showing the old one. After changing a picture, push it, then point the links at the new commit.
+- Pages: home (Switchers / Lighting / Sound / Contact), one page per app.
+- `site.css`, `guides.js` (setup guides), `dl.js` (download buttons: GitHub releases for GoStream Remote, GoStream Switch and V-8HD Controller; the Software-Updates feed for Hog Remote and WING Easy Mode).
+- Pictures still load from `website/img/` through jsDelivr, pinned to a commit (`@<sha>`): after changing a picture, push it, then point the links at the new commit.
+- `website/index.html` is the old one-page site, kept for reference. Old `#section` links on the home page forward to the new pages.
