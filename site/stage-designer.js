@@ -1,0 +1,753 @@
+// Stage Designer: put movers, pars, uplights and truss on a photo of your stage.
+// The lights are the ones saved in Hog-Remote/stage-designer-parts (same shapes, colours and pan + tilt),
+// redrawn on a canvas so the picture you save matches what you see. Everything stays in this browser.
+(function () {
+  'use strict';
+  var W = 1200;                       // the photo is always 1200 units wide, whatever its real size
+  var COLORS = [['Amber', '#f0a020'], ['Blue', '#3d9bff'], ['Green', '#2fbf5b'], ['Red', '#e5483f'], ['White', '#f4f1e8'], ['Purple', '#a35cff'], ['Pink', '#ff4fa3'], ['Cyan', '#22d3ee']];
+  var NAMES = { mover: 'Mover', par: 'Par', up: 'Uplight', truss: 'Truss' };
+  var PLURAL = { mover: 'movers', par: 'pars', up: 'uplights', truss: 'truss pieces' };
+  var DEPTH = 32;                     // truss thickness at size 1
+
+  function $(id) { return document.getElementById(id); }
+  var cv = $('sd-canvas'), cx = cv.getContext('2d'), holder = $('sd-holder');
+  var look = null, photo = null, photoBlob = null;   // photo: canvas with the picture on it
+  var sel = null, undo = [], redo = [], moving = false, t0 = 0, color = COLORS[1][1];
+  var last = { mover: { size: 0.8, spread: 0.13 }, par: { size: 0.8, spread: 0.3 }, up: { size: 0.8, spread: 0.3 }, truss: { size: 0.8 } };
+
+  function H() { return look ? W * look.h / look.w : 675; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function byId(id) { return look && look.items.find(function (i) { return i.id === id; }); }
+  function rgb(h) { var n = parseInt(h.slice(1), 16); return (n >> 16) + ',' + (n >> 8 & 255) + ',' + (n & 255); }
+  function newCanvas(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+
+  /* ---------- where things are ---------- */
+  function trussInfo(t) {
+    var dx = t.x2 - t.x1, dy = t.y2 - t.y1, len = Math.hypot(dx, dy) || 1;
+    return { ux: dx / len, uy: dy / len, len: len };
+  }
+  function trussPoint(t, u) {          // where a clamp grabs the truss: under it when flat, on its middle when upright
+    var i = trussInfo(t); u = clamp(u, 0, i.len);
+    var nx = -i.uy, ny = i.ux; if (ny < 0) { nx = -nx; ny = -ny; }
+    var off = DEPTH * t.size / 2 * ny;
+    return { x: t.x1 + i.ux * u + nx * off, y: t.y1 + i.uy * u + ny * off };
+  }
+  function place() {                   // lights clamped to truss follow it
+    look.items.forEach(function (it) {
+      if (!it.on) return;
+      var t = byId(it.on);
+      if (!t) { delete it.on; delete it.u; return; }
+      it.u = clamp(it.u, 0, trussInfo(t).len);
+      var p = trussPoint(t, it.u); it.x = p.x; it.y = p.y;
+    });
+  }
+  function nearTruss(x, y) {
+    var best = null, d0 = 26;
+    look.items.forEach(function (t) {
+      if (t.t !== 'truss') return;
+      var i = trussInfo(t), u = (x - t.x1) * i.ux + (y - t.y1) * i.uy;
+      if (u < -12 || u > i.len + 12) return;
+      var p = trussPoint(t, u), d = Math.hypot(p.x - x, p.y - y);
+      if (d < d0) { d0 = d; best = { id: t.id, u: clamp(u, 0, i.len) }; }
+    });
+    return best;
+  }
+  function attach(it) {
+    delete it.on; delete it.u;
+    if (it.t === 'up' || it.t === 'truss' || it.floor) return;
+    var n = nearTruss(it.x, it.y);
+    if (n) { it.on = n.id; it.u = n.u; place(); }
+  }
+  function pivot(it) {
+    if (it.t === 'up') return { x: it.x, y: it.y - 12 * it.size };
+    var d = (it.t === 'mover' ? 32 : 24) * it.size;
+    return { x: it.x, y: it.y + (it.floor ? -d : d) };
+  }
+  // Direction and reach of a light right now. Moving heads swing with the saved parts' real pan (80 deg) and tilt (38 deg).
+  function aim(it, time) {
+    var p = pivot(it), ax = it.ax, ay = it.ay, near = 1;
+    if (time != null && it.t === 'mover') {
+      var ph = (it.x / W) * 5, pan = 1.396 * Math.sin(time * 0.35 + ph), tl = 0.663 * Math.sin(time * 0.775 + ph);
+      var vx = Math.sin(tl) * Math.sin(pan), vy = Math.cos(tl), vz = Math.sin(tl) * Math.cos(pan);
+      near = 1 / (1 - vz * 0.35);
+      var a = Math.atan2(vx, vy), f = Math.hypot(vx, vy) * near, c = Math.cos(a), s = Math.sin(a);
+      var nx = (ax * c - ay * s) * f; ay = (ax * s + ay * c) * f; ax = nx;
+    }
+    var len = Math.hypot(ax, ay) || 1;
+    return { px: p.x, py: p.y, dx: ax / len, dy: ay / len, len: len, ex: p.x + ax, ey: p.y + ay, near: near };
+  }
+
+  /* ---------- drawing the light ---------- */
+  function cone(g, a, start, r0, r1, col, alpha, soft, stops) {
+    var sx = a.px + a.dx * start, sy = a.py + a.dy * start, nx = -a.dy, ny = a.dx;
+    var gr = g.createLinearGradient(sx, sy, a.ex, a.ey);
+    stops.forEach(function (s) { gr.addColorStop(s[0], 'rgba(' + col + ',' + Math.min(1, 1.45 * s[1] * alpha / soft).toFixed(4) + ')'); });
+    g.fillStyle = gr;
+    for (var i = 0; i < soft; i++) {
+      var k = 1 - i / soft * 0.8, b = r1 * k, c = r0 * (1 - i / soft * 0.4);
+      g.beginPath();
+      g.moveTo(sx + nx * c, sy + ny * c);
+      g.lineTo(a.ex + nx * b, a.ey + ny * b);
+      g.quadraticCurveTo(a.ex + a.dx * b * 0.35, a.ey + a.dy * b * 0.35, a.ex - nx * b, a.ey - ny * b);
+      g.lineTo(sx - nx * c, sy - ny * c);
+      g.closePath(); g.fill();
+    }
+  }
+  function blob(g, x, y, rx, ry, col, stops) {
+    g.save(); g.translate(x, y); g.scale(1, ry / rx);
+    var gr = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+    stops.forEach(function (s) { gr.addColorStop(s[0], 'rgba(' + col + ',' + s[1].toFixed(4) + ')'); });
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.restore();
+  }
+  // s: light landing on the stage. a: light you see in the air.
+  function light(it, s, a, time) {
+    if (it.t === 'truss' || !it.lvl) return;
+    var col = rgb(it.c), v = it.lvl, z = it.size, m = aim(it, time);
+    if (it.t === 'up') {
+      var r = m.len * it.spread * 1.3;
+      cone(s, m, 0, 10 * z, r, col, 1.0 * v, 9, [[0, 1], [0.5, 0.5], [1, 0]]);
+      cone(a, m, 0, 8 * z, r * 0.8, col, 0.3 * v, 6, [[0, 1], [0.5, 0.22], [0.9, 0], [1, 0]]);
+      blob(a, m.px, m.py, 26 * z, 14 * z, col, [[0, 0.8 * v], [1, 0]]);
+      return;
+    }
+    if (it.t === 'par' && it.face) {
+      blob(a, m.px, m.py, 120 * z, 120 * z, col, [[0, 0.75 * v], [0.2, 0.4 * v], [0.5, 0.1 * v], [1, 0]]);
+      blob(s, m.px, m.py, 230 * z, 230 * z, col, [[0, 0.35 * v], [1, 0]]);
+      return;
+    }
+    var mover = it.t === 'mover', w = m.len / Math.max(0.35, Math.hypot(m.dx, m.dy)) * it.spread * (mover ? m.near : 1);
+    var air = it.land === 'air';
+    cone(a, m, (mover ? 11 : 13) * z, (mover ? 11 : 10) * z, w, col, (mover ? 0.95 : 0.45) * v, mover ? 6 : 8,
+      air ? [[0, 0.75], [0.5, 0.25], [1, 0]] : [[0, 0.75], [0.35, 0.3], [0.75, 0.13], [1, 0.04]]);
+    if (!air) {
+      var rx = Math.max(6, w * 1.3), ry = it.land === 'floor' ? rx * 0.34 : rx, hot = mover ? 1 : 0.8;
+      blob(s, m.ex, m.ey, rx, ry, col, mover ? [[0, hot * v], [0.6, 0.85 * v], [0.85, 0.3 * v], [1, 0]] : [[0, hot * v], [0.5, 0.5 * v], [1, 0]]);
+    }
+  }
+
+  /* ---------- drawing the gear ---------- */
+  function box(g, x, y, w, h, r, fill, stroke) {
+    g.beginPath();
+    if (typeof r === 'number') r = [r, r, r, r];
+    g.moveTo(x + r[0], y); g.lineTo(x + w - r[1], y); g.quadraticCurveTo(x + w, y, x + w, y + r[1]);
+    g.lineTo(x + w, y + h - r[2]); g.quadraticCurveTo(x + w, y + h, x + w - r[2], y + h);
+    g.lineTo(x + r[3], y + h); g.quadraticCurveTo(x, y + h, x, y + h - r[3]);
+    g.lineTo(x, y + r[0]); g.quadraticCurveTo(x, y, x + r[0], y); g.closePath();
+    if (fill) { g.fillStyle = fill; g.fill(); }
+    if (stroke) { g.strokeStyle = stroke; g.lineWidth = 1.3; g.stroke(); }
+  }
+  function tube(g, y, h, len) {
+    var gr = g.createLinearGradient(0, y, 0, y + h);
+    gr.addColorStop(0, '#5b5e66'); gr.addColorStop(0.45, '#c9ccd3'); gr.addColorStop(1, '#4a4d54');
+    g.fillStyle = gr; g.fillRect(0, y, len, h);
+  }
+  function clampArt(g) {
+    g.strokeStyle = '#9a9da5'; g.lineWidth = 4; g.beginPath(); g.moveTo(-7, 3); g.lineTo(-7, -7); g.arc(0, -7, 7, Math.PI, 0); g.lineTo(7, 3); g.stroke();
+    g.fillStyle = '#b8bbc2'; g.fillRect(9, -8, 8, 5);
+  }
+  function lens(g, x, y, rx, ry, it) {
+    var on = it.lvl, col = rgb(it.c);
+    g.save(); g.translate(x, y); g.scale(1, ry / rx);
+    g.fillStyle = '#0d0e10'; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill();
+    if (on) {
+      var gr = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+      gr.addColorStop(0, 'rgba(255,255,255,' + (0.35 + 0.65 * on) + ')'); gr.addColorStop(0.45, 'rgba(' + col + ',' + (0.35 + 0.65 * on) + ')'); gr.addColorStop(1, 'rgba(' + col + ',' + (0.2 + 0.5 * on) + ')');
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill();
+    }
+    g.restore();
+  }
+  function gear(g, it, time) {
+    var z = it.size;
+    g.save();
+    if (it.t === 'truss') {
+      var i = trussInfo(it), L = i.len / z, d = DEPTH, x, n = Math.max(1, Math.round(L / 30)), st = L / n;
+      g.translate(it.x1, it.y1); g.rotate(Math.atan2(i.uy, i.ux)); g.scale(z, z); g.translate(0, -d / 2);
+      g.strokeStyle = '#8d9099'; g.lineWidth = 2.4; g.beginPath();
+      for (x = 0; x < n; x++) {
+        g.moveTo(x * st, 4); g.lineTo(x * st + st / 2, d - 4); g.lineTo((x + 1) * st, 4);
+        if (x % 2 === 0) { g.moveTo(x * st, 4); g.lineTo(x * st, d - 4); }
+      }
+      g.stroke();
+      tube(g, 0, 7, L); tube(g, d - 7, 7, L);
+      g.fillStyle = '#6b6e76'; g.fillRect(0, 0, 5, d); g.fillRect(L - 5, 0, 5, d);
+      g.restore(); return;
+    }
+    if (it.t === 'up') {
+      var a = Math.atan2(it.ax, -it.ay);
+      g.translate(it.x, it.y); g.scale(z, z);
+      box(g, -16, -5, 32, 5, 1, '#26272b', '#5a5d66');
+      g.translate(0, -8); g.rotate(clamp(a, -0.9, 0.9));
+      box(g, -14, -7, 28, 12, [5, 5, 1, 1], '#1c1d21', '#5a5d66');
+      lens(g, 0, -7, 11, 3, it);
+      g.restore(); return;
+    }
+    var m = aim(it, time), dir = it.floor ? -1 : 1;
+    g.translate(it.x, it.y); g.scale(z, z);
+    if (it.t === 'mover') {
+      if (it.floor) box(g, -20, -12, 40, 12, 3, '#1f2024', '#5a5d66');
+      else { clampArt(g); box(g, -18, 4, 36, 11, [0, 0, 4, 4], '#1f2024', '#5a5d66'); }
+      g.strokeStyle = '#33353b'; g.lineWidth = 5; g.lineJoin = 'round';
+      g.beginPath(); g.moveTo(-17, 14 * dir); g.lineTo(-17, 32 * dir); g.moveTo(17, 14 * dir); g.lineTo(17, 32 * dir); g.moveTo(-17, 15 * dir); g.lineTo(17, 15 * dir); g.stroke();
+      g.translate(0, 32 * dir); g.rotate(Math.atan2(-m.dx, m.dy));
+      box(g, -13, -13, 26, 24, [8, 8, 4, 4], '#1c1d21', '#5a5d66');
+      lens(g, 0, 11, 12, 3.4, it);
+    } else {
+      if (it.floor) { box(g, -14, -4, 28, 4, 1, '#26272b', '#5a5d66'); }
+      else { g.save(); g.scale(0.8, 0.8); clampArt(g); g.restore(); }
+      g.strokeStyle = '#4a4d54'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(0, 2 * dir); g.lineTo(0, 6 * dir); g.moveTo(-16, 24 * dir); g.lineTo(-16, 7 * dir); g.lineTo(16, 7 * dir); g.lineTo(16, 24 * dir); g.stroke();
+      g.translate(0, 24 * dir);
+      if (it.face) {
+        g.fillStyle = '#1c1d21'; g.strokeStyle = '#5a5d66'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 14, 0, 7); g.fill(); g.stroke();
+        lens(g, 0, 0, 11, 11, it);
+      } else {
+        g.rotate(Math.atan2(-m.dx, m.dy));
+        box(g, -13, -12, 26, 25, [6, 6, 2, 2], '#1c1d21', '#5a5d66');
+        lens(g, 0, 13, 12, 3.6, it);
+      }
+    }
+    g.restore();
+  }
+
+  /* ---------- putting the picture together ---------- */
+  var layers = {};
+  function layer(store, name, w, h) {
+    var c = store[name];
+    if (!c || c.width !== Math.round(w) || c.height !== Math.round(h)) c = store[name] = newCanvas(w, h);
+    var g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+    return { c: c, g: g };
+  }
+  function compose(g, w, h, store, time) {
+    var k = w / W, s = layer(store, 's', w / 2, h / 2), a = layer(store, 'a', w / 2, h / 2), t = layer(store, 't', w, h);
+    [s.g, a.g].forEach(function (q) { q.setTransform(k / 2, 0, 0, k / 2, 0, 0); q.globalCompositeOperation = 'lighten'; });   // lighten: stacked lights of one colour stay that colour
+    look.items.forEach(function (it) { light(it, s.g, a.g, time); });
+    // the photo, with the room lights down
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.drawImage(photo, 0, 0, w, h);
+    var v = Math.round(255 * (0.06 + 0.94 * look.room));
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; g.fillRect(0, 0, w, h);
+    // light that lands on the stage picks up what is in the photo
+    t.g.drawImage(s.c, 0, 0, w, h); t.g.globalCompositeOperation = 'multiply'; t.g.drawImage(photo, 0, 0, w, h);
+    g.globalCompositeOperation = 'lighter'; g.drawImage(t.c, 0, 0); g.globalAlpha = 0.5; g.drawImage(t.c, 0, 0);
+    g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.24; g.drawImage(s.c, 0, 0, w, h);
+    // gear, then beams in the haze over it
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setTransform(k, 0, 0, k, 0, 0);
+    look.items.forEach(function (it) { gear(g, it, time); });
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.08 + 0.92 * look.haze;
+    g.drawImage(a.c, 0, 0, w, h);
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  }
+
+  var css = 1;                         // screen pixels per unit
+  function handles(it) {
+    if (it.t === 'truss') return [{ k: 'a', x: it.x1, y: it.y1 }, { k: 'b', x: it.x2, y: it.y2 }];
+    if (it.t === 'par' && it.face) return [];
+    var p = pivot(it), pad = 14 / css;
+    return [{ k: 'aim', x: clamp(p.x + it.ax, pad, W - pad), y: clamp(p.y + it.ay, pad, H() - pad) }];
+  }
+  function bounds(it) {
+    var z = it.size;
+    if (it.t === 'up') return [it.x - 18 * z, it.y - 20 * z, 36 * z, 22 * z];
+    var h = (it.t === 'mover' ? 58 : 48) * z, w = (it.t === 'mover' ? 44 : 38) * z;
+    return [it.x - w / 2, it.floor ? it.y - h + 6 * z : it.y - 8 * z, w, h];
+  }
+  function overlay() {
+    var it = byId(sel); if (!it) return;
+    var k = cv.width / W, px = 1 / css;
+    cx.setTransform(k, 0, 0, k, 0, 0);
+    cx.lineWidth = 1.6 * px; cx.strokeStyle = '#fff'; cx.setLineDash([6 * px, 4 * px]);
+    if (it.t === 'truss') {
+      var i = trussInfo(it); cx.save(); cx.translate(it.x1, it.y1); cx.rotate(Math.atan2(i.uy, i.ux));
+      var d = DEPTH * it.size / 2 + 5 * px; cx.strokeRect(-5 * px, -d, i.len + 10 * px, d * 2); cx.restore();
+    } else {
+      var b = bounds(it), q = 4 * px; cx.strokeRect(b[0] - q, b[1] - q, b[2] + 2 * q, b[3] + 2 * q);
+    }
+    handles(it).forEach(function (h) {
+      if (h.k === 'aim' && !moving) { var p = pivot(it); cx.globalAlpha = 0.5; cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(h.x, h.y); cx.stroke(); cx.globalAlpha = 1; }
+      cx.setLineDash([]); cx.beginPath(); cx.arc(h.x, h.y, 9 * px, 0, 7); cx.fillStyle = '#F2A93B'; cx.fill(); cx.strokeStyle = '#1B1204'; cx.lineWidth = 2 * px; cx.stroke();
+      cx.strokeStyle = '#fff'; cx.lineWidth = 1.6 * px; cx.setLineDash([6 * px, 4 * px]);
+    });
+    cx.setLineDash([]);
+  }
+  var queued = false;
+  function draw() { if (!queued) { queued = true; requestAnimationFrame(frame); } }
+  function frame(ts) {
+    queued = false; if (!look || !photo) return;
+    if (!t0) t0 = ts;
+    compose(cx, cv.width, cv.height, layers, moving ? (ts - t0) / 1000 : null);
+    overlay();
+    if (moving) draw();
+  }
+  function fit() {
+    if (!look) return;
+    var phone = window.innerWidth <= 900, maxH = Math.max(220, window.innerHeight * (phone ? 0.46 : 0.74));
+    var w = Math.min(holder.clientWidth, maxH * look.w / look.h), h = w * look.h / look.w;
+    cv.style.width = w + 'px'; cv.style.height = h + 'px'; css = w / W;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2), pw = Math.min(1600, Math.round(w * dpr));
+    cv.width = pw; cv.height = Math.round(pw * look.h / look.w);
+    draw();
+  }
+  new ResizeObserver(fit).observe(holder); window.addEventListener('resize', fit);
+
+  /* ---------- changes, undo, saving ---------- */
+  function snap() { return JSON.stringify({ items: look.items, room: look.room, haze: look.haze }); }
+  var before = '';
+  function commit() {                  // call after a finished change
+    var now = snap(); if (now === before) return;
+    undo.push(before); if (undo.length > 80) undo.shift(); redo = []; before = now;
+    refresh(); save();
+  }
+  function step(from, to) {
+    if (!look || !from.length) return;
+    to.push(before); before = from.pop();
+    var s = JSON.parse(before); look.items = s.items; look.room = s.room; look.haze = s.haze;
+    if (!byId(sel)) sel = null;
+    refresh(); save();
+  }
+
+  var dbp = null;
+  function db() {
+    return dbp || (dbp = new Promise(function (ok, no) {
+      var r = indexedDB.open('stage-designer', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('looks', { keyPath: 'id' }); r.result.createObjectStore('photos'); };
+      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); };
+    }));
+  }
+  function tx(store, mode, fn) {
+    return db().then(function (d) {
+      return new Promise(function (ok, no) {
+        var t = d.transaction(store, mode), r = fn(t.objectStore(store));
+        t.oncomplete = function () { ok(r && r.result); }; t.onerror = t.onabort = function () { no(t.error); };
+      });
+    });
+  }
+  var saveT = null;
+  function status(m, bad) { $('sd-status').textContent = m; $('sd-status').classList.toggle('bad', !!bad); }
+  function thumb() {
+    var c = newCanvas(240, 240 * look.h / look.w); compose(c.getContext('2d'), c.width, c.height, {}, null);
+    return c.toDataURL('image/jpeg', 0.7);
+  }
+  function saveNow() {
+    clearTimeout(saveT); saveT = null; if (!look) return Promise.resolve();
+    look.updated = Date.now(); look.thumb = thumb();
+    var rec = JSON.parse(JSON.stringify(look));
+    return tx('looks', 'readwrite', function (s) { return s.put(rec); }).then(function () {
+      try { localStorage.setItem('sd-last', rec.id); } catch (e) {}
+      status('Saved in this browser');
+    }).catch(function () { status('Could not save here. Use "Save design file" to keep it.', true); });
+  }
+  function save() { status('Saving…'); clearTimeout(saveT); saveT = setTimeout(saveNow, 500); }
+  document.addEventListener('visibilitychange', function () { if (document.hidden && saveT) saveNow(); });
+  function dropPhoto(id) {             // forget a photo once no look uses it
+    return tx('looks', 'readonly', function (s) { return s.getAll(); }).then(function (all) {
+      if (!all.some(function (l) { return l.photo === id; })) return tx('photos', 'readwrite', function (s) { return s.delete(id); });
+    }).catch(function () {});
+  }
+
+  /* ---------- photos ---------- */
+  function readPhoto(blob) {
+    return new Promise(function (ok, no) {
+      var u = URL.createObjectURL(blob), im = new Image();
+      im.onload = function () {
+        var k = Math.min(1, 2400 / Math.max(im.naturalWidth, im.naturalHeight));
+        if (!im.naturalWidth) { no(new Error('empty')); return; }
+        var c = newCanvas(im.naturalWidth * k, im.naturalHeight * k), g = c.getContext('2d');
+        g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(u); ok(c);
+      };
+      im.onerror = function () { URL.revokeObjectURL(u); no(new Error('unreadable')); };
+      im.src = u;
+    });
+  }
+  function toBlob(c, type, q) { return new Promise(function (ok, no) { c.toBlob(function (b) { b ? ok(b) : no(new Error('blob')); }, type, q); }); }
+  function show(l, c, b) {
+    look = l; photo = c; photoBlob = b; sel = null; undo = []; redo = []; before = snap();
+    $('sd-empty').hidden = true; $('sd-app').hidden = false; $('sd-name').value = look.name;
+    fit(); refresh();
+  }
+  function startLook(c, name) {
+    return (saveT ? saveNow() : Promise.resolve()).then(function () { return toBlob(c, 'image/jpeg', 0.9); }).then(function (b) {
+      var l = { id: uid(), name: name, photo: uid(), w: c.width, h: c.height, items: [], room: 0.4, haze: 0.7 };
+      show(l, c, b);
+      return tx('photos', 'readwrite', function (s) { return s.put(b, l.photo); }).then(saveNow, function () { status('Could not save here. Use "Save design file" to keep it.', true); });
+    });
+  }
+  function say(m) { var n = $('sd-msg'); n.textContent = m; n.hidden = !m; clearTimeout(say.t); if (m) say.t = setTimeout(function () { n.hidden = true; }, 9000); }
+  function badPhoto() { say('That photo would not open. If it is an iPhone HEIC photo, save it as a JPG first and try again.'); }
+  function newFromFile(f) {
+    if (!f) return;
+    if ($('sd-looks').open) $('sd-looks').close();
+    say(''); readPhoto(f).then(function (c) { return startLook(c, (f.name || 'My stage').replace(/\.[^.]*$/, '').slice(0, 60) || 'My stage'); }).catch(badPhoto);
+  }
+  function changePhoto(f) {
+    if (!f || !look) return;
+    say(''); readPhoto(f).then(function (c) {
+      return toBlob(c, 'image/jpeg', 0.9).then(function (b) {
+        var old = look.photo, h0 = H(); look.photo = uid(); look.w = c.width; look.h = c.height;
+        var k = H() / h0;
+        look.items.forEach(function (i) { if (i.t === 'truss') { i.y1 *= k; i.y2 *= k; } else { i.y *= k; i.ay *= k; } });
+        place(); photo = c; photoBlob = b; undo = []; redo = []; before = snap(); fit(); refresh();
+        return tx('photos', 'readwrite', function (s) { return s.put(b, look.photo); }).then(saveNow).then(function () { dropPhoto(old); });
+      });
+    }).catch(badPhoto);
+  }
+  function sampleStage() {             // a plain drawn stage, for trying it without a photo
+    var c = newCanvas(1600, 900), g = c.getContext('2d'), gr, i;
+    gr = g.createLinearGradient(0, 0, 0, 620); gr.addColorStop(0, '#3b3f48'); gr.addColorStop(1, '#7a7f8a'); g.fillStyle = gr; g.fillRect(0, 0, 1600, 640);
+    g.strokeStyle = 'rgba(0,0,0,.16)'; g.lineWidth = 3; for (i = 0; i <= 1600; i += 100) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 640); g.stroke(); }
+    gr = g.createLinearGradient(0, 640, 0, 800); gr.addColorStop(0, '#6f5a45'); gr.addColorStop(1, '#a58763'); g.fillStyle = gr;
+    g.beginPath(); g.moveTo(170, 640); g.lineTo(1430, 640); g.lineTo(1540, 800); g.lineTo(60, 800); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.18)'; for (i = -8; i <= 8; i++) { g.beginPath(); g.moveTo(800 + i * 74, 640); g.lineTo(800 + i * 87, 800); g.stroke(); }
+    g.fillStyle = '#4a3b2d'; g.fillRect(60, 800, 1480, 46); g.fillStyle = '#2b2d33'; g.fillRect(0, 846, 1600, 54); g.fillRect(0, 640, 60, 206); g.fillRect(1540, 640, 60, 206);
+    g.fillStyle = '#5b4632'; g.fillRect(760, 590, 80, 110); g.fillRect(748, 580, 104, 14);
+    g.fillStyle = '#33363d'; g.fillRect(1010, 600, 150, 70); g.beginPath(); g.arc(1085, 640, 42, 0, 7); g.fill(); g.fillRect(430, 560, 12, 130); g.fillRect(405, 686, 62, 8);
+    return c;
+  }
+
+  /* ---------- adding and editing ---------- */
+  function make(t, x, y) {
+    var l = last[t], it = { id: uid(), t: t, size: l.size }, h = H();
+    if (t === 'truss') { it.x1 = clamp(x - 210, 10, W - 430); it.x2 = it.x1 + 420; it.y1 = it.y2 = y; return it; }
+    it.x = x; it.y = y; it.c = color; it.lvl = 1; it.spread = l.spread;
+    if (t === 'up') { it.ax = 0; it.ay = -Math.min(300, h * 0.45); return it; }
+    it.land = 'floor'; it.floor = false; it.ax = 0; it.ay = Math.max(80, h * 0.82 - y - 30);
+    if (t === 'par') it.face = false;
+    return it;
+  }
+  function add(t, x, y) {
+    if (!look) return;
+    if (x == null) {                   // tapped, not dragged: a sensible open spot
+      var n = look.items.filter(function (i) { return i.t === t; }).length, tr = look.items.find(function (i) { return i.t === 'truss'; });
+      var spots = [0.5, 0.35, 0.65, 0.2, 0.8, 0.42, 0.58, 0.27, 0.73, 0.12, 0.88], f = spots[n % spots.length];
+      x = W * f; y = t === 'up' ? H() * 0.8 : t === 'truss' ? H() * (0.12 + 0.12 * (n % 4)) : H() * 0.2;
+      if (tr && (t === 'mover' || t === 'par')) { var p = trussPoint(tr, trussInfo(tr).len * (t === 'par' ? clamp(f + 0.075, 0, 1) : f)); x = p.x; y = p.y; }
+    }
+    var it = make(t, clamp(x, 0, W), clamp(y, 0, H()));
+    if (t === 'truss') look.items.unshift(it); else look.items.push(it);
+    attach(it); sel = it.id; commit();
+  }
+  function moveBy(it, o, dx, dy) {
+    if (it.t === 'truss') {
+      dx = clamp(dx, -Math.min(o.x1, o.x2), W - Math.max(o.x1, o.x2)); dy = clamp(dy, -Math.min(o.y1, o.y2), H() - Math.max(o.y1, o.y2));
+      it.x1 = o.x1 + dx; it.x2 = o.x2 + dx; it.y1 = o.y1 + dy; it.y2 = o.y2 + dy; place(); return;
+    }
+    it.x = clamp(o.x + dx, 0, W); it.y = clamp(o.y + dy, 0, H()); attach(it);
+  }
+  function copyOf(it, map) {           // truss brings its lights along
+    var list = [it]; if (it.t === 'truss') list = list.concat(look.items.filter(function (i) { return i.on === it.id; }));
+    var id = uid(), made = list.map(function (o, n) {
+      var c = JSON.parse(JSON.stringify(o)); c.id = n ? uid() : id; if (n) c.on = id; map(c, n); return c;
+    });
+    if (it.t === 'truss') { look.items.splice(look.items.indexOf(it) + 1, 0, made[0]); look.items = look.items.concat(made.slice(1)); }
+    else look.items.push(made[0]);
+    return made[0];
+  }
+  var act = {
+    dup: function (it) {
+      var c = copyOf(it, function (o, n) {
+        if (o.t === 'truss') { var d = o.y1 + 70 < H() && o.y2 + 70 < H() ? 60 : -60; o.y1 = clamp(o.y1 + d, 0, H()); o.y2 = clamp(o.y2 + d, 0, H()); return; }
+        if (n) return;
+        var s = 64 * o.size, t = o.on && byId(o.on);
+        if (t) { o.u = o.u + s <= trussInfo(t).len ? o.u + s : Math.max(0, o.u - s); }
+        else o.x = o.x + s <= W ? o.x + s : o.x - s;
+      });
+      place(); sel = c.id;
+    },
+    mirror: function (it) {
+      var c = copyOf(it, function (o) {
+        if (o.t === 'truss') { var a = W - o.x2, ya = o.y2; o.x2 = W - o.x1; o.y2 = o.y1; o.x1 = a; o.y1 = ya; }
+        else { o.x = W - o.x; o.ax = -o.ax; }
+      });
+      look.items.forEach(function (o) { if (o.on === c.id) o.u = trussInfo(c).len - o.u; });
+      if (c.t !== 'truss') attach(c);
+      place(); sel = c.id;
+    },
+    match: function (it) {
+      look.items.forEach(function (o) {
+        if (o.t !== it.t || o === it) return;
+        ['c', 'lvl', 'spread', 'size', 'land'].forEach(function (k) { if (it[k] != null) o[k] = it[k]; });
+      }); place();
+      say('All ' + PLURAL[it.t] + ' now match this one.');
+    },
+    front: function (it) { look.items.splice(look.items.indexOf(it), 1); look.items.push(it); },
+    back: function (it) { look.items.splice(look.items.indexOf(it), 1); look.items.unshift(it); },
+    turn: function (it) {
+      var mx = (it.x1 + it.x2) / 2, my = (it.y1 + it.y2) / 2, dx = (it.x2 - it.x1) / 2, dy = (it.y2 - it.y1) / 2;
+      if (Math.abs(dx) > H() / 2) dx = H() / 2 * Math.sign(dx);
+      mx = clamp(mx, Math.abs(dy), W - Math.abs(dy)); my = clamp(my, Math.abs(dx), H() - Math.abs(dx));
+      it.x1 = mx + dy; it.y1 = my - dx; it.x2 = mx - dy; it.y2 = my + dx; place();
+    },
+    del: function (it) {
+      look.items = look.items.filter(function (i) { return i !== it; });
+      look.items.forEach(function (i) { if (i.on === it.id) { delete i.on; delete i.u; } }); sel = null;
+    }
+  };
+  function run(name) { var it = byId(sel); if (it) { act[name](it); commit(); } }
+
+  /* ---------- mouse and touch on the photo ---------- */
+  function world(e) { var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H() }; }
+  function hit(p, touch) {
+    var it = byId(sel), pad = (touch ? 14 : 5) / css, hr = (touch ? 24 : 14) / css, i, best = null;
+    if (it) { handles(it).forEach(function (h) { var d = Math.hypot(h.x - p.x, h.y - p.y); if (d < hr) { hr = d; best = { it: it, k: h.k }; } }); if (best) return best; }
+    var near = Infinity;
+    for (i = look.items.length - 1; i >= 0; i--) {
+      it = look.items[i]; if (it.t === 'truss') continue;
+      var b = bounds(it);
+      if (p.x > b[0] - pad && p.x < b[0] + b[2] + pad && p.y > b[1] - pad && p.y < b[1] + b[3] + pad) {
+        var d = Math.hypot(b[0] + b[2] / 2 - p.x, b[1] + b[3] / 2 - p.y);
+        if (d < near - 0.01) { near = d; best = { it: it, k: 'move' }; }
+      }
+    }
+    if (best) return best;
+    for (i = look.items.length - 1; i >= 0; i--) {
+      it = look.items[i]; if (it.t !== 'truss') continue;
+      var q = trussInfo(it), u = (p.x - it.x1) * q.ux + (p.y - it.y1) * q.uy, v = Math.abs(-(p.x - it.x1) * q.uy + (p.y - it.y1) * q.ux);
+      if (u > -pad && u < q.len + pad && v < DEPTH * it.size / 2 + pad) return { it: it, k: 'move' };
+    }
+    return null;
+  }
+  var drag = null;
+  // Touching a light drags it; touching empty photo still scrolls the page.
+  cv.addEventListener('touchstart', function (e) { if (look && e.touches.length === 1 && hit(world(e.touches[0]), true)) e.preventDefault(); }, { passive: false });
+  cv.addEventListener('pointerdown', function (e) {
+    if (!look || drag || e.button) return;
+    var p = world(e), h = hit(p, e.pointerType !== 'mouse');
+    cv.focus({ preventScroll: true });
+    if (!h) { if (sel) { sel = null; refresh(); } return; }
+    if (sel !== h.it.id) { sel = h.it.id; if (h.it.c) color = h.it.c; refresh(); }
+    drag = { it: h.it, k: h.k, p: p, o: JSON.parse(JSON.stringify(h.it)), id: e.pointerId, go: false, sx: e.clientX, sy: e.clientY };
+    try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (!look) return;
+    if (!drag) { if (e.pointerType === 'mouse') { var h = hit(world(e)); cv.style.cursor = h ? (h.k === 'move' ? 'grab' : 'crosshair') : 'default'; } return; }
+    if (e.pointerId !== drag.id) return;
+    if (!drag.go && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 3) return;
+    drag.go = true;
+    var p = world(e), it = drag.it, dx = p.x - drag.p.x, dy = p.y - drag.p.y;
+    if (drag.k === 'move') { cv.style.cursor = 'grabbing'; moveBy(it, drag.o, dx, dy); }
+    else {
+      p.x = clamp(p.x, 0, W); p.y = clamp(p.y, 0, H());
+      if (drag.k === 'aim') {
+        var c = pivot(it), ax = p.x - c.x, ay = p.y - c.y;
+        if (it.t === 'up') ay = Math.min(ay, -20);
+        if (Math.hypot(ax, ay) > 24) { it.ax = ax; it.ay = ay; }
+      } else {
+        var ox = drag.k === 'a' ? it.x2 : it.x1, oy = drag.k === 'a' ? it.y2 : it.y1, an = Math.atan2(p.y - oy, p.x - ox), len = Math.hypot(p.x - ox, p.y - oy);
+        var q = Math.round(an / (Math.PI / 4)) * Math.PI / 4; if (Math.abs(an - q) < 0.06) { p.x = clamp(ox + Math.cos(q) * len, 0, W); p.y = clamp(oy + Math.sin(q) * len, 0, H()); }
+        if (len >= 50) { if (drag.k === 'a') { it.x1 = p.x; it.y1 = p.y; } else { it.x2 = p.x; it.y2 = p.y; } place(); }
+      }
+    }
+    draw();
+  });
+  function endDrag(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (e.type === 'pointercancel') { Object.assign(drag.it, drag.o); place(); draw(); } else if (drag.go) commit();
+    drag = null; cv.style.cursor = 'default';
+  }
+  cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+
+  // Dragging a new light in from the parts tray (a plain tap adds one too)
+  document.querySelectorAll('[data-add]').forEach(function (b) {
+    var t = b.getAttribute('data-add'), g = null, skip = false;
+    b.addEventListener('pointerdown', function (e) { if (e.button) return; skip = false; g = { x: e.clientX, y: e.clientY, n: null }; try { b.setPointerCapture(e.pointerId); } catch (x) {} });
+    b.addEventListener('pointermove', function (e) {
+      if (!g) return;
+      if (!g.n) { if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < 6) return; g.n = b.querySelector('canvas').cloneNode(); g.n.getContext('2d').drawImage(b.querySelector('canvas'), 0, 0); g.n.className = 'sd-ghost'; document.body.appendChild(g.n); }
+      g.n.style.left = e.clientX + 'px'; g.n.style.top = e.clientY + 'px';
+    });
+    function up(e) {
+      if (!g) return; var n = g.n; g = null; if (!n) return;
+      n.remove(); skip = true; setTimeout(function () { skip = false; }, 60);
+      if (e.type === 'pointercancel') return;
+      var r = cv.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { say('Drop it on the photo to add it.'); return; }
+      var p = world(e); add(t, p.x, p.y);
+    }
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+    b.addEventListener('click', function () { if (!skip) add(t); });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (!look || $('sd-looks').open || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range') return;
+    var mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? step(redo, undo) : step(undo, redo); return; }
+    if (mod && k === 'y') { e.preventDefault(); step(redo, undo); return; }
+    var it = byId(sel); if (!it) return;
+    if (mod && k === 'd') { e.preventDefault(); run('dup'); return; }
+    if (e.target !== cv) return;
+    if (k === 'delete' || k === 'backspace') { e.preventDefault(); run('del'); return; }
+    if (k === 'escape') { sel = null; refresh(); return; }
+    var d = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
+    if (d) {
+      e.preventDefault(); var n = e.shiftKey ? 20 : 4;
+      if (it.on) { var i = trussInfo(byId(it.on)); it.u += (d[0] * i.ux + d[1] * i.uy) * n; place(); } else moveBy(it, JSON.parse(JSON.stringify(it)), d[0] * n, d[1] * n);
+      commit();
+    }
+  });
+
+  /* ---------- side panel ---------- */
+  function range(id, get, set) {
+    var r = $(id);
+    r.addEventListener('input', function () { set(r.value / 100); $(id + '-v').textContent = r.value + '%'; draw(); });
+    r.addEventListener('change', commit);
+    return function () { var v = Math.round(get() * 100); r.value = v; $(id + '-v').textContent = v + '%'; };
+  }
+  var S = function () { return byId(sel) || {}; };
+  var showRoom = range('sd-room', function () { return look.room; }, function (v) { look.room = v; });
+  var showHaze = range('sd-haze', function () { return look.haze; }, function (v) { look.haze = v; });
+  var showLvl = range('sd-lvl', function () { return S().lvl; }, function (v) { S().lvl = v; });
+  var showSize = range('sd-size', function () { return S().size; }, function (v) { S().size = v; last[S().t].size = v; place(); });
+  var showSpread = range('sd-spread', function () { return S().spread; }, function (v) { S().spread = v; last[S().t].spread = v; });
+  function setColor(c) { color = c; var it = byId(sel); if (it && it.c) it.c = c; markColors(); draw(); }
+  COLORS.forEach(function (c) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'sd-sw'; b.style.background = c[1]; b.dataset.c = c[1]; b.setAttribute('aria-label', c[0]); b.title = c[0];
+    b.onclick = function () { setColor(c[1]); commit(); }; $('sd-sws').insertBefore(b, $('sd-custom'));
+  });
+  $('sd-pick').addEventListener('input', function (e) { setColor(e.target.value); });
+  $('sd-pick').addEventListener('change', commit);
+  function markColors() {
+    var c = (S().c || color).toLowerCase(), known = false;
+    document.querySelectorAll('.sd-sw[data-c]').forEach(function (b) { var on = b.dataset.c === c; known = known || on; b.setAttribute('aria-pressed', on); });
+    $('sd-custom').classList.toggle('on', !known); $('sd-pick').value = c;
+  }
+  document.querySelectorAll('.sd-seg button').forEach(function (b) {
+    b.onclick = function () {
+      var it = byId(sel); if (!it) return; var k = b.parentNode.dataset.k, v = b.dataset.v;
+      if (k === 'land') it.land = v;
+      if (k === 'face') it.face = v === '1';
+      if (k === 'floor' && it.floor !== (v === '1')) {
+        it.floor = v === '1';
+        if (it.floor) { delete it.on; delete it.u; it.y = Math.max(it.y, H() * 0.78); it.ay = -Math.min(it.y - 30, H() * 0.6); it.land = 'air'; }
+        else { it.y = H() * 0.2; it.ay = H() * 0.55; it.land = 'floor'; attach(it); }
+      }
+      commit();
+    };
+  });
+  document.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () { run(b.dataset.act); }; });
+  function seg(k, v) { document.querySelectorAll('.sd-seg[data-k="' + k + '"] button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === String(v)); }); }
+  function hide(id, h) { $(id).hidden = h; }
+  function refresh() {
+    if (!look) return;
+    var it = byId(sel), light = it && it.t !== 'truss', rig = it && (it.t === 'mover' || it.t === 'par');
+    hide('sd-one', !it); hide('sd-tip', !!it);
+    if (it) {
+      $('sd-kind').textContent = NAMES[it.t];
+      hide('sd-c-color', !light); hide('sd-c-lvl', !light); hide('sd-c-spread', !light || it.face); hide('sd-c-land', !rig || it.face); hide('sd-c-face', it.t !== 'par'); hide('sd-c-floor', !rig); hide('sd-turn', it.t !== 'truss');
+      $('sd-hint').textContent = it.t === 'truss' ? 'Drag an orange end to stretch or tilt it. Lights dropped on it clamp on and move with it.' : it.face ? 'This par shines straight at the crowd.' : it.t === 'up' ? 'Drag the orange dot to set how high it washes.' : 'Drag the orange dot to aim it.';
+      $('sd-match').textContent = 'Make all ' + PLURAL[it.t] + ' match'; hide('sd-match', look.items.filter(function (o) { return o.t === it.t; }).length < 2);
+      showSize(); if (light) { showLvl(); showSpread(); markColors(); seg('land', it.land); seg('face', it.face ? 1 : 0); seg('floor', it.floor ? 1 : 0); }
+    }
+    showRoom(); showHaze();
+    $('sd-undo').disabled = !undo.length; $('sd-redo').disabled = !redo.length;
+    var n = {}, list = $('sd-list'); list.textContent = '';
+    look.items.forEach(function (o) {
+      n[o.t] = (n[o.t] || 0) + 1;
+      var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', o.id === sel);
+      if (o.c) { var d = document.createElement('i'); d.style.background = o.c; b.appendChild(d); }
+      b.appendChild(document.createTextNode(NAMES[o.t] + ' ' + n[o.t])); b.onclick = function () { sel = o.id; if (o.c) color = o.c; refresh(); }; list.appendChild(b);
+    });
+    $('sd-count').textContent = ['mover', 'par', 'up', 'truss'].filter(function (t) { return n[t]; }).map(function (t) { return n[t] + ' ' + (n[t] === 1 ? (t === 'truss' ? 'truss piece' : NAMES[t].toLowerCase()) : PLURAL[t]); }).join(', ') || 'Nothing yet. Drag a light onto the photo.';
+    draw();
+  }
+
+  /* ---------- top bar ---------- */
+  $('sd-undo').onclick = function () { step(undo, redo); };
+  $('sd-redo').onclick = function () { step(redo, undo); };
+  $('sd-move').onclick = function () { moving = !moving; t0 = 0; this.setAttribute('aria-pressed', moving); this.textContent = moving ? 'Stop movers' : 'Move the movers'; draw(); };
+  $('sd-name').addEventListener('input', function () { look.name = this.value.slice(0, 60) || 'My stage'; save(); });
+  function pickInput(id, fn) { $(id).addEventListener('change', function () { var f = this.files[0]; this.value = ''; fn(f); }); }
+  pickInput('sd-file', newFromFile); pickInput('sd-file2', newFromFile); pickInput('sd-swap', changePhoto); pickInput('sd-open2', openFile);
+  $('sd-sample').onclick = function () { startLook(sampleStage(), 'Practice stage'); };
+  function fname(ext) { return ((look.name.replace(/[^\p{L}\p{N} ._-]/gu, '').trim()) || 'Stage look') + ext; }
+  function download(b, n) { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = n; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 20000); }
+  $('sd-png').onclick = function () {
+    var c = newCanvas(Math.max(1600, photo.width), Math.max(1600, photo.width) * look.h / look.w); compose(c.getContext('2d'), c.width, c.height, {}, null);
+    toBlob(c, 'image/jpeg', 0.92).then(function (b) { download(b, fname('.jpg')); say('Picture saved to your downloads.'); }).catch(function () { say('The picture could not be made. Try a smaller photo.'); });
+  };
+  $('sd-export').onclick = function () {
+    var r = new FileReader();
+    r.onload = function () { download(new Blob([JSON.stringify({ stageDesigner: 1, name: look.name, room: look.room, haze: look.haze, items: look.items, photo: r.result })], { type: 'application/json' }), fname('.stage.json')); say('Design file saved. Open it here on any computer to keep working.'); };
+    r.readAsDataURL(photoBlob);
+  };
+  function cleanItems(list, h) {       // only take what we understand from a file
+    var ids = {}, num = function (v, a, b, d) { return typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d; };
+    var out = (Array.isArray(list) ? list : []).slice(0, 400).filter(function (i) { return i && NAMES.hasOwnProperty(i.t); }).map(function (i) {
+      var o = { id: uid(), t: i.t, size: num(i.size, 0.3, 2, 0.8) }; ids[String(i.id)] = o;
+      if (i.t === 'truss') { o.x1 = num(i.x1, 0, W, 100); o.y1 = num(i.y1, 0, h, 100); o.x2 = num(i.x2, 0, W, 500); o.y2 = num(i.y2, 0, h, 100); return o; }
+      o.x = num(i.x, 0, W, 600); o.y = num(i.y, 0, h, 100); o.c = /^#[0-9a-f]{6}$/i.test(i.c) ? i.c : COLORS[1][1]; o.lvl = num(i.lvl, 0, 1, 1); o.spread = num(i.spread, 0.03, 0.8, 0.2);
+      o.ax = num(i.ax, -3000, 3000, 0); o.ay = num(i.ay, -3000, 3000, i.t === 'up' ? -250 : 250);
+      if (i.t !== 'up') { o.floor = !!i.floor; o.land = ['floor', 'wall', 'air'].indexOf(i.land) < 0 ? 'floor' : i.land; }
+      if (i.t === 'par') o.face = !!i.face;
+      if (i.on != null) { o.on = String(i.on); o.u = num(i.u, 0, 5000, 0); }
+      return o;
+    });
+    out.forEach(function (o) { if (o.on) { var t = ids[o.on]; if (t && t.t === 'truss') o.on = t.id; else { delete o.on; delete o.u; } } });
+    return out;
+  }
+  function openFile(f) {
+    if (!f) return;
+    say(''); f.text().then(function (txt) {
+      var d = JSON.parse(txt);
+      if (!d.stageDesigner || !/^data:image\/(jpeg|png|webp);base64,/.test(d.photo)) throw new Error('not ours');
+      var bin = atob(d.photo.split(',')[1]), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      return readPhoto(new Blob([u8], { type: 'image/jpeg' })).then(function (c) {
+        return startLook(c, String(d.name || 'My stage').slice(0, 60)).then(function () {
+          look.items = cleanItems(d.items, H()); if (typeof d.room === 'number') look.room = clamp(d.room, 0, 1); if (typeof d.haze === 'number') look.haze = clamp(d.haze, 0, 1);
+          place(); undo = []; redo = []; before = snap(); refresh(); return saveNow();
+        });
+      });
+    }).then(function () { $('sd-looks').close(); }).catch(function () { $('sd-looks').close(); say('That is not a Stage Designer file.'); });
+  }
+
+  /* ---------- my looks ---------- */
+  function openLook(id) {
+    return (saveT ? saveNow() : Promise.resolve()).then(function () { return tx('looks', 'readonly', function (s) { return s.get(id); }); }).then(function (l) {
+      if (!l) throw new Error('gone');
+      return tx('photos', 'readonly', function (s) { return s.get(l.photo); }).then(function (b) { return readPhoto(b).then(function (c) { show(l, c, b); status('Saved in this browser'); try { localStorage.setItem('sd-last', id); } catch (e) {} }); });
+    });
+  }
+  function listLooks() {
+    return tx('looks', 'readonly', function (s) { return s.getAll(); }).then(function (all) {
+      var box = $('sd-all'); box.textContent = ''; all.sort(function (a, b) { return b.updated - a.updated; });
+      if (!all.length) box.textContent = 'No saved looks yet.';
+      all.forEach(function (l) {
+        var d = document.createElement('div'), o = document.createElement('button'), im = new Image(), s = document.createElement('span'), x = document.createElement('button');
+        d.className = 'sd-look'; o.type = x.type = 'button'; o.className = 'sd-look-open'; im.src = l.thumb || ''; im.alt = ''; s.textContent = l.name + (look && l.id === look.id ? ' (open now)' : '');
+        o.append(im, s); o.onclick = function () { openLook(l.id).then(function () { $('sd-looks').close(); }).catch(function () { $('sd-looks').close(); say('That look would not open.'); }); };
+        x.className = 'sd-del'; x.textContent = 'Delete'; x.setAttribute('aria-label', 'Delete ' + l.name);
+        x.onclick = function () {
+          if (!x.dataset.sure) { x.dataset.sure = 1; x.textContent = 'Really delete?'; setTimeout(function () { delete x.dataset.sure; x.textContent = 'Delete'; }, 4000); return; }
+          if (look && look.id === l.id) { clearTimeout(saveT); saveT = null; look = null; photo = null; sel = null; $('sd-app').hidden = true; $('sd-empty').hidden = false; }
+          tx('looks', 'readwrite', function (q) { return q.delete(l.id); }).then(function () { dropPhoto(l.photo); listLooks(); });
+        };
+        d.append(o, x); box.appendChild(d);
+      });
+      return all;
+    });
+  }
+  function showLooks() { (saveT ? saveNow() : Promise.resolve()).then(listLooks).catch(function () { $('sd-all').textContent = 'This browser is not letting the page save looks. Use design files instead.'; }).then(function () { $('sd-looks').showModal(); }); }
+  $('sd-mine').onclick = showLooks; $('sd-mine2').onclick = showLooks; $('sd-looks-x').onclick = function () { $('sd-looks').close(); };
+  $('sd-copy').onclick = function () {
+    if (!look) return;
+    saveNow().then(function () { look = JSON.parse(JSON.stringify(look)); look.id = uid(); look.name = (look.name + ' copy').slice(0, 60); $('sd-name').value = look.name; undo = []; redo = []; before = snap(); refresh(); return saveNow(); }).then(function () { say('This is a new copy. The first look is still in My looks.'); });
+  };
+
+  // drop a photo or a design file anywhere on the page
+  document.addEventListener('dragover', function (e) { e.preventDefault(); });
+  document.addEventListener('drop', function (e) { e.preventDefault(); var f = e.dataTransfer.files[0]; if (f) /\.json$/i.test(f.name) ? openFile(f) : newFromFile(f); });
+
+  // little pictures on the parts tray, drawn with the real parts
+  document.querySelectorAll('[data-add] canvas').forEach(function (c) {
+    var g = c.getContext('2d'), t = c.parentNode.getAttribute('data-add'), k = c.width / 120;
+    var it = t === 'truss' ? { t: t, size: 0.9, x1: 8, y1: 45, x2: 112, y2: 45 } : { t: t, size: 1, x: 60, y: t === 'up' ? 84 : 16, c: { mover: '#3d9bff', par: '#f0a020', up: '#a35cff' }[t], lvl: 1, spread: t === 'mover' ? 0.35 : 0.42, land: 'air', ax: t === 'mover' ? -20 : 0, ay: t === 'up' ? -80 : 56 };
+    g.scale(k, k); gear(g, it, null); g.globalCompositeOperation = 'lighter'; light(it, newCanvas(1, 1).getContext('2d'), g, null); if (t === 'up') light(it, g, newCanvas(1, 1).getContext('2d'), null);
+  });
+
+  // pick up where you left off
+  var lastId = null; try { lastId = localStorage.getItem('sd-last'); } catch (e) {}
+  $('sd-empty').hidden = !!lastId;
+  if (lastId) openLook(lastId).catch(function () { $('sd-empty').hidden = false; });
+})();
