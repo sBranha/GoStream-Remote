@@ -7,13 +7,16 @@
   var COLORS = [['Amber', '#f0a020'], ['Blue', '#3d9bff'], ['Green', '#2fbf5b'], ['Red', '#e5483f'], ['White', '#f4f1e8'], ['Purple', '#a35cff'], ['Pink', '#ff4fa3'], ['Cyan', '#22d3ee']];
   var NAMES = { mover: 'Mover', par: 'Par', up: 'Uplight', truss: 'Truss' };
   var PLURAL = { mover: 'movers', par: 'pars', up: 'uplights', truss: 'truss pieces' };
+  var GEAR = window.StageGear.kinds, CM = 0.9;   // CM: units on the photo for one centimetre at size 1
+  Object.keys(GEAR).forEach(function (k) { NAMES[k] = GEAR[k].n; PLURAL[k] = GEAR[k].p; });
   var DEPTH = 32;                     // truss thickness at size 1
 
   function $(id) { return document.getElementById(id); }
   var cv = $('sd-canvas'), cx = cv.getContext('2d'), holder = $('sd-holder');
   var look = null, photo = null, photoBlob = null;   // photo: canvas with the picture on it
   var sel = null, undo = [], redo = [], moving = false, t0 = 0, color = COLORS[1][1];
-  var last = { mover: { size: 0.8, spread: 0.13 }, par: { size: 0.8, spread: 0.3 }, up: { size: 0.8, spread: 0.3 }, truss: { size: 0.8 } };
+  var last = { mover: { size: 0.8, spread: 0.13 }, par: { size: 0.8, spread: 0.3 }, up: { size: 0.8, spread: 0.3 }, truss: { size: 0.8 }, gear: { size: 1 } };
+  function lastFor(t) { return last[GEAR[t] ? 'gear' : t]; }
 
   function H() { return look ? W * look.h / look.w : 675; }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -38,6 +41,7 @@
       if (!it.on) return;
       var t = byId(it.on);
       if (!t) { delete it.on; delete it.u; return; }
+      if (t.t === 'gstand') { it.x = t.x; it.y = t.y - window.StageGear.seat * CM * t.size; return; }
       it.u = clamp(it.u, 0, trussInfo(t).len);
       var p = trussPoint(t, it.u); it.x = p.x; it.y = p.y;
     });
@@ -53,8 +57,21 @@
     });
     return best;
   }
+  function freeStand(it) {
+    var best = null, d0 = Infinity;
+    look.items.forEach(function (t) {
+      if (t.t !== 'gstand' || look.items.some(function (o) { return o.on === t.id && o !== it; })) return;
+      var z = CM * t.size, dx = Math.abs(t.x - it.x), dy = Math.abs(t.y - window.StageGear.seat * z - it.y);
+      if (dx < 24 * z && dy < 32 * z && dx + dy < d0) { d0 = dx + dy; best = t; }
+    });
+    return best;
+  }
   function attach(it) {
     delete it.on; delete it.u;
+    if (GEAR[it.t]) {                  // a guitar dropped at an empty guitar stand sits on it
+      if (!GEAR[it.t].g) return;
+      var st = freeStand(it); if (st) { it.on = st.id; place(); } return;
+    }
     if (it.t === 'up' || it.t === 'truss' || it.floor) return;
     var n = nearTruss(it.x, it.y);
     if (n) { it.on = n.id; it.u = n.u; place(); }
@@ -102,7 +119,7 @@
   }
   // s: light landing on the stage. a: light you see in the air.
   function light(it, s, a, time) {
-    if (it.t === 'truss' || !it.lvl) return;
+    if (it.t === 'truss' || GEAR[it.t] || !it.lvl) return;
     var col = rgb(it.c), v = it.lvl, z = it.size, m = aim(it, time);
     if (it.t === 'up') {
       var r = m.len * it.spread * 1.3;
@@ -157,7 +174,31 @@
     }
     g.restore();
   }
+  function drawGear(g, it) {
+    var z = CM * it.size, k = GEAR[it.t];
+    g.save(); g.translate(it.x, it.y); g.scale(z, z);
+    if (!it.on) {                      // a soft shadow so it sits on the floor
+      g.save(); g.scale(1, 0.14); var r = k.w * 0.58, sh = g.createRadialGradient(0, 0, 0, 0, 0, r); sh.addColorStop(0, 'rgba(0,0,0,.5)'); sh.addColorStop(0.6, 'rgba(0,0,0,.25)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = sh; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.restore();
+    }
+    g.rotate((it.rot || 0) * Math.PI / 180); if (it.flip) g.scale(-1, 1);
+    k.d(g, it.c); g.restore();
+  }
+  // Farther back (higher on the photo) is drawn first, unless it was sent to the front or back.
+  function gearOrder() {
+    function key(i) { var b = i.on && byId(i.on) || i; return [b.z || 0, b.y, i.on ? 1 : 0]; }
+    return look.items.filter(function (i) { return GEAR[i.t]; }).map(function (i, n) { return { i: i, k: key(i).concat(n) }; }).sort(function (a, b) {
+      for (var n = 0; n < 4; n++) if (a.k[n] !== b.k[n]) return a.k[n] - b.k[n]; return 0;
+    }).map(function (o) { return o.i; });
+  }
+  function drawAllGear(g) {
+    gearOrder().forEach(function (it) {
+      drawGear(g, it); var t = it.on && byId(it.on); if (!t) return;
+      g.save(); g.translate(t.x, t.y); g.scale(CM * t.size, CM * t.size); g.rotate((t.rot || 0) * Math.PI / 180); window.StageGear.cradle(g); g.restore();
+    });
+  }
   function gear(g, it, time) {
+    if (GEAR[it.t]) return;
     var z = it.size;
     g.save();
     if (it.t === 'truss') {
@@ -219,18 +260,33 @@
     g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
     return { c: c, g: g };
   }
+  // The photo with the stage gear standing in it, plus the gear alone on black. Only redrawn when the gear changes.
+  function scene(store, w, h) {
+    var list = look.items.filter(function (i) { return GEAR[i.t]; });
+    if (!list.length) return { c: photo, only: null };
+    var key = look.photo + w + 'x' + h + JSON.stringify(list), k = w / W;
+    if (store.key !== key || store.of !== photo) {
+      var a = layer(store, 'scene', w, h), b = layer(store, 'only', w, h); store.key = key; store.of = photo;
+      a.g.drawImage(photo, 0, 0, w, h); [a.g, b.g].forEach(function (q) { q.setTransform(k, 0, 0, k, 0, 0); drawAllGear(q); });
+    }
+    return { c: store.scene, only: store.only };
+  }
   function compose(g, w, h, store, time) {
-    var k = w / W, s = layer(store, 's', w / 2, h / 2), a = layer(store, 'a', w / 2, h / 2), t = layer(store, 't', w, h);
+    var pic = scene(store, w, h), k = w / W, s = layer(store, 's', w / 2, h / 2), a = layer(store, 'a', w / 2, h / 2), t = layer(store, 't', w, h);
     [s.g, a.g].forEach(function (q) { q.setTransform(k / 2, 0, 0, k / 2, 0, 0); q.globalCompositeOperation = 'lighten'; });   // lighten: stacked lights of one colour stay that colour
     look.items.forEach(function (it) { light(it, s.g, a.g, time); });
     // the photo, with the room lights down
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-    g.drawImage(photo, 0, 0, w, h);
+    g.drawImage(pic.c, 0, 0, w, h);
     var v = Math.round(255 * (0.06 + 0.94 * look.room));
     g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; g.fillRect(0, 0, w, h);
     // light that lands on the stage picks up what is in the photo
-    t.g.drawImage(s.c, 0, 0, w, h); t.g.globalCompositeOperation = 'multiply'; t.g.drawImage(photo, 0, 0, w, h);
+    t.g.drawImage(s.c, 0, 0, w, h); t.g.globalCompositeOperation = 'multiply'; t.g.drawImage(pic.c, 0, 0, w, h);
     g.globalCompositeOperation = 'lighter'; g.drawImage(t.c, 0, 0); g.globalAlpha = 0.5; g.drawImage(t.c, 0, 0);
+    if (pic.only) {                    // anything standing in a beam catches it
+      t = layer(store, 't', w, h); t.g.drawImage(a.c, 0, 0, w, h); t.g.globalCompositeOperation = 'multiply'; t.g.drawImage(pic.only, 0, 0);
+      g.globalAlpha = 1; g.drawImage(t.c, 0, 0); g.drawImage(t.c, 0, 0);
+    }
     g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.24; g.drawImage(s.c, 0, 0, w, h);
     // gear, then beams in the haze over it
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setTransform(k, 0, 0, k, 0, 0);
@@ -243,12 +299,17 @@
   var css = 1;                         // screen pixels per unit
   function handles(it) {
     if (it.t === 'truss') return [{ k: 'a', x: it.x1, y: it.y1 }, { k: 'b', x: it.x2, y: it.y2 }];
-    if (it.t === 'par' && it.face) return [];
+    if (GEAR[it.t] || it.t === 'par' && it.face) return [];
     var p = pivot(it), pad = 14 / css;
     return [{ k: 'aim', x: clamp(p.x + it.ax, pad, W - pad), y: clamp(p.y + it.ay, pad, H() - pad) }];
   }
   function bounds(it) {
     var z = it.size;
+    if (GEAR[it.t]) {
+      var q = GEAR[it.t], a = (it.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), X = [], Y = [], o = (q.x || 0) * (it.flip ? -1 : 1);
+      [[o - q.w / 2, 0], [o + q.w / 2, 0], [o - q.w / 2, -q.h], [o + q.w / 2, -q.h]].forEach(function (p) { X.push(it.x + (p[0] * c - p[1] * s) * z * CM); Y.push(it.y + (p[0] * s + p[1] * c) * z * CM); });
+      var x0 = Math.min.apply(null, X), y0 = Math.min.apply(null, Y); return [x0, y0, Math.max.apply(null, X) - x0, Math.max.apply(null, Y) - y0];
+    }
     if (it.t === 'up') return [it.x - 18 * z, it.y - 20 * z, 36 * z, 22 * z];
     var h = (it.t === 'mover' ? 58 : 48) * z, w = (it.t === 'mover' ? 44 : 38) * z;
     return [it.x - w / 2, it.floor ? it.y - h + 6 * z : it.y - 8 * z, w, h];
@@ -402,14 +463,13 @@
     g.beginPath(); g.moveTo(170, 640); g.lineTo(1430, 640); g.lineTo(1540, 800); g.lineTo(60, 800); g.fill();
     g.strokeStyle = 'rgba(0,0,0,.18)'; for (i = -8; i <= 8; i++) { g.beginPath(); g.moveTo(800 + i * 74, 640); g.lineTo(800 + i * 87, 800); g.stroke(); }
     g.fillStyle = '#4a3b2d'; g.fillRect(60, 800, 1480, 46); g.fillStyle = '#2b2d33'; g.fillRect(0, 846, 1600, 54); g.fillRect(0, 640, 60, 206); g.fillRect(1540, 640, 60, 206);
-    g.fillStyle = '#5b4632'; g.fillRect(760, 590, 80, 110); g.fillRect(748, 580, 104, 14);
-    g.fillStyle = '#33363d'; g.fillRect(1010, 600, 150, 70); g.beginPath(); g.arc(1085, 640, 42, 0, 7); g.fill(); g.fillRect(430, 560, 12, 130); g.fillRect(405, 686, 62, 8);
     return c;
   }
 
   /* ---------- adding and editing ---------- */
   function make(t, x, y) {
-    var l = last[t], it = { id: uid(), t: t, size: l.size }, h = H();
+    var l = lastFor(t), it = { id: uid(), t: t, size: l.size }, h = H();
+    if (GEAR[t]) { it.x = x; it.y = y; it.rot = 0; if (GEAR[t].c) it.c = GEAR[t].c; return it; }
     if (t === 'truss') { it.x1 = clamp(x - 210, 10, W - 430); it.x2 = it.x1 + 420; it.y1 = it.y2 = y; return it; }
     it.x = x; it.y = y; it.c = color; it.lvl = 1; it.spread = l.spread;
     if (t === 'up') { it.ax = 0; it.ay = -Math.min(300, h * 0.45); return it; }
@@ -423,6 +483,10 @@
       var n = look.items.filter(function (i) { return i.t === t; }).length, tr = look.items.find(function (i) { return i.t === 'truss'; });
       var spots = [0.5, 0.35, 0.65, 0.2, 0.8, 0.42, 0.58, 0.27, 0.73, 0.12, 0.88], f = spots[n % spots.length];
       x = W * f; y = t === 'up' ? H() * 0.8 : t === 'truss' ? H() * (0.12 + 0.12 * (n % 4)) : H() * 0.2;
+      if (GEAR[t]) {
+        n = look.items.filter(function (i) { return GEAR[i.t] && !i.on; }).length; x = W * spots[n % spots.length]; y = H() * (0.84 - 0.03 * (n % 3));
+        if (GEAR[t].g) { var open = look.items.find(function (s) { return s.t === 'gstand' && !look.items.some(function (o) { return o.on === s.id; }); }); if (open) { x = open.x; y = open.y - window.StageGear.seat * CM * open.size; } }
+      }
       if (tr && (t === 'mover' || t === 'par')) { var p = trussPoint(tr, trussInfo(tr).len * (t === 'par' ? clamp(f + 0.075, 0, 1) : f)); x = p.x; y = p.y; }
     }
     var it = make(t, clamp(x, 0, W), clamp(y, 0, H()));
@@ -434,15 +498,15 @@
       dx = clamp(dx, -Math.min(o.x1, o.x2), W - Math.max(o.x1, o.x2)); dy = clamp(dy, -Math.min(o.y1, o.y2), H() - Math.max(o.y1, o.y2));
       it.x1 = o.x1 + dx; it.x2 = o.x2 + dx; it.y1 = o.y1 + dy; it.y2 = o.y2 + dy; place(); return;
     }
-    it.x = clamp(o.x + dx, 0, W); it.y = clamp(o.y + dy, 0, H()); attach(it);
+    it.x = clamp(o.x + dx, 0, W); it.y = clamp(o.y + dy, 0, H()); attach(it); place();
   }
-  function copyOf(it, map) {           // truss brings its lights along
-    var list = [it]; if (it.t === 'truss') list = list.concat(look.items.filter(function (i) { return i.on === it.id; }));
+  function copyOf(it, map) {           // truss brings its lights along, a guitar stand its guitar
+    var list = [it]; if (it.t === 'truss' || it.t === 'gstand') list = list.concat(look.items.filter(function (i) { return i.on === it.id; }));
     var id = uid(), made = list.map(function (o, n) {
       var c = JSON.parse(JSON.stringify(o)); c.id = n ? uid() : id; if (n) c.on = id; map(c, n); return c;
     });
     if (it.t === 'truss') { look.items.splice(look.items.indexOf(it) + 1, 0, made[0]); look.items = look.items.concat(made.slice(1)); }
-    else look.items.push(made[0]);
+    else look.items = look.items.concat(made);
     return made[0];
   }
   var act = {
@@ -450,7 +514,8 @@
       var c = copyOf(it, function (o, n) {
         if (o.t === 'truss') { var d = o.y1 + 70 < H() && o.y2 + 70 < H() ? 60 : -60; o.y1 = clamp(o.y1 + d, 0, H()); o.y2 = clamp(o.y2 + d, 0, H()); return; }
         if (n) return;
-        var s = 64 * o.size, t = o.on && byId(o.on);
+        var s = GEAR[o.t] ? (GEAR[o.t].w + 14) * CM * o.size : 64 * o.size, t = o.on && byId(o.on);
+        if (t && t.t === 'gstand') { delete o.on; o.y = t.y; t = null; }
         if (t) { o.u = o.u + s <= trussInfo(t).len ? o.u + s : Math.max(0, o.u - s); }
         else o.x = o.x + s <= W ? o.x + s : o.x - s;
       });
@@ -459,21 +524,23 @@
     mirror: function (it) {
       var c = copyOf(it, function (o) {
         if (o.t === 'truss') { var a = W - o.x2, ya = o.y2; o.x2 = W - o.x1; o.y2 = o.y1; o.x1 = a; o.y1 = ya; }
-        else { o.x = W - o.x; o.ax = -o.ax; }
+        else { o.x = W - o.x; if (GEAR[o.t]) { o.flip = !o.flip; o.rot = -(o.rot || 0); } else o.ax = -o.ax; }
       });
-      look.items.forEach(function (o) { if (o.on === c.id) o.u = trussInfo(c).len - o.u; });
+      if (c.t === 'truss') look.items.forEach(function (o) { if (o.on === c.id) o.u = trussInfo(c).len - o.u; });
       if (c.t !== 'truss') attach(c);
       place(); sel = c.id;
     },
     match: function (it) {
+      if (GEAR[it.t]) { look.items.forEach(function (o) { if (GEAR[o.t]) o.size = it.size; }); place(); say('All stage gear is now the same scale.'); return; }
       look.items.forEach(function (o) {
         if (o.t !== it.t || o === it) return;
         ['c', 'lvl', 'spread', 'size', 'land'].forEach(function (k) { if (it[k] != null) o[k] = it[k]; });
       }); place();
       say('All ' + PLURAL[it.t] + ' now match this one.');
     },
-    front: function (it) { look.items.splice(look.items.indexOf(it), 1); look.items.push(it); },
-    back: function (it) { look.items.splice(look.items.indexOf(it), 1); look.items.unshift(it); },
+    flip: function (it) { it.flip = !it.flip; },
+    front: function (it) { if (GEAR[it.t]) { setZ(it, 1); return; } look.items.splice(look.items.indexOf(it), 1); look.items.push(it); },
+    back: function (it) { if (GEAR[it.t]) { setZ(it, -1); return; } look.items.splice(look.items.indexOf(it), 1); look.items.unshift(it); },
     turn: function (it) {
       var mx = (it.x1 + it.x2) / 2, my = (it.y1 + it.y2) / 2, dx = (it.x2 - it.x1) / 2, dy = (it.y2 - it.y1) / 2;
       if (Math.abs(dx) > H() / 2) dx = H() / 2 * Math.sign(dx);
@@ -485,6 +552,10 @@
       look.items.forEach(function (i) { if (i.on === it.id) { delete i.on; delete i.u; } }); sel = null;
     }
   };
+  function setZ(it, d) {               // a guitar on a stand goes with the stand
+    var b = it.on && byId(it.on) || it, all = look.items.filter(function (o) { return GEAR[o.t] && o !== b; }).map(function (o) { return o.z || 0; });
+    b.z = d > 0 ? Math.max.apply(null, [0].concat(all)) + 1 : Math.min.apply(null, [0].concat(all)) - 1;
+  }
   function run(name) { var it = byId(sel); if (it) { act[name](it); commit(); } }
 
   /* ---------- mouse and touch on the photo ---------- */
@@ -494,7 +565,7 @@
     if (it) { handles(it).forEach(function (h) { var d = Math.hypot(h.x - p.x, h.y - p.y); if (d < hr) { hr = d; best = { it: it, k: h.k }; } }); if (best) return best; }
     var near = Infinity;
     for (i = look.items.length - 1; i >= 0; i--) {
-      it = look.items[i]; if (it.t === 'truss') continue;
+      it = look.items[i]; if (it.t === 'truss' || GEAR[it.t]) continue;
       var b = bounds(it);
       if (p.x > b[0] - pad && p.x < b[0] + b[2] + pad && p.y > b[1] - pad && p.y < b[1] + b[3] + pad) {
         var d = Math.hypot(b[0] + b[2] / 2 - p.x, b[1] + b[3] / 2 - p.y);
@@ -507,6 +578,9 @@
       var q = trussInfo(it), u = (p.x - it.x1) * q.ux + (p.y - it.y1) * q.uy, v = Math.abs(-(p.x - it.x1) * q.uy + (p.y - it.y1) * q.ux);
       if (u > -pad && u < q.len + pad && v < DEPTH * it.size / 2 + pad) return { it: it, k: 'move' };
     }
+    var order = gearOrder(), inside = function (o, e) { var b = bounds(o); return p.x > b[0] - e && p.x < b[0] + b[2] + e && p.y > b[1] - e && p.y < b[1] + b[3] + e; };
+    if (sel) for (i = 0; i < order.length; i++) if (order[i].id === sel && inside(order[i], 0)) return { it: order[i], k: 'move' };
+    for (var e = 0; e < 2; e++) for (i = order.length - 1; i >= 0; i--) if (inside(order[i], e * pad)) return { it: order[i], k: 'move' };
     return null;
   }
   var drag = null;
@@ -517,7 +591,7 @@
     var p = world(e), h = hit(p, e.pointerType !== 'mouse');
     cv.focus({ preventScroll: true });
     if (!h) { if (sel) { sel = null; refresh(); } return; }
-    if (sel !== h.it.id) { sel = h.it.id; if (h.it.c) color = h.it.c; refresh(); }
+    if (sel !== h.it.id) { sel = h.it.id; if (h.it.c && !GEAR[h.it.t]) color = h.it.c; refresh(); }
     drag = { it: h.it, k: h.k, p: p, o: JSON.parse(JSON.stringify(h.it)), id: e.pointerId, go: false, sx: e.clientX, sy: e.clientY };
     try { cv.setPointerCapture(e.pointerId); } catch (x) {}
   });
@@ -549,6 +623,14 @@
     drag = null; cv.style.cursor = 'default';
   }
   cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+
+  Object.keys(GEAR).forEach(function (k) {
+    var b = document.createElement('button'), c = newCanvas(240, 180); b.type = 'button'; b.setAttribute('data-add', k); c.setAttribute('aria-hidden', 'true');
+    b.append(c, GEAR[k].n); $('sd-gear').appendChild(b);
+  });
+  document.querySelectorAll('[data-tray]').forEach(function (b) {
+    b.onclick = function () { document.querySelectorAll('[data-tray]').forEach(function (o) { var on = o === b; o.setAttribute('aria-pressed', on); $(o.dataset.tray).hidden = !on; }); };
+  });
 
   // Dragging a new light in from the parts tray (a plain tap adds one too)
   document.querySelectorAll('[data-add]').forEach(function (b) {
@@ -584,6 +666,7 @@
     var d = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
     if (d) {
       e.preventDefault(); var n = e.shiftKey ? 20 : 4;
+      if (it.on && GEAR[it.t]) { it = byId(it.on); }
       if (it.on) { var i = trussInfo(byId(it.on)); it.u += (d[0] * i.ux + d[1] * i.uy) * n; place(); } else moveBy(it, JSON.parse(JSON.stringify(it)), d[0] * n, d[1] * n);
       commit();
     }
@@ -600,21 +683,21 @@
   var showRoom = range('sd-room', function () { return look.room; }, function (v) { look.room = v; });
   var showHaze = range('sd-haze', function () { return look.haze; }, function (v) { look.haze = v; });
   var showLvl = range('sd-lvl', function () { return S().lvl; }, function (v) { S().lvl = v; });
-  var showSize = range('sd-size', function () { return S().size; }, function (v) { S().size = v; last[S().t].size = v; place(); });
+  var showSize = range('sd-size', function () { return S().size; }, function (v) { S().size = v; lastFor(S().t).size = v; place(); });
   var showSpread = range('sd-spread', function () { return S().spread; }, function (v) { S().spread = v; last[S().t].spread = v; });
-  function setColor(c) { color = c; var it = byId(sel); if (it && it.c) it.c = c; markColors(); draw(); }
-  COLORS.forEach(function (c) {
-    var b = document.createElement('button'); b.type = 'button'; b.className = 'sd-sw'; b.style.background = c[1]; b.dataset.c = c[1]; b.setAttribute('aria-label', c[0]); b.title = c[0];
+  function setColor(c) { var it = byId(sel); if (!it || !GEAR[it.t]) color = c; if (it && it.c) it.c = c; markColors(); draw(); }
+  COLORS.concat(window.StageGear.finishes).forEach(function (c, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'sd-sw'; b.style.background = c[1]; b.dataset.c = c[1]; b.setAttribute('aria-label', c[0]); b.title = c[0]; b.dataset.set = i < COLORS.length ? 'light' : 'gear';
     b.onclick = function () { setColor(c[1]); commit(); }; $('sd-sws').insertBefore(b, $('sd-custom'));
   });
   $('sd-pick').addEventListener('input', function (e) { setColor(e.target.value); });
   $('sd-pick').addEventListener('change', commit);
   function markColors() {
-    var c = (S().c || color).toLowerCase(), known = false;
-    document.querySelectorAll('.sd-sw[data-c]').forEach(function (b) { var on = b.dataset.c === c; known = known || on; b.setAttribute('aria-pressed', on); });
+    var c = (S().c || color).toLowerCase(), known = false, set = GEAR[S().t] ? 'gear' : 'light';
+    document.querySelectorAll('.sd-sw[data-c]').forEach(function (b) { b.hidden = b.dataset.set !== set; var on = !b.hidden && b.dataset.c === c; known = known || on; b.setAttribute('aria-pressed', on); });
     $('sd-custom').classList.toggle('on', !known); $('sd-pick').value = c;
   }
-  document.querySelectorAll('.sd-seg button').forEach(function (b) {
+  document.querySelectorAll('.sd-seg[data-k] button').forEach(function (b) {
     b.onclick = function () {
       var it = byId(sel); if (!it) return; var k = b.parentNode.dataset.k, v = b.dataset.v;
       if (k === 'land') it.land = v;
@@ -628,18 +711,21 @@
     };
   });
   document.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () { run(b.dataset.act); }; });
+  $('sd-rot').addEventListener('input', function () { S().rot = +this.value; $('sd-rot-v').textContent = this.value + '°'; draw(); });
+  $('sd-rot').addEventListener('change', commit);
   function seg(k, v) { document.querySelectorAll('.sd-seg[data-k="' + k + '"] button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === String(v)); }); }
   function hide(id, h) { $(id).hidden = h; }
   function refresh() {
     if (!look) return;
-    var it = byId(sel), light = it && it.t !== 'truss', rig = it && (it.t === 'mover' || it.t === 'par');
+    var it = byId(sel), stuff = it && GEAR[it.t], light = it && it.t !== 'truss' && !stuff, rig = it && (it.t === 'mover' || it.t === 'par');
     hide('sd-one', !it); hide('sd-tip', !!it);
     if (it) {
       $('sd-kind').textContent = NAMES[it.t];
-      hide('sd-c-color', !light); hide('sd-c-lvl', !light); hide('sd-c-spread', !light || it.face); hide('sd-c-land', !rig || it.face); hide('sd-c-face', it.t !== 'par'); hide('sd-c-floor', !rig); hide('sd-turn', it.t !== 'truss');
-      $('sd-hint').textContent = it.t === 'truss' ? 'Drag an orange end to stretch or tilt it. Lights dropped on it clamp on and move with it.' : it.face ? 'This par shines straight at the crowd.' : it.t === 'up' ? 'Drag the orange dot to set how high it washes.' : 'Drag the orange dot to aim it.';
-      $('sd-match').textContent = 'Make all ' + PLURAL[it.t] + ' match'; hide('sd-match', look.items.filter(function (o) { return o.t === it.t; }).length < 2);
-      showSize(); if (light) { showLvl(); showSpread(); markColors(); seg('land', it.land); seg('face', it.face ? 1 : 0); seg('floor', it.floor ? 1 : 0); }
+      hide('sd-c-color', !it.c); hide('sd-c-rot', !stuff); hide('sd-flip', !stuff); hide('sd-c-lvl', !light); hide('sd-c-spread', !light || it.face); hide('sd-c-land', !rig || it.face); hide('sd-c-face', it.t !== 'par'); hide('sd-c-floor', !rig); hide('sd-turn', it.t !== 'truss');
+      $('sd-hint').textContent = stuff ? (stuff.g ? (it.on ? 'On its stand. Drag it off to move it by itself, or drag the stand to move both.' : 'Drop it on a guitar stand and it sits there.') : it.t === 'gstand' ? 'Drop a guitar here and it moves with the stand.' : 'Lower on the photo puts it closer to the front.') : it.t === 'truss' ? 'Drag an orange end to stretch or tilt it. Lights dropped on it clamp on and move with it.' : it.face ? 'This par shines straight at the crowd.' : it.t === 'up' ? 'Drag the orange dot to set how high it washes.' : 'Drag the orange dot to aim it.';
+      $('sd-match').textContent = stuff ? 'Make all stage gear this scale' : 'Make all ' + PLURAL[it.t] + ' match'; hide('sd-match', look.items.filter(function (o) { return stuff ? GEAR[o.t] : o.t === it.t; }).length < 2);
+      showSize(); if (it.c) markColors(); if (stuff) { $('sd-rot').value = it.rot || 0; $('sd-rot-v').textContent = (it.rot || 0) + '°'; }
+      if (light) { showLvl(); showSpread(); seg('land', it.land); seg('face', it.face ? 1 : 0); seg('floor', it.floor ? 1 : 0); }
     }
     showRoom(); showHaze();
     $('sd-undo').disabled = !undo.length; $('sd-redo').disabled = !redo.length;
@@ -648,9 +734,9 @@
       n[o.t] = (n[o.t] || 0) + 1;
       var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', o.id === sel);
       if (o.c) { var d = document.createElement('i'); d.style.background = o.c; b.appendChild(d); }
-      b.appendChild(document.createTextNode(NAMES[o.t] + ' ' + n[o.t])); b.onclick = function () { sel = o.id; if (o.c) color = o.c; refresh(); }; list.appendChild(b);
+      b.appendChild(document.createTextNode(NAMES[o.t] + ' ' + n[o.t])); b.onclick = function () { sel = o.id; if (o.c && !GEAR[o.t]) color = o.c; refresh(); }; list.appendChild(b);
     });
-    $('sd-count').textContent = ['mover', 'par', 'up', 'truss'].filter(function (t) { return n[t]; }).map(function (t) { return n[t] + ' ' + (n[t] === 1 ? (t === 'truss' ? 'truss piece' : NAMES[t].toLowerCase()) : PLURAL[t]); }).join(', ') || 'Nothing yet. Drag a light onto the photo.';
+    $('sd-count').textContent = Object.keys(NAMES).filter(function (t) { return n[t]; }).map(function (t) { return n[t] + ' ' + (n[t] === 1 ? (t === 'truss' ? 'truss piece' : NAMES[t].toLowerCase()) : PLURAL[t]); }).join(', ') || 'Nothing yet. Drag something onto the photo.';
     draw();
   }
 
@@ -676,7 +762,13 @@
   function cleanItems(list, h) {       // only take what we understand from a file
     var ids = {}, num = function (v, a, b, d) { return typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d; };
     var out = (Array.isArray(list) ? list : []).slice(0, 400).filter(function (i) { return i && NAMES.hasOwnProperty(i.t); }).map(function (i) {
-      var o = { id: uid(), t: i.t, size: num(i.size, 0.3, 2, 0.8) }; ids[String(i.id)] = o;
+      var o = { id: uid(), t: i.t, size: num(i.size, 0.3, 3, 0.8) }; ids[String(i.id)] = o;
+      if (GEAR[i.t]) {
+        o.x = num(i.x, 0, W, 600); o.y = num(i.y, 0, h, h * 0.8); o.rot = num(i.rot, -90, 90, 0); o.flip = !!i.flip; o.z = num(i.z, -999, 999, 0);
+        if (GEAR[i.t].c) o.c = /^#[0-9a-f]{6}$/i.test(i.c) ? i.c : GEAR[i.t].c;
+        if (GEAR[i.t].g && i.on != null) o.on = String(i.on);
+        return o;
+      }
       if (i.t === 'truss') { o.x1 = num(i.x1, 0, W, 100); o.y1 = num(i.y1, 0, h, 100); o.x2 = num(i.x2, 0, W, 500); o.y2 = num(i.y2, 0, h, 100); return o; }
       o.x = num(i.x, 0, W, 600); o.y = num(i.y, 0, h, 100); o.c = /^#[0-9a-f]{6}$/i.test(i.c) ? i.c : COLORS[1][1]; o.lvl = num(i.lvl, 0, 1, 1); o.spread = num(i.spread, 0.03, 0.8, 0.2);
       o.ax = num(i.ax, -3000, 3000, 0); o.ay = num(i.ay, -3000, 3000, i.t === 'up' ? -250 : 250);
@@ -685,7 +777,7 @@
       if (i.on != null) { o.on = String(i.on); o.u = num(i.u, 0, 5000, 0); }
       return o;
     });
-    out.forEach(function (o) { if (o.on) { var t = ids[o.on]; if (t && t.t === 'truss') o.on = t.id; else { delete o.on; delete o.u; } } });
+    out.forEach(function (o) { if (o.on) { var t = ids[o.on]; if (t && t.t === (GEAR[o.t] ? 'gstand' : 'truss')) o.on = t.id; else { delete o.on; delete o.u; } } });
     return out;
   }
   function openFile(f) {
@@ -743,6 +835,7 @@
   // little pictures on the parts tray, drawn with the real parts
   document.querySelectorAll('[data-add] canvas').forEach(function (c) {
     var g = c.getContext('2d'), t = c.parentNode.getAttribute('data-add'), k = c.width / 120;
+    if (GEAR[t]) { var q = GEAR[t], z = Math.min(104 / q.w, 82 / q.h); g.scale(k, k); g.translate(60 - (q.x || 0) * z, 86); g.scale(z, z); q.d(g, q.c); return; }
     var it = t === 'truss' ? { t: t, size: 0.9, x1: 8, y1: 45, x2: 112, y2: 45 } : { t: t, size: 1, x: 60, y: t === 'up' ? 84 : 16, c: { mover: '#3d9bff', par: '#f0a020', up: '#a35cff' }[t], lvl: 1, spread: t === 'mover' ? 0.35 : 0.42, land: 'air', ax: t === 'mover' ? -20 : 0, ay: t === 'up' ? -80 : 56 };
     g.scale(k, k); gear(g, it, null); g.globalCompositeOperation = 'lighter'; light(it, newCanvas(1, 1).getContext('2d'), g, null); if (t === 'up') light(it, g, newCanvas(1, 1).getContext('2d'), null);
   });
