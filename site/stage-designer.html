@@ -42,6 +42,7 @@
       <button class="sd-b" type="button" id="sd-redo">Redo</button>
       <button class="sd-b" type="button" id="sd-move" aria-pressed="false">Move the movers</button>
       <button class="sd-b" type="button" id="sd-mine">My looks</button>
+      <button class="sd-b" type="button" id="sd-seat-b">View from a seat</button>
       <button class="sd-b" type="button" id="sd-show-b">Show mode</button>
       <button class="sd-b" type="button" id="sd-list-b">Gear list</button>
       <button class="sd-b" type="button" id="sd-plot-b">Light plot</button>
@@ -68,6 +69,10 @@
       <div class="sd-parts sd-things" id="sd-stage" role="group" aria-label="Stage: drag onto the photo, or tap to add" hidden></div>
       </div>
       <div class="sd-stick"><div id="sd-cap" role="status"></div><button class="sd-b" type="button" id="sd-show-x">Leave show mode</button><div id="sd-holder"><div id="sd-view"><canvas id="sd-canvas" tabindex="0" role="application" aria-label="Your stage. Arrow keys move the picked light, Delete removes it."></canvas><div class="sd-zoom" role="group" aria-label="Zoom the photo"><button type="button" id="sd-zout" aria-label="Zoom out">−</button><button type="button" id="sd-zfit">Whole photo</button><button type="button" id="sd-zin" aria-label="Zoom in">+</button></div></div></div>
+        <div class="sd-seatbar" id="sd-seatbar" hidden>
+          <div role="status"><h2 id="sd-seat-h"></h2><p id="sd-seat-p"></p></div>
+          <div class="sd-row"><span class="sd-row" id="sd-seat-nav" role="group" aria-label="Move to another seat"><button class="sd-b" type="button" id="sd-seat-f">Closer</button><button class="sd-b" type="button" id="sd-seat-k">Farther back</button><button class="sd-b" type="button" id="sd-seat-l">Left</button><button class="sd-b" type="button" id="sd-seat-r">Right</button></span><button class="sd-b" type="button" id="sd-seat-again">Pick another seat</button><button class="sd-b" type="button" id="sd-seat-cols">Mark columns</button><button class="sd-b main" type="button" id="sd-seat-x">Leave seat view</button></div>
+        </div>
         <div class="sd-scenebar" id="sd-scenebar">
           <div class="sd-scenerow"><b>Scenes</b><div id="sd-scenes" role="group" aria-label="Scenes"></div><button class="sd-b" type="button" id="sd-scene-add">+ Add scene</button></div>
           <p id="sd-scene-hint">Save different lighting for the same stage, like Walk-in and Worship, then tap to fade between them.</p>
@@ -88,6 +93,12 @@
           <p id="sd-seat-t"></p>
           <div class="sd-who" id="sd-seat-one"><label class="sd-f"><span>Rows <output id="sd-rows-v"></output></span><input type="range" id="sd-rows" min="1" max="30"></label><label class="sd-f"><span>Seats in a row <output id="sd-cols-v"></output></span><input type="range" id="sd-cols" min="1" max="40"></label></div>
           <div class="sd-two"><button class="sd-b" type="button" id="sd-seat-add">Add a block</button><button class="sd-b del" type="button" id="sd-seat-del">Remove block</button><button class="sd-b main wide" type="button" id="sd-seat-ok">Fill these seats</button><button class="sd-b wide" type="button" id="sd-seat-no">Cancel</button></div>
+        </div>
+        <div class="sd-box" id="sd-postbox" hidden>
+          <h2>Show me the columns</h2>
+          <p>Mark any column or pole that stands among the seats. The view from a seat shows what each one blocks.</p>
+          <p id="sd-post-t"></p>
+          <div class="sd-two"><button class="sd-b" type="button" id="sd-post-add">Add a column</button><button class="sd-b del" type="button" id="sd-post-del">Remove column</button><button class="sd-b main wide" type="button" id="sd-post-ok">Done</button><button class="sd-b wide" type="button" id="sd-post-no">Cancel</button></div>
         </div>
         <div class="sd-box" id="sd-tip"><h2>Build your stage</h2><p>Drag lights or stage gear onto the photo. Tap anything on the photo to change it.</p></div>
         <div class="sd-box" id="sd-one" hidden>

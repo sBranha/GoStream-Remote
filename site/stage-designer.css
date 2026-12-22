@@ -139,3 +139,8 @@ dialog#sd-looks::backdrop{background:rgba(5,7,10,.72)}
 .sd-showing #sd-holder{background:#000;border-radius:0;min-height:0}.sd-showing #sd-canvas{cursor:inherit!important;outline:none}.sd-showing .sd-zoom,.sd-showing .sd-scenebar{display:none}
 .sd-showing #sd-cap{display:block;position:absolute;left:50%;bottom:4vh;transform:translateX(-50%);max-width:90vw;padding:10px 22px;border-radius:999px;background:rgba(0,0,0,.62);color:#fff;font-size:clamp(16px,1.6vw,26px);font-weight:600;text-align:center;opacity:0;transition:opacity .4s;pointer-events:none;z-index:2}.sd-showing #sd-cap.on{opacity:1}
 .sd-showing #sd-show-x{display:inline-flex;position:absolute;right:20px;top:20px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:2}.sd-showing.sd-awake #sd-show-x{opacity:1;pointer-events:auto}
+
+.sd-seatbar{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:12px}.sd-seatbar[hidden],.sd-seatbar .sd-row[hidden]{display:none}
+.sd-seatbar h2{font-size:18px;letter-spacing:-.01em;margin:0 0 4px}.sd-seatbar p{margin:0;font-size:15px;color:#C3C9D1}
+.sd-sitting .sd-zoom,.sd-picking .sd-zoom,.sd-showing .sd-seatbar{display:none}
+@media (max-width:900px){.sd-seatbar{margin-top:8px;padding:10px;gap:8px}.sd-seatbar h2{font-size:16px}.sd-seatbar p{font-size:14px}.sd-seatbar .sd-b{padding:0 10px;font-size:13px}}

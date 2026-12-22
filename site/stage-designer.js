@@ -581,12 +581,12 @@
   function frame(ts) {
     queued = false; if (!look || !photo) return;
     if (!t0) t0 = ts;
-    if (mark) { mark.seats ? drawSeats() : drawMark(); return; }
+    if (mark) { mark.seats ? drawSeats() : mark.posts ? drawPosts() : drawMark(); return; }
     if (showing && fade) { if (pace) { pace.n++; pace.ms += Math.min(500, ts - pace.at); } else pace = { n: 0, ms: 0 }; pace.at = ts; }   // a slow computer gets a slightly softer picture and a smoother fade
     else if (pace) { if (pace.n > 3 && pace.ms / pace.n > 45 && showMax > 1000) { showMax = Math.max(1000, Math.round(Math.min(showMax, cv.width) * 0.7)); setTimeout(fit, 0); } pace = null; }
     if (fade) { if (!fade.t0) fade.t0 = ts; var fk = Math.min(1, (ts - fade.t0) / fade.ms); fade.k = fk * fk * (3 - 2 * fk); if (fk >= 1) { fade = null; setTimeout(draw, 60); } }
-    compose(cx, cv.width, cv.height, layers, moving ? (ts - t0) / 1000 : null);
-    overlay();
+    if (seat) seatFrame(moving ? (ts - t0) / 1000 : null);
+    else { compose(cx, cv.width, cv.height, layers, moving ? (ts - t0) / 1000 : null); overlay(); }
     if (moving || fade) draw(); else if (rolling()) setTimeout(draw, 24);
   }
   function fit() {
@@ -643,11 +643,11 @@
   }
   $('sd-zin').onclick = function () { zoomMid(1.5); }; $('sd-zout').onclick = function () { zoomMid(1 / 1.5); };
   $('sd-zfit').onclick = function () { view = { z: 1, x: 0, y: 0 }; fit(); };
-  cv.addEventListener('wheel', function (e) { if (!look || showing || !(e.ctrlKey || e.metaKey)) return; e.preventDefault(); var p = world(e); zoomAt(view.z * Math.exp(-e.deltaY * 0.004), p.x, p.y); }, { passive: false });
+  cv.addEventListener('wheel', function (e) { if (!look || showing || seat || picking || !(e.ctrlKey || e.metaKey)) return; e.preventDefault(); var p = world(e); zoomAt(view.z * Math.exp(-e.deltaY * 0.004), p.x, p.y); }, { passive: false });
 
   /* ---------- marking the stage ---------- */
   function startMark() {
-    if (!look) return;
+    if (!look) return; seat = null; picking = false;
     var h = H(); sel = null; view = { z: 1, x: 0, y: 0 };
     mark = look.stage ? JSON.parse(JSON.stringify(look.stage)) : { q: [[W * 0.16, h * 0.7], [W * 0.84, h * 0.7], [W * 0.88, h * 0.8], [W * 0.12, h * 0.8]], ph: h * 0.16 };
     fit(); refresh();
@@ -678,9 +678,9 @@
     cx.save(); cx.translate(f.cx, f.my); cx.scale(u, u); GEAR.person.d(cx, '#3d9bff'); cx.restore();
     markPoints().forEach(function (p) { cx.beginPath(); cx.arc(p.x, p.y, 10 * px, 0, 7); cx.fillStyle = p.i === 4 ? '#3d9bff' : '#F2A93B'; cx.fill(); cx.strokeStyle = '#fff'; cx.lineWidth = 2.5 * px; cx.stroke(); });
   }
-  function markHit(p, touch) { if (mark.seats) return seatHit(p, touch); var d0 = (touch ? 28 : 18) / css, b = null; markPoints().forEach(function (h) { var d = Math.hypot(h.x - p.x, h.y - p.y); if (d < d0) { d0 = d; b = h; } }); return b; }
+  function markHit(p, touch) { if (mark.seats) return seatHit(p, touch); if (mark.posts) return postHit(p, touch); var d0 = (touch ? 28 : 18) / css, b = null; markPoints().forEach(function (h) { var d = Math.hypot(h.x - p.x, h.y - p.y); if (d < d0) { d0 = d; b = h; } }); return b; }
   function markMove(i, p) {
-    if (mark.seats) { seatMove(i, p); return; }
+    if (mark.seats) { seatMove(i, p); return; } if (mark.posts) { postMove(i, p); return; }
     var h = H(), q = mark.q, x = clamp(p.x, 0, W), y = clamp(p.y, 0, h), gap = 4;
     if (i === 4) { mark.ph = clamp(floor(mark).my - y, 6, h); $('sd-ph').value = mark.ph / h * 100; return; }
     if (i === 0 || i === 3) x = Math.min(x, q[i === 0 ? 1 : 2][0] - 40); else x = Math.max(x, q[i === 1 ? 0 : 3][0] + 40);
@@ -702,7 +702,7 @@
     return out;
   }
   function drawCrowd(g, secs, full) {
-    var rows = []; secs.forEach(function (s, i) { seatRows(s).forEach(function (r) { r.s = i; r.posts = s.posts || []; rows.push(r); }); });
+    var rows = []; secs.forEach(function (s, i) { seatRows(s).forEach(function (r) { r.s = i; r.posts = look.posts || s.posts || []; rows.push(r); }); });
     rows.sort(function (p, q) { return p.a[1] - q.a[1]; }).forEach(function (r) {
       g.save(); r.posts.forEach(function (p) { if (r.a[1] < p[2]) { g.beginPath(); g.rect(-50, -50, W + 100, H() + 100); g.rect(p[0], 0, p[1] - p[0], p[2]); g.clip('evenodd'); } });
       for (var i = 0; i < r.n; i++) {
@@ -714,7 +714,7 @@
   }
   function crowdOn() { return !!(look.crowd && look.seats && look.seats.length); }
   function crowdLayer(store, w, h) {   // the people alone, and the same shapes in black for what they hide
-    if (!crowdOn()) return null; var key = JSON.stringify(look.seats) + look.full + w + 'x' + h;
+    if (!crowdOn()) return null; var key = JSON.stringify(look.seats) + JSON.stringify(look.posts || 0) + look.full + w + 'x' + h;
     if (store.crowdKey !== key) {
       store.crowdKey = key; var c = store.crowd = newCanvas(w, h), g = c.getContext('2d'), d = store.crowdCut = newCanvas(w, h), e = d.getContext('2d'); g.scale(w / W, w / W); drawCrowd(g, look.seats, look.full == null ? 1 : look.full);
       e.drawImage(c, 0, 0); e.globalCompositeOperation = 'source-in'; e.fillStyle = '#000'; e.fillRect(0, 0, w, h);
@@ -722,7 +722,7 @@
     return store;
   }
   function startSeats() {
-    if (!look) return; var h = H(), f = look.stage ? floor(look.stage).fy : h * 0.75, y0 = Math.min(f + h * 0.03, h * 0.85);
+    if (!look) return; seat = null; picking = false; var h = H(), f = look.stage ? floor(look.stage).fy : h * 0.75, y0 = Math.min(f + h * 0.03, h * 0.85);
     sel = null; view = { z: 1, x: 0, y: 0 }; mark = { seats: look.seats && look.seats.length ? JSON.parse(JSON.stringify(look.seats)) : [newSeats(y0)], at: 0 }; fit(); refresh();
   }
   function newSeats(y) { var h = H(), f = y == null ? h * 0.8 : y; return { q: [[W * 0.32, f], [W * 0.68, f], [W * 0.78, Math.min(h - 8, f + (h - f) * 0.8)], [W * 0.22, Math.min(h - 8, f + (h - f) * 0.8)]], rows: 6, n: 10 }; }
@@ -761,9 +761,200 @@
   $('sd-seat-ok').onclick = function () { endSeats(true); }; $('sd-seat-no').onclick = function () { endSeats(false); }; $('sd-seat-go').onclick = startSeats;
   $('sd-crowd').onclick = function () { if (!look.seats || !look.seats.length) { startSeats(); return; } look.crowd = !look.crowd; commit(); };
 
+  /* ---------- the view from a seat. The photo shows the room from one spot, so everything is placed in the room first
+     (across, up and away from the camera, in cm) and then drawn again from the chair. The same drawing code does the stage: it is handed a copy
+     of the look whose places have been worked out for the new view. Distances are estimates from the marked stage and seats. ---------- */
+  var seat = null, picking = false, seatLayers = {}, seatBg = {}, EYE = 38, STAGE = -28, FLOOR = -85;   // heights in cm from the tops of the chair backs
+  function allPosts() { if (look.posts) return look.posts; var out = [], got = {}; (look.seats || []).forEach(function (s) { (s.posts || []).forEach(function (p) { var k = p.join(); if (!got[k]) { got[k] = 1; out.push(p); } }); }); return out; }
+  function roomOf() {                  // the camera that took the photo: horizon, height, lens, and how big a cm is at each depth of the stage
+    var f = floor(look.stage), sb = perCm(f.by), sf = perCm(f.fy), rows = [], r = { cx: W / 2 };
+    (look.seats || []).forEach(function (s) { var q = seatRows(s), a = q[0], b = q[q.length - 1]; if (q.length > 1) rows.push({ y0: (a.a[1] + a.b[1]) / 2, y1: (b.a[1] + b.b[1]) / 2, s0: a.w / 52, s1: b.w / 52, n: q.length }); });
+    var big = rows.filter(function (q) { return q.y1 - q.y0 > 8 && q.s1 > q.s0 * 1.08; }).sort(function (a, b) { return (b.y1 - b.y0) - (a.y1 - a.y0); })[0];
+    if (big) {
+      var m = (big.s1 - big.s0) / (big.y1 - big.y0); r.yh = big.y0 - big.s0 / m; r.h = 1 / m; r.F = clamp((big.n - 1) * 95 / (1 / big.s0 - 1 / big.s1), W * 0.5, W * 1.8);
+      var g = function (y) { return (y - r.yh) / (r.h - STAGE); }, a = g(f.fy) / sf, b = g(f.by) / sb;
+      if (a > 0.6 && a < 1.8 && b > 0.6 && b < 1.8) { sf = Math.min(g(f.fy), big.s0 * 0.92); sb = Math.min(g(f.by), sf * 0.97); }
+    } else {
+      var d = f.fy - f.by, k = d > 3 ? (sf - sb) / d : 0; k = clamp(k, sf / (H() * 0.6), sf / Math.max(12, d * 1.6)); r.yh = f.fy - sf / k; r.h = 1 / k + STAGE; r.F = W * 0.75;
+      if (sb > sf * 0.97) sb = sf * 0.97;
+    }
+    r.h = Math.max(r.h, 40); r.sb = sb; r.sf = sf; r.zb = r.F / sb; r.zf = r.F / sf; r.f = f;
+    // the stage floor stays level in the room, whatever the marks say
+    r.s = function (d) { return r.F / mix(r.zf, r.zb, d); };
+    r.at = function (x, y, d) { var s = r.s(d), y0 = mix(f.fy, f.by, d); return { x: (x - r.cx) / s, y: STAGE + (y0 - y) / s, z: r.F / s, s: s }; };
+    var q = look.stage.q; r.l = [(q[3][0] - r.cx) / sf, (q[0][0] - r.cx) / sb]; r.r = [(q[2][0] - r.cx) / sf, (q[1][0] - r.cx) / sb];
+    r.seat = function (x, y) { var z = r.F * r.h / Math.max(2, y - r.yh); return { x: (x - r.cx) * z / r.F, z: z }; };
+    r.posts = allPosts().map(function (p) { var s = Math.max(0.05, (p[2] - r.yh) / (r.h - FLOOR)), z = r.F / s; return { x0: (p[0] - r.cx) / s, x1: (p[1] - r.cx) / s, z: Math.min(z, r.zf - 30), p: p }; });
+    return r;
+  }
+  function eyeOf(r) {                  // where you sit and which way you look
+    var e = { x: seat.x, z: seat.z }, tx = (r.l[0] + r.r[0]) / 2, tz = mix(r.zf, r.zb, 0.5), t = Math.atan2(tx - e.x, tz - e.z) + seat.turn;
+    e.t = t; e.sx = Math.sin(t); e.cz = Math.cos(t); var top = 0;
+    look.items.forEach(function (i) { if (i.hide) return; var d = i.t === 'house' ? 0 : depthOf(i), y = i.t === 'truss' ? Math.min(i.y1, i.y2) : i.y - (GEAR[i.t] ? turnedSize(i).h * CM * i.size : 0); top = Math.max(top, i.t === 'house' ? 0 : r.at(0, y, d).y); });
+    var F = W * 1.7, t0 = Math.atan2(tx - e.x, tz - e.z);
+    [[r.l[0], r.zf], [r.r[0], r.zf], [r.l[1], r.zb], [r.r[1], r.zb]].forEach(function (c) { var a = Math.atan2(c[0] - e.x, c[1] - e.z) - t0; F = Math.min(F, W * 0.47 / Math.max(0.05, Math.tan(Math.min(1.4, Math.abs(a))))); });
+    e.yh = H() * 0.66; F = Math.min(F, (e.yh - H() * 0.04) / Math.max(0.05, (top - EYE) / Math.max(60, mix(r.zf, r.zb, 0.4) - e.z))); e.F = Math.max(F, W * 0.42);
+    e.see = function (p) { var dx = p.x - e.x, dz = p.z - e.z, c = dx * e.sx + dz * e.cz, a = dx * e.cz - dz * e.sx, k = Math.max(c, 25); return { x: W / 2 + e.F * a / k, y: e.yh - e.F * ((p.y || 0) - EYE) / k, s: e.F / k, c: c }; };
+    return e;
+  }
+  function seatLook(r, e) {            // the look, moved to where everything is from this chair
+    var v = Object.assign({}, look), S = look.stage, n = 0; v.photo = 'seat' + e.key; v.crowd = false; v.seats = [];
+    function spin(p) { var a = Math.atan2(p.x - e.x, p.z - e.z) - Math.atan2(p.x, p.z); return a * 180 / Math.PI; }
+    v.items = look.items.map(function (it0) {
+      var it = Object.assign({}, it0), d = it.t === 'house' ? 0 : depthOf(it), p, q;
+      if (it.t === 'truss') { var a = e.see(r.at(it.x1, it.y1, d)), b = e.see(r.at(it.x2, it.y2, d)); it.x1 = a.x; it.y1 = a.y; it.x2 = b.x; it.y2 = b.y; it.size *= (a.s + b.s) / 2 / r.s(d); return it; }
+      if (GEAR[it.t]) { p = r.at(it.x, it.y, d); q = e.see(p); it.x = q.x; it.y = q.y; it.size *= q.s / p.s; if (GEAR[it.t].d3) it.yaw = (it.yaw || 0) - spin(p); it.ax = it0.ax; return it; }
+      var c = pivot(it), z = it.size, end = [it.ax, it.ay]; p = r.at(c.x, c.y, d); q = e.see(p); it.size *= q.s / p.s; if (q.c < 40) { it.hide = true; return it; }
+      [['ax', 'ay', it.land]].forEach(function () {
+        var x = c.x + end[0], y = c.y + end[1], w;
+        if (it.t === 'house' && it.land !== 'air') { var up = r.at(c.x, c.y, 0).y, dir = end[1] > 1 ? end[0] / end[1] : 0; w = { x: p.x + dir * (up - FLOOR), y: FLOOR, z: p.z }; }
+        else if (it.land === 'floor') w = Object.assign(r.at(x, y, clamp((r.f.fy - y) / (r.f.fy - r.f.by || 1), 0, 1)), { y: STAGE });
+        else w = r.at(x, y, it.land === 'wall' ? 1 : d);
+        var o = e.see(w); it.x = q.x; it.y = q.y; var k = pivot(it); it.y += q.y - k.y; it.x += q.x - k.x; it.ax = o.x - q.x; it.ay = o.y - q.y;
+        // keep the pool as wide as it really is on what it lands on
+        var was = Math.hypot(end[0], end[1]) / Math.max(0.35, Math.hypot(end[0], end[1]) ? Math.abs(1) : 1), now = Math.hypot(it.ax, it.ay) || 1, sz = r.F / w.z; it.spread = clamp(it.spread * was / sz * o.s / now, 0.02, 3);
+      });
+      return it;
+    });
+    var B0 = function (x, d) { var p = e.see({ x: x, y: STAGE, z: d ? r.zb : r.zf }); return [p.x, p.y]; };
+    v.stage = { q: [B0(r.l[1], 1), B0(r.r[1], 1), B0(r.r[0], 0), B0(r.l[0], 0)], ph: S.ph };
+    var mid = e.see({ x: (r.l[0] + r.r[0]) / 2, y: STAGE, z: (r.zf + r.zb) / 2 }); v.stage.ph = S.ph * mid.s / r.s(0.5); return v;
+  }
+  function photoPixels() {             // a small copy of the photo with the columns painted out: they are put back where they really stand
+    if (seatBg.of === photo && seatBg.pk === JSON.stringify(allPosts())) return seatBg;
+    var w = 1400, h = Math.round(w * look.h / look.w), c = newCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(photo, 0, 0, w, h);
+    var im = g.getImageData(0, 0, w, h), D = im.data, k = w / W, tone = function (x, y, ww, hh) { var a = [0, 0, 0], n = 0; for (var j = Math.max(0, y | 0); j < Math.min(h, y + hh); j += 2) for (var i = Math.max(0, x | 0); i < Math.min(w, x + ww); i += 2) { var o = (j * w + i) * 4; a[0] += D[o]; a[1] += D[o + 1]; a[2] += D[o + 2]; n++; } return a.map(function (q) { return Math.round(q / (n || 1)); }); };
+    var f = floor(look.stage), posts = allPosts(), cols = posts.map(function (p) { return tone(mix(p[0], p[1], 0.3) * k, p[2] * k * 0.45, (p[1] - p[0]) * k * 0.4, p[2] * k * 0.4); });
+    seatBg = { of: photo, pk: JSON.stringify(posts), w: w, h: h, k: k, D: D, cols: cols, lip: tone(W * 0.3 * k, (f.fy + 3) * k, W * 0.4 * k, 6), low: tone(0, h * 0.8, w, h * 0.2) };
+    posts.forEach(function (p) {
+      var a = Math.round(p[0] * k) - 4, b = Math.round(p[1] * k) + 4; for (var y = 0; y < h; y++) for (var x = Math.max(0, a); x <= Math.min(w - 1, b); x++) for (var q = 0; q < 3; q++) {
+        var l = a > 0 ? D[(y * w + a) * 4 + q] : D[(y * w + Math.min(w - 1, b)) * 4 + q], m = b < w ? D[(y * w + Math.min(w - 1, b)) * 4 + q] : l; D[(y * w + x) * 4 + q] = l + (m - l) * (x - a) / (b - a); }
+    });
+    return seatBg;
+  }
+  function seatRoom(r, e) {            // the empty room from the chair: back wall, stage floor, stage front and the floor of the hall
+    var s = photoPixels(), w = 1100, h = Math.round(w * look.h / look.w), c = newCanvas(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), O = im.data, D = s.D, u = W / w, yb = r.f.by, yf = r.f.fy;
+    function pick(x, y, o, dim) {
+      x = x * s.k - 0.5; y = y * s.k - 0.5; var out = x < 0 ? -x : x > s.w - 1 ? x - s.w + 1 : 0; if (y < 0) out += -y; dim *= 1 / (1 + out / 160); x = clamp(x, 0, s.w - 1.01); y = clamp(y, 0, s.h - 1.01);
+      var i = x | 0, j = y | 0, fx = x - i, fy = y - j, a = (j * s.w + i) * 4, b = a + s.w * 4; for (var q = 0; q < 3; q++) O[o + q] = ((D[a + q] * (1 - fx) + D[a + 4 + q] * fx) * (1 - fy) + (D[b + q] * (1 - fx) + D[b + 4 + q] * fx) * fy) * dim;
+    }
+    for (var i = 0; i < w; i++) {
+      var xc = (i * u - W / 2) / e.F, dx = e.sx + e.cz * xc, dz = e.cz - e.sx * xc, tb = dz > 0.02 ? (r.zb - e.z) / dz : 0, tf = dz > 0.02 ? (r.zf - e.z) / dz : 0, wx = e.x + tb * dx, fx = e.x + tf * dx, on = tf > 0 && fx > r.l[0] && fx < r.r[0];
+      for (var j = 0; j < h; j++) {
+        var o = (j * w + i) * 4, yc = (e.yh - j * u) / e.F; O[o + 3] = 255; if (!tb) { O[o] = s.low[0] * 0.3; O[o + 1] = s.low[1] * 0.3; O[o + 2] = s.low[2] * 0.3; continue; }
+        var Y = EYE + tb * yc, t;
+        if (yc < 0 && on && EYE + tf * yc >= STAGE && Y < STAGE) { t = (STAGE - EYE) / yc; var d = clamp((e.z + t * dz - r.zf) / (r.zb - r.zf), 0, 1); pick(r.cx + (e.x + t * dx) * r.s(d), mix(yf, yb, d), o, 1); }
+        else if (Y >= STAGE) pick(r.cx + wx * r.sb, yb - (Y - STAGE) * r.sb, o, 1);
+        else { var Q = EYE + tf * yc, col = on && Q > FLOOR ? s.lip : s.low, m = on && Q > FLOOR ? 0.9 : 0.55; O[o] = col[0] * m; O[o + 1] = col[1] * m; O[o + 2] = col[2] * m; }
+      }
+    }
+    g.putImageData(im, 0, 0); return c;
+  }
+  function seatFront(r, e, w, h) {     // what stands between you and the stage: chairs, people and columns
+    var c = newCanvas(w, h), g = c.getContext('2d'), s = photoPixels(), list = [], full = look.full == null ? 1 : look.full; g.scale(w / W, w / W);
+    (look.seats || []).forEach(function (b, bi) {
+      seatRows(b).forEach(function (q) {
+        for (var i = 0; i < q.n; i++) {
+          var k = (i + 0.5) / q.n, p = r.seat(mix(q.a[0], q.b[0], k), mix(q.a[1], q.b[1], k)), v = e.see({ x: p.x, y: 0, z: p.z }), h2 = window.StageGear.dice(bi * 7919 + q.r * 131 + i * 17), there = h2() <= full;
+          if (v.c < 60 || p.z > r.zf || v.x < -90 * v.s || v.x > W + 90 * v.s) continue; list.push({ c: v.c, v: v, h: h2, on: crowdOn() && there });
+        }
+      });
+    });
+    r.posts.forEach(function (p, i) {
+      var t = p.x1 - p.x0, cs = [[p.x0, p.z], [p.x1, p.z], [p.x1, p.z + t], [p.x0, p.z + t]].map(function (q) { return e.see({ x: q[0], y: FLOOR, z: q[1] }); }); if (cs.some(function (q) { return q.c < 30; })) return;
+      list.push({ c: (cs[0].c + cs[2].c) / 2, post: cs, col: s.cols[i] });
+    });
+    list.sort(function (a, b) { return b.c - a.c; }).forEach(function (o) {
+      if (o.post) {
+        var near = o.post[0].c < o.post[3].c ? 1 : 0, P = o.post, face = function (a, b, m) { var x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x); if (x1 - x0 < 0.3) return; g.fillStyle = 'rgb(' + o.col.map(function (q) { return Math.round(q * m); }).join() + ')'; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(b.x, -5); g.lineTo(a.x, -5); g.closePath(); g.fill(); };
+        { var midx = (P[0].x + P[1].x) / 2, mb = (P[2].x + P[3].x) / 2; if (mb > midx) face(P[1], P[2], 0.68); else face(P[3], P[0], 0.68); } if (near) face(P[0], P[1], 1); else face(P[2], P[3], 1); return;
+      }
+      g.save(); g.translate(o.v.x, o.v.y); g.scale(o.v.s, o.v.s); var m = [Math.round(s.low[0] * 0.62), Math.round(s.low[1] * 0.62), Math.round(s.low[2] * 0.64)];
+      if (o.on) { g.save(); window.StageGear.seated(g, o.h); g.restore(); }
+      g.fillStyle = 'rgb(' + m.join() + ')'; g.strokeStyle = 'rgb(' + m.map(function (q) { return Math.round(q * 1.6 + 8); }).join() + ')'; g.lineWidth = 1.2; g.beginPath(); if (g.roundRect) g.roundRect(-24.5, 0, 49, 62, [7, 7, 3, 3]); else g.rect(-24.5, 0, 49, 62); g.fill(); g.stroke(); g.restore();
+    });
+    return c;
+  }
+  function hiddenBy(r, e, v) {         // what the columns cover from this chair
+    var bars = r.posts.map(function (p) { var t = p.x1 - p.x0, x = [], c = 1e9; [[p.x0, p.z], [p.x1, p.z], [p.x1, p.z + t], [p.x0, p.z + t]].forEach(function (q) { var o = e.see({ x: q[0], y: 0, z: q[1] }); x.push(o.x); c = Math.min(c, o.c); }); return { a: Math.min.apply(null, x), b: Math.max.apply(null, x), c: c }; }).filter(function (b) { return b.c > 30 && b.b > 0 && b.a < W; });
+    var all = [], some = [], n = {};
+    v.items.forEach(function (it, i) {
+      var o = look.items[i]; n[o.t] = (n[o.t] || 0) + 1; if (it.hide || o.t === 'gstand' || o.t === 'hazer' || o.t === 'house') return; var a, b;
+      if (it.t === 'truss') { a = Math.min(it.x1, it.x2); b = Math.max(it.x1, it.x2); } else { var q = bounds(it); a = q[0]; b = q[0] + q[2]; }
+      var cover = bars.reduce(function (m, p) { return m + Math.max(0, Math.min(b, p.b) - Math.max(a, p.a)); }, 0) / Math.max(1, b - a), name = o.label || NAMES[o.t] + ' ' + n[o.t];
+      if (cover > 0.65) all.push(name); else if (cover > 0.2) some.push(name);
+    });
+    return { all: all, some: some, cols: bars.length };
+  }
+  function seatScene() {               // worked out again only when the chair, the room or the stage changes
+    var key = [seat.x, seat.z, seat.turn, JSON.stringify(look.stage), JSON.stringify(look.seats || 0), JSON.stringify(allPosts())].join('|'), r, e;
+    if (seat.key !== key || seat.photo !== photo) { r = roomOf(); e = eyeOf(r); seat.top = e.F; seat.r = r; seat.e = e; seat.key = key; seat.photo = photo; seat.n = (seat.n || 0) + 1; e.key = seat.n; seat.bg = seatRoom(r, e); seat.front = null; }
+    return seat;
+  }
+  function composeSeat(g, w, h, store, time) {
+    var s = seatScene(), L = look, P = photo, F = fade, v = seatLook(s.r, s.e), fk = [w, h, crowdOn(), look.full].join(); fade = null;
+    if (!s.front || s.fk !== fk) { s.front = seatFront(s.r, s.e, w, h); s.fk = fk; }
+    s.v = v; try { look = v; photo = s.bg; compose(g, w, h, store, time); } finally { look = L; photo = P; fade = F; }
+    var t = store.near && store.near.width === s.front.width && store.near.height === s.front.height ? store.near : store.near = newCanvas(s.front.width, s.front.height), q = t.getContext('2d'), m = 0.07 + 0.93 * L.room;
+    q.globalCompositeOperation = 'source-over'; q.globalAlpha = 1; q.clearRect(0, 0, t.width, t.height); q.drawImage(s.front, 0, 0); q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(4,5,8,' + (1 - m).toFixed(3) + ')'; q.fillRect(0, 0, t.width, t.height); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.drawImage(t, 0, 0, w, h);
+  }
+  function seatFrame(time) {           // scenes melt into each other here too
+    if (!fade) { composeSeat(cx, cv.width, cv.height, seatLayers, time); return; }
+    if (!fade.was) { fade.was = newCanvas(cv.width, cv.height); fade.was.getContext('2d').drawImage(cv, 0, 0); fade.now = newCanvas(cv.width, cv.height); composeSeat(fade.now.getContext('2d'), cv.width, cv.height, seatLayers, time); }
+    else if (time != null) composeSeat(fade.now.getContext('2d'), cv.width, cv.height, seatLayers, time);
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; cx.drawImage(fade.was, 0, 0, cv.width, cv.height); cx.globalAlpha = fade.k; cx.drawImage(fade.now, 0, 0, cv.width, cv.height); cx.globalAlpha = 1;
+  }
+  function joinUp(l) { return l.length > 6 ? l.slice(0, 5).join(', ') + ' and ' + (l.length - 5) + ' more' : l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0]; }
+  function tellSeat() {
+    hide('sd-seatbar', !seat && !picking); hide('sd-seat-nav', !seat); hide('sd-seat-again', !seat); hide('sd-seat-cols', viewing()); if (!seat && !picking) return;
+    if (picking) { $('sd-seat-h').textContent = 'Pick a seat'; $('sd-seat-p').textContent = 'Tap a chair in the photo to sit there.'; return; }
+    var s = seatScene(), r = s.r, away = Math.max(0, r.zf - seat.z) / 30.48, side0 = (seat.x - (r.l[0] + r.r[0]) / 2) / 30.48, h = hiddenBy(r, s.e, seatLook(r, s.e)), m = [];
+    $('sd-seat-h').textContent = 'About ' + Math.round(away) + ' feet from the stage, ' + (Math.abs(side0) < 3 ? 'in the middle' : Math.round(Math.abs(side0)) + ' feet ' + (side0 < 0 ? 'left' : 'right') + ' of the middle');
+    if (h.all.length) m.push('Hidden behind a column: ' + joinUp(h.all) + '.'); if (h.some.length) m.push('Partly hidden: ' + joinUp(h.some) + '.');
+    $('sd-seat-p').textContent = m.join(' ') || (r.posts.length ? 'No column blocks anything on the stage from here.' : 'If your room has columns, mark them to see what they block.');
+  }
+  function pickSeat() {
+    if (!look || mark) return; if (!look.stage) { startMark(); say('Mark your stage first. Then pick a seat.'); return; }
+    seat = null; picking = true; sel = null; view = { z: 1, x: 0, y: 0 }; fade = null; fit(); refresh();
+  }
+  function leaveSeat() { seat = null; picking = false; seatLayers = {}; fade = null; fit(); refresh(); }
+  function sitAt(p) {
+    var r = roomOf(), b = null, d0 = 1e9, s;
+    (look.seats || []).forEach(function (q) { seatRows(q).forEach(function (o) { for (var i = 0; i < o.n; i++) { var k = (i + 0.5) / o.n, x = mix(o.a[0], o.b[0], k), y = mix(o.a[1], o.b[1], k), d = Math.hypot(x - p.x, (y - p.y) * 2); if (x > -20 && x < W + 20 && d < d0) { d0 = d; b = { x: x, y: y }; } } }); });
+    if (p.y < r.f.fy - 2 && !(b && d0 < 40)) { say('Tap a chair in front of the stage.'); return; }
+    s = r.seat(b && d0 < 90 ? b.x : p.x, Math.max(r.yh + 4, b && d0 < 90 ? b.y : p.y)); s.z = Math.min(s.z, r.zf - 120); picking = false; seat = { x: s.x, z: s.z, turn: 0 }; if (b && d0 < 90) seat.x += 26;   // look between the two heads in front
+    refresh(); cv.focus({ preventScroll: true });
+  }
+  function shiftSeat(dx, dz) { var r = seat.r || roomOf(), w = Math.max(900, r.r[0] - r.l[0]); seat.z = clamp(seat.z + dz * 95, -2500, r.zf - 120); seat.x = clamp(seat.x + dx * 104, r.l[0] - w * 0.3, r.r[0] + w * 0.3); seat.turn = 0; tellSeat(); draw(); }
+  $('sd-seat-b').onclick = function () { seat || picking ? leaveSeat() : pickSeat(); }; $('sd-seat-x').onclick = leaveSeat; $('sd-seat-again').onclick = pickSeat;
+  [['f', 0, 1], ['k', 0, -1], ['l', -1, 0], ['r', 1, 0]].forEach(function (q) { $('sd-seat-' + q[0]).onclick = function () { shiftSeat(q[1], q[2]); }; });
+
+  /* ---------- columns in the room, for the view from a seat: [left edge, right edge, where it meets the floor] ---------- */
+  function startPosts() { if (!look) return; var p = JSON.parse(JSON.stringify(allPosts())); seat = null; picking = false; sel = null; view = { z: 1, x: 0, y: 0 }; mark = { posts: p.length ? p : [newPost()], at: 0 }; fit(); refresh(); }
+  function newPost() { var n = mark && mark.posts ? mark.posts.length : 0, x = W * (0.25 + 0.5 * (n % 2)) + 30 * Math.floor(n / 2); return [x, x + 28, H() * 0.88]; }
+  function endPosts(keep) { if (keep) look.posts = mark.posts; mark = null; if (keep) commit(); fit(); pickSeat(); }
+  function drawPosts() {
+    var k = cv.width / W, px = 1 / css; cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; cx.drawImage(photo, 0, 0, cv.width, cv.height); cx.setTransform(k, 0, 0, k, 0, 0);
+    mark.posts.forEach(function (p, i) { var on = i === mark.at; cx.fillStyle = on ? 'rgba(242,169,59,.4)' : 'rgba(139,145,156,.4)'; cx.fillRect(p[0], 0, p[1] - p[0], p[2]); cx.strokeStyle = on ? '#F2A93B' : '#8b919c'; cx.lineWidth = 2 * px; cx.strokeRect(p[0], -5, p[1] - p[0], p[2] + 5);
+      if (on) postDots(p).forEach(function (q) { cx.beginPath(); cx.arc(q.x, q.y, 9 * px, 0, 7); cx.fillStyle = '#F2A93B'; cx.fill(); cx.strokeStyle = '#fff'; cx.lineWidth = 2.5 * px; cx.stroke(); }); });
+  }
+  function postDots(p) { var y = p[2] * 0.6; return [{ i: 0, x: p[0], y: y }, { i: 1, x: p[1], y: y }, { i: 2, x: (p[0] + p[1]) / 2, y: p[2] }]; }
+  function postHit(p, touch) {
+    var d0 = (touch ? 28 : 18) / css, b = null, o = mark.posts[mark.at]; if (o) postDots(o).forEach(function (q) { var d = Math.hypot(q.x - p.x, q.y - p.y); if (d < d0) { d0 = d; b = q; } }); if (b) return b;
+    for (var i = 0; i < mark.posts.length; i++) { var q = mark.posts[i]; if (p.x > q[0] - 6 && p.x < q[1] + 6 && p.y < q[2] + 6) { if (i !== mark.at) { mark.at = i; showPosts(); draw(); } return { i: 3, x: q[0], y: p.y }; } } return null;
+  }
+  function postMove(i, p) {
+    var q = mark.posts[mark.at]; if (!q) return; if (i === 0) q[0] = clamp(p.x, -20, q[1] - 4); else if (i === 1) q[1] = clamp(p.x, q[0] + 4, W + 20); else if (i === 2) { q[2] = clamp(p.y, look.stage ? floor(look.stage).fy + 2 : 20, H() * 1.3); var w = q[1] - q[0]; q[0] = p.x - w / 2; q[1] = p.x + w / 2; } else { var v = q[1] - q[0]; q[0] = clamp(p.x, -20, W + 20 - v); q[1] = q[0] + v; }
+  }
+  function showPosts() { var on = !!(mark && mark.posts); hide('sd-postbox', !on); if (on) { $('sd-post-t').textContent = mark.posts.length ? 'Column ' + (mark.at + 1) + ' of ' + mark.posts.length + '. Drag the side dots to its edges and the bottom dot to where it meets the floor.' : 'No columns marked.'; $('sd-post-del').disabled = !mark.posts.length; } }
+  function cleanPosts(l) { return Array.isArray(l) ? l.slice(0, 20).filter(function (p) { return Array.isArray(p) && p.length === 3 && p.every(function (v) { return typeof v === 'number' && isFinite(v) && Math.abs(v) < 3 * W; }) && p[1] > p[0]; }).map(function (p) { return p.slice(); }) : null; }
+  $('sd-seat-cols').onclick = startPosts; $('sd-post-ok').onclick = function () { endPosts(true); }; $('sd-post-no').onclick = function () { endPosts(false); };
+  $('sd-post-add').onclick = function () { if (mark.posts.length >= 20) return; mark.posts.push(newPost()); mark.at = mark.posts.length - 1; showPosts(); draw(); };
+  $('sd-post-del').onclick = function () { mark.posts.splice(mark.at, 1); mark.at = Math.max(0, mark.at - 1); showPosts(); draw(); };
+
   /* ---------- changes, undo, saving ---------- */
   function viewing() { return !!(look && look.shared); }   // someone else's look, opened from a link: look, don't touch
-  function snap() { return JSON.stringify({ items: look.items, room: look.room, haze: look.haze, stage: look.stage || null, groups: look.groups || {}, scenes: look.scenes || [], scene: look.scene || null, seats: look.seats || [], crowd: !!look.crowd, full: look.full == null ? 1 : look.full }); }
+  function snap() { return JSON.stringify({ items: look.items, room: look.room, haze: look.haze, stage: look.stage || null, groups: look.groups || {}, scenes: look.scenes || [], scene: look.scene || null, seats: look.seats || [], crowd: !!look.crowd, full: look.full == null ? 1 : look.full, posts: look.posts || null }); }
   var before = '';
   function commit() {                  // call after a finished change
     capture(); var now = snap(); if (now === before) return;
@@ -773,7 +964,7 @@
   function step(from, to) {
     if (!look || !from.length) return;
     to.push(before); before = from.pop();
-    var s = JSON.parse(before); look.items = s.items; look.room = s.room; look.haze = s.haze; look.stage = s.stage; look.groups = s.groups || {}; look.scenes = s.scenes || []; look.scene = s.scene; look.seats = s.seats; look.crowd = s.crowd; look.full = s.full; fade = null;
+    var s = JSON.parse(before); look.items = s.items; look.room = s.room; look.haze = s.haze; look.stage = s.stage; look.groups = s.groups || {}; look.scenes = s.scenes || []; look.scene = s.scene; look.seats = s.seats; look.crowd = s.crowd; look.full = s.full; if (s.posts) look.posts = s.posts; else delete look.posts; fade = null;
     if (!byId(sel)) sel = null;
     refresh(); save();
   }
@@ -834,7 +1025,7 @@
     });
   }
   function toBlob(c, type, q) { return new Promise(function (ok, no) { c.toBlob(function (b) { b ? ok(b) : no(new Error('blob')); }, type, q); }); }
-  function show(l, c, b) {
+  function show(l, c, b) { seat = null; picking = false; seatLayers = {};
     look = l; photo = c; photoBlob = b; sel = null; mark = null; fade = null; view = { z: 1, x: 0, y: 0 }; Object.keys(last).forEach(function (t) { last[t].k = 1; }); undo = []; redo = []; before = snap();
     $('sd-empty').hidden = true; $('sd-app').hidden = false; $('sd-name').value = look.name;
     fit(); refresh(); if (!l.stage) startMark();
@@ -860,7 +1051,7 @@
         var old = look.photo, h0 = H(); look.photo = uid(); look.w = c.width; look.h = c.height;
         var k = H() / h0;
         look.items.forEach(function (i) { if (i.t === 'truss') { i.y1 *= k; i.y2 *= k; } else { i.y *= k; if (i.ay != null) i.ay *= k; eachScene(i.id, function (q) { if (q.ay != null) q.ay *= k; }); } });
-        look.stage = null; look.seats = []; look.crowd = false; (look.scenes || []).forEach(function (q) { q.crowd = false; }); place(); photo = c; photoBlob = b; undo = []; redo = []; before = snap(); startMark();
+        look.stage = null; look.seats = []; look.crowd = false; delete look.posts; (look.scenes || []).forEach(function (q) { q.crowd = false; }); place(); photo = c; photoBlob = b; undo = []; redo = []; before = snap(); startMark();
         return tx('photos', 'readwrite', function (s) { return s.put(b, look.photo); }).then(saveNow).then(function () { dropPhoto(old); });
       });
     }).catch(badPhoto);
@@ -1029,7 +1220,7 @@
   var pinch = null, pan = null;
   function two(e) { var a = e.touches[0], b = e.touches[1]; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 }; }
   cv.addEventListener('touchstart', function (e) {
-    if (!look || showing || e.touches.length !== 2) return; e.preventDefault();
+    if (!look || showing || seat || picking || e.touches.length !== 2) return; e.preventDefault();
     if (drag) { Object.assign(drag.it, drag.o); place(); drag = null; } pan = null; markDrag = null;
     pinch = two(e); pinch.z = view.z; pinch.p = world(pinch);
   }, { passive: false });
@@ -1040,9 +1231,11 @@
   }, { passive: false });
   cv.addEventListener('touchend', function (e) { if (e.touches.length < 2) pinch = null; });
   var markDrag = null;
-  cv.addEventListener('touchstart', function (e) { if (look && !showing && e.touches.length === 1 && (view.z > 1 || (mark ? markHit(world(e.touches[0]), true) : false) || !mark && !viewing() && hit(world(e.touches[0]), true))) e.preventDefault(); }, { passive: false });
+  cv.addEventListener('touchstart', function (e) { if (look && !showing && e.touches.length === 1 && (seat || view.z > 1 || (mark ? markHit(world(e.touches[0]), true) : false) || !mark && !viewing() && hit(world(e.touches[0]), true))) e.preventDefault(); }, { passive: false });
   cv.addEventListener('pointerdown', function (e) {
     if (!look || drag || pinch || e.button || showing) return;
+    if (picking) { sitAt(world(e)); return; }
+    if (seat) { pan = { x: e.clientX, turn: seat.turn, id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} return; }
     var p = world(e), touch = e.pointerType !== 'mouse', h = mark ? markHit(p, touch) : viewing() ? null : hit(p, touch);
     if (mark && h) { markDrag = { i: h.i, dx: h.x - p.x, dy: h.y - p.y, id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} return; }
     if (!h && view.z > 1) { pan = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} }
@@ -1056,6 +1249,7 @@
   cv.addEventListener('pointermove', function (e) {
     if (!look || pinch || showing) return;
     if (markDrag && markDrag.id === e.pointerId) { var m = world(e); markMove(markDrag.i, { x: m.x + markDrag.dx, y: m.y + markDrag.dy }); draw(); return; }
+    if (seat || picking) { if (seat && pan && pan.id === e.pointerId) { seat.turn = clamp(pan.turn - (e.clientX - pan.x) / css / (seat.top || W), -1.3, 1.3); cv.style.cursor = 'grabbing'; draw(); } else cv.style.cursor = picking ? 'pointer' : 'grab'; return; }
     if (pan && pan.id === e.pointerId) { view.x = pan.vx - (e.clientX - pan.x) / css; view.y = pan.vy - (e.clientY - pan.y) / css; cv.style.cursor = 'grabbing'; fit(); return; }
     if (!drag) { if (e.pointerType === 'mouse') { var h = mark ? markHit(world(e)) : viewing() ? null : hit(world(e)); cv.style.cursor = h ? (h.k === 'move' || mark ? 'grab' : 'crosshair') : view.z > 1 ? 'move' : 'default'; } return; }
     if (e.pointerId !== drag.id) return;
@@ -1081,7 +1275,7 @@
     draw();
   });
   function endDrag(e) {
-    markDrag = pan = null;
+    var turned = seat && pan; markDrag = pan = null; if (turned) { cv.style.cursor = 'grab'; tellSeat(); }
     if (!drag || e.pointerId !== drag.id) return;
     if (e.type === 'pointercancel') { Object.assign(drag.it, drag.o); place(); draw(); } else if (drag.go) { pickUp(drag.it); commit(); }
     drag = null; cv.style.cursor = 'default';
@@ -1120,6 +1314,11 @@
   document.addEventListener('keydown', function (e) {
     if (!look || mark || $('sd-looks').open || $('sd-paper').open || $('sd-share').open || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range') return;
     var mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    if (seat || picking) {
+      if (k === 'escape') { e.preventDefault(); leaveSeat(); return; }
+      var go = { arrowup: [0, 1], arrowdown: [0, -1], arrowleft: [-1, 0], arrowright: [1, 0] }[k]; if (seat && go && e.target.type !== 'range') { e.preventDefault(); shiftSeat(go[0], go[1]); return; }
+      if (mod || !/^[1-9]$/.test(k)) return;
+    }
     if (viewing() && !/^[1-9]$/.test(k)) return;
     if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? step(redo, undo) : step(undo, redo); return; }
     if (mod && k === 'y') { e.preventDefault(); step(redo, undo); return; }
@@ -1274,8 +1473,8 @@
   function refresh() {
     if (!look) return; syncFilms(); document.body.classList.toggle('sd-viewing', viewing()); hide('sd-shared', !viewing());
     var it = byId(sel), stuff = it && GEAR[it.t], light = it && it.t !== 'truss' && !stuff, rig = it && (B(it.t) === 'mover' || B(it.t) === 'par');
-    hide('sd-one', !it); hide('sd-tip', !!it || !!mark); hide('sd-mark', !mark || !!mark.seats); hide('sd-roombox', !!mark); hide('sd-listbox', !!mark); hide('sd-trays', !!mark); $('sd-grid').classList.toggle('marking', !!mark);
-    $('sd-png').disabled = $('sd-move').disabled = $('sd-show-b').disabled = !!mark; $('sd-mark-no').textContent = look.stage ? 'Cancel' : 'Skip for now'; if (mark && !mark.seats) $('sd-ph').value = mark.ph / H() * 100;
+    hide('sd-one', !it); var sit = !!seat || picking; hide('sd-tip', !!it || !!mark || sit); hide('sd-mark', !mark || !!mark.seats || !!mark.posts); showPosts(); $('sd-seat-b').textContent = sit ? 'Leave seat view' : 'View from a seat'; $('sd-seat-b').disabled = !!mark; document.body.classList.toggle('sd-sitting', !!seat); document.body.classList.toggle('sd-picking', picking); tellSeat(); hide('sd-roombox', !!mark); hide('sd-listbox', !!mark || sit); hide('sd-trays', !!mark || sit); $('sd-grid').classList.toggle('marking', !!mark || sit);
+    $('sd-png').disabled = $('sd-move').disabled = $('sd-show-b').disabled = !!mark; $('sd-mark-no').textContent = look.stage ? 'Cancel' : 'Skip for now'; if (mark && mark.q) $('sd-ph').value = mark.ph / H() * 100;
     if (it) {
       $('sd-kind').textContent = NAMES[it.t];
       hide('sd-c-color', !it.c); hide('sd-c-dep', !look.stage); if (look.stage) showDep(); hide('sd-c-rot', !stuff); hide('sd-c-yaw', !stuff || !stuff.d3); if (stuff && stuff.d3) { $('sd-yaw').value = it.yaw || 0; $('sd-yaw-v').textContent = (it.yaw || 0) + '°'; seg('yaw', it.yaw || 0); } hide('sd-flip', !stuff || !!stuff.v || !!stuff.l); hide('sd-c-lvl', it.lvl == null); hide('sd-c-dims', !stuff || !stuff.r); if (stuff && stuff.r) { $('sd-ww').value = +(it.ww / 30.48).toFixed(1); $('sd-hh').value = +(it.hh / 30.48).toFixed(1); }
@@ -1328,7 +1527,7 @@
   function dataUrl(b) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = no; r.readAsDataURL(b); }); }
   function unpack(u) { var i = u.indexOf(','), bin = atob(u.slice(i + 1)), a = new Uint8Array(bin.length); for (var n = 0; n < bin.length; n++) a[n] = bin.charCodeAt(n); return new Blob([a], { type: u.slice(5, i).split(';')[0] }); }
   function vidsUsed(l) { var out = {}; (l.items || []).forEach(function (i) { if (i.vid) out[i.vid] = 1; }); (l.scenes || []).forEach(function (s) { Object.keys(s.it || {}).forEach(function (k) { if (s.it[k].vid) out[s.it[k].vid] = 1; }); }); return Object.keys(out); }
-  function design() { return { stageDesigner: 1, name: look.name, room: look.room, haze: look.haze, stage: look.stage || null, groups: look.groups || {}, scenes: look.scenes || [], scene: look.scene || null, fadeT: look.fadeT, seats: look.seats || [], crowd: !!look.crowd, full: look.full == null ? 1 : look.full, items: look.items, pics: look.pics || {} }; }
+  function design() { return { stageDesigner: 1, name: look.name, room: look.room, haze: look.haze, stage: look.stage || null, groups: look.groups || {}, scenes: look.scenes || [], scene: look.scene || null, fadeT: look.fadeT, seats: look.seats || [], crowd: !!look.crowd, full: look.full == null ? 1 : look.full, posts: look.posts || undefined, items: look.items, pics: look.pics || {} }; }
   function pickInput(id, fn) { $(id).addEventListener('change', function () { var f = this.files[0]; this.value = ''; fn(f); }); }
   pickInput('sd-file', newFromFile); pickInput('sd-file2', newFromFile); pickInput('sd-swap', changePhoto); pickInput('sd-wallpic', wallPicture); pickInput('sd-wallvid', wallVideo); pickInput('sd-open2', openFile);
   $('sd-demo').onclick = openDemo; $('sd-demo2').onclick = openDemo;
@@ -1336,8 +1535,8 @@
   function fname(ext) { return ((look.name.replace(/[^\p{L}\p{N} ._-]/gu, '').trim()) || 'Stage look') + ext; }
   function download(b, n) { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = n; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 20000); }
   $('sd-png').onclick = function () {
-    var c = newCanvas(Math.max(1600, photo.width), Math.max(1600, photo.width) * look.h / look.w); fade = null; compose(c.getContext('2d'), c.width, c.height, {}, null);
-    toBlob(c, 'image/jpeg', 0.92).then(function (b) { download(b, fname((sceneNow() ? ' - ' + sceneNow().name.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() : '') + '.jpg')); say(window.stageApp ? '' : 'Picture saved to your downloads.'); }).catch(function () { say('The picture could not be made. Try a smaller photo.'); });
+    var c = newCanvas(Math.max(1600, photo.width), Math.max(1600, photo.width) * look.h / look.w); fade = null; if (seat) { composeSeat(c.getContext('2d'), c.width, c.height, {}, null); seat.front = null; } else compose(c.getContext('2d'), c.width, c.height, {}, null);
+    toBlob(c, 'image/jpeg', 0.92).then(function (b) { download(b, fname((sceneNow() ? ' - ' + sceneNow().name.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() : '') + (seat ? ' - from a seat' : '') + '.jpg')); say(window.stageApp ? '' : 'Picture saved to your downloads.'); }).catch(function () { say('The picture could not be made. Try a smaller photo.'); });
   };
   $('sd-export').onclick = function () {
     var d = design(), left = 0; capture(); d.vids = {};
@@ -1396,7 +1595,7 @@
           look.groups = {}; Object.keys(d.groups || {}).slice(0, 60).forEach(function (id) {
             var q = d.groups[id]; if (!/^[a-z0-9]+$/.test(id) || !q) return; var o = { v: typeof q.v === 'number' && isFinite(q.v) ? clamp(q.v, 0, 1) : 1 }; if (q.off) o.off = true; if (typeof q.name === 'string') o.name = q.name.slice(0, 30); look.groups[id] = o;
           });
-          var ids = {}; look.items = cleanItems(d.items, H(), ids); look.seats = cleanSeats(d.seats, H()); look.crowd = !!d.crowd; look.full = typeof d.full === 'number' && isFinite(d.full) ? clamp(d.full, 0, 1) : 1; look.scenes = cleanScenes(d, H(), ids); look.scene = look.scenes.at || (look.scenes[0] && look.scenes[0].id) || null; look.sceneThumbs = {}; if ([0, 1, 2, 5].indexOf(d.fadeT) >= 0) look.fadeT = d.fadeT; if (typeof d.room === 'number') look.room = clamp(d.room, 0, 1); if (typeof d.haze === 'number') look.haze = clamp(d.haze, 0, 1);
+          var ids = {}; look.items = cleanItems(d.items, H(), ids); look.seats = cleanSeats(d.seats, H()); var cols = cleanPosts(d.posts); if (cols) look.posts = cols; look.crowd = !!d.crowd; look.full = typeof d.full === 'number' && isFinite(d.full) ? clamp(d.full, 0, 1) : 1; look.scenes = cleanScenes(d, H(), ids); look.scene = look.scenes.at || (look.scenes[0] && look.scenes[0].id) || null; look.sceneThumbs = {}; if ([0, 1, 2, 5].indexOf(d.fadeT) >= 0) look.fadeT = d.fadeT; if (typeof d.room === 'number') look.room = clamp(d.room, 0, 1); if (typeof d.haze === 'number') look.haze = clamp(d.haze, 0, 1);
           if (mark) endMark(false);
           place(); undo = []; redo = []; before = snap(); refresh(); 
           if (look.scenes.length) {    // a small picture for every scene
