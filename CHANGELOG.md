@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.0
+- Public release of everything from the 1.7.1 to 1.8.26 test builds: Graphics, the rebuilt Follow a person, the new Recordings browser, camera order and undo, and addresses kept off phones.
+
 ## 1.8.26 (test build, Windows only)
 - **Addresses stay off phones.** Phones and other screens on the Wi-Fi no longer get the booth computer's address, and the bar at the top no longer shows the switcher's address (just its name). The booth computer still shows its links for phones, and the switcher and camera addresses are still where you set them up.
 - Includes everything in 1.8.25.
