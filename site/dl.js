@@ -83,8 +83,8 @@
 
   // Hog Remote and WING Easy Mode publish their newest version to the Software-Updates feed
   var FEED = 'https://raw.githubusercontent.com/sBranha/Software-Updates/main/';
-  [{ app: 'hog-remote', pre: 'hog-', ver: ['ver-hog', 'ver-hogb'], hero: 'heroDl-hog', name: 'Hog Remote', parts: { win: 'windows', mac: 'macos', apk: 'android' } },
-   { app: 'wing-easy-mode', pre: 'wing-', ver: ['ver-wing', 'ver-wingb'], hero: 'heroDl-wing', name: 'WING Easy Mode', parts: { win: 'windows', mac: 'macos', apk: 'android' } }
+  [{ app: 'hog-remote', pre: 'hog-', ver: ['ver-hog', 'ver-hogb'], hero: 'heroDl-hog', name: 'Hog Remote', parts: { win: 'windows', mac: 'macos', apk: 'android', sd: 'streamdeck' } },
+   { app: 'wing-easy-mode', pre: 'wing-', ver: ['ver-wing', 'ver-wingb'], hero: 'heroDl-wing', name: 'WING Easy Mode', parts: { win: 'windows', mac: 'macos', apk: 'android', sd: 'streamdeck' } }
   ].forEach(function (a) {
     var any = false;
     Promise.all(Object.keys(a.parts).map(function (k) {
