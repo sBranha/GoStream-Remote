@@ -35,8 +35,7 @@
   function esc(x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function md(t) {
     var out = [], list = false;
-    String(t || '').split(/?
-/).forEach(function (line) {
+    String(t || '').split(/\r?\n/).forEach(function (line) {
       var l = esc(line.trim()).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^#+\s*/, '');
       if (/^[-*] /.test(l)) { if (!list) { out.push('<ul>'); list = true; } out.push('<li>' + l.slice(2) + '</li>'); return; }
       if (list) { out.push('</ul>'); list = false; }
