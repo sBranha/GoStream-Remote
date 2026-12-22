@@ -134,6 +134,16 @@
   function wallFace(g, it, img) {
     var w = it.ww, h = it.hh, c = it.c, i, q; g.save(); g.beginPath(); g.rect(-w / 2, -h, w, h); g.clip(); g.translate(0, -h);
     if (it.show === 'video') { rect(g, '#050607', -w / 2, 0, w, h); if (img) { var vw = img.videoWidth || img.naturalWidth, vh = img.videoHeight || img.naturalHeight, vk = Math.max(w / vw, h / vh); if (it.fit === 'stretch') g.drawImage(img, -w / 2, 0, w, h); else g.drawImage(img, -vw * vk / 2, (h - vh * vk) / 2, vw * vk, vh * vk); } }
+    else if (it.show === 'text') {
+      q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, shade(c, 0.5)); q.addColorStop(1, shade(c, 0.14)); rect(g, q, -w / 2, 0, w, h);
+      var paras = String(it.words || 'Your words here').split('\n'), size = h * 0.3, rows; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
+      for (; size > h * 0.03; size *= 0.94) {   // as big as fits
+        g.font = '600 ' + size + 'px Arial, Helvetica, sans-serif'; rows = [];
+        paras.forEach(function (t) { var line = ''; t.split(' ').forEach(function (u) { var n = line ? line + ' ' + u : u; if (line && g.measureText(n).width > w * 0.88) { rows.push(line); line = u; } else line = n; }); rows.push(line); });
+        if (rows.length * size * 1.22 <= h * 0.84 && rows.every(function (t) { return g.measureText(t).width <= w * 0.9; })) break;
+      }
+      rows.forEach(function (t, n) { g.fillText(t, 0, h / 2 + (n - (rows.length - 1) / 2) * size * 1.22); });
+    }
     else if (it.show === 'pic' && img && it.fit === 'stretch') g.drawImage(img, -w / 2, 0, w, h);
     else if (it.show === 'pic' && img) { var k = Math.max(w / img.naturalWidth, h / img.naturalHeight); g.drawImage(img, -img.naturalWidth * k / 2, (h - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k); }
     else if (it.show === 'rays') {
@@ -144,7 +154,7 @@
       rect(g, down(g, 0, h, shade(c, 0.35), shade(c, 1.6)), -w / 2, 0, w, h); oval(g, 'rgba(255,255,255,.85)', w * 0.18, h * 0.52, h * 0.07, h * 0.07);
       [[0.62, 0.7, 0.75], [0.74, 0.5, 0.5], [0.86, 0.38, 0.28]].forEach(function (m, n) { g.beginPath(); g.moveTo(-w / 2, h); for (var x = 0; x <= 24; x++) g.lineTo(-w / 2 + w * x / 24, h * (m[0] + 0.07 * Math.sin(x * m[1] + n * 2) + 0.035 * Math.sin(x * 1.7 + n))); g.lineTo(w / 2, h); g.closePath(); g.fillStyle = shade(c, m[2]); g.fill(); });
     } else { q = g.createRadialGradient(0, h * 0.55, 0, 0, h * 0.55, w * 0.62); q.addColorStop(0, shade(c, 1.35)); q.addColorStop(0.5, c); q.addColorStop(1, shade(c, 0.35)); rect(g, q, -w / 2, 0, w, h); }
-    g.fillStyle = 'rgba(0,0,0,.22)'; for (i = 1; i < Math.round(w / 50); i++) g.fillRect(-w / 2 + i * w / Math.round(w / 50), 0, 0.8, h); for (i = 1; i < Math.round(h / 50); i++) g.fillRect(-w / 2, i * h / Math.round(h / 50), w, 0.8);
+    g.fillStyle = it.show === 'text' ? 'rgba(0,0,0,0)' : 'rgba(0,0,0,.22)'; for (i = 1; i < Math.round(w / 50); i++) g.fillRect(-w / 2 + i * w / Math.round(w / 50), 0, 0.8, h); for (i = 1; i < Math.round(h / 50); i++) g.fillRect(-w / 2, i * h / Math.round(h / 50), w, 0.8);
     g.fillStyle = 'rgba(0,0,0,' + (1 - it.lvl).toFixed(3) + ')'; g.fillRect(-w / 2, 0, w, h); g.restore();
   }
 
@@ -348,7 +358,7 @@
         L.push([s * 6, 0, function () { limb(dress ? 6.5 : w ? 9.5 : 11.5, dress ? skin : low, [[s * 7, B.hip, 0], [s * 7.6, B.knee, 1], [s * 8.4, 8, -1]]); limb(5.5, '#1c1d21', [[s * 8.4, 3, -3], [s * 9.4, 2.4, 9]]); }]);
       });
       var hold = { stand: [[25, S - 27, 0], [23, S - 52, 5], [25, S - 27, 0], [23, S - 52, 5]], sing: [[-25, S - 24, 6], [-22, S - 46, 14], [23, S - 24, 12], [5, B.head - 9, 17]], raise: [[-31, S + 6, 2], [-26, S + 36, 4], [31, S + 6, 2], [26, S + 36, 4]],
-        acoustic: [[-27, S - 23, 5], [-8, B.waist - 2, 20], [29, S - 24, 8], [40, S - 14, 17]], electric: [[-27, S - 23, 5], [-8, B.waist - 4, 17], [29, S - 24, 8], [40, S - 15, 15]], drums: [[-29, S - 22, 10], [-20, S - 24, 34], [29, S - 22, 10], [20, S - 18, 34]], keys: [[-22, S - 25, 8], [-17, 97, 33], [22, S - 25, 8], [17, 97, 33]] }[pose];
+        acoustic: [[-27, S - 23, 5], [-8, B.waist - 2, 20], [29, S - 24, 8], [40, S - 14, 17]], electric: [[-27, S - 23, 5], [-8, B.waist - 4, 17], [29, S - 24, 8], [40, S - 15, 15]], bass: [[-27, S - 23, 5], [-8, B.waist - 4, 17], [30, S - 25, 8], [46, S - 12, 15]], drums: [[-29, S - 22, 10], [-20, S - 24, 34], [29, S - 22, 10], [20, S - 18, 34]], keys: [[-22, S - 25, 8], [-17, 97, 33], [22, S - 25, 8], [17, 97, 33]] }[pose];
       if (pose === 'stand') hold = [[-25, S - 27, 0], [-23, S - 52, 5], hold[2], hold[3]];
       [[-1, hold[0], hold[1]], [1, hold[2], hold[3]]].forEach(function (a) {
         var sh = [a[0] * (B.hw - 2.5), S, 0], half = [(sh[0] + a[1][0]) / 2, (sh[1] + a[1][1]) / 2, (sh[2] + a[1][2]) / 2], sleeve = jacket || pose === 'keys' && !w;
@@ -374,12 +384,24 @@
       }]);
       if (drop) { v.at(0, 0, 0, function () { rect(g, '#2a2c31', -2, -44, 4, 44); oval(g, '#17181b', 0, -46, 16, 5); }); [-1, 1].forEach(function (s) { L.push([s * 14, 40, function () { v.line(1.5, '#d8b98a', [[s * 20, S - 21, 32], [s * 7, S - 23, 66]]); }]); }); }
       if (pose === 'sing') L.push([5, 19, function () { var q = v.p(5, B.head - 9, 17), t = v.p(1.5, B.head - 4, 11.5); mic(g, q[0], q[1], Math.atan2(t[0] - q[0], -(t[1] - q[1]))); }]);
-      if (pose === 'acoustic' || pose === 'electric') L.push([0, 14, function () {
+      if (pose === 'acoustic' || pose === 'electric' || pose === 'bass') L.push([0, 14, function () {
         v.line(1.8, '#1c1d21', [[-15, B.waist - 2, 8], [-B.hw + 5, S - 4, 9], [-6, S + 5, 3]]); v.line(1.8, '#1c1d21', [[-B.hw + 6, S - 2, 9], [16, B.waist + 6, 11]]);
-        v.front(pose === 'acoustic' ? 14 : 12, function () { g.translate(-24, -B.waist + 12); g.rotate(1.2); g.scale(0.96, 0.96); if (v.c < 0) { g.globalAlpha = 0; } pose === 'acoustic' ? acoustic(g, it.c3 || '#c98a4b') : electric(g, it.c3 || '#b3202a'); });
+        v.front(pose === 'acoustic' ? 14 : 12, function () { g.translate(-24, -B.waist + 12); g.rotate(1.2); g.scale(0.96, 0.96); if (v.c < 0) { g.globalAlpha = 0; } pose === 'acoustic' ? acoustic(g, it.c3 || '#c98a4b') : pose === 'bass' ? bass(g, it.c3 || '#2456a6') : electric(g, it.c3 || '#b3202a'); });
       }]);
       var legs = L.splice(0, 2); L.sort(function (p, q) { return v.near(p[0], p[1]) - v.near(q[0], q[1]); }); if (v.near(legs[0][0], 0) > v.near(legs[1][0], 0)) legs.reverse(); L = legs.concat(L); L.forEach(function (q) { q[2](); });
     };
+  }
+
+  // one person in a chair, seen from behind. 0,0 is the middle of the top of the chair back.
+  function dice(n) { var a = (n + 1) * 2654435761 >>> 0; return function () { a = a + 0x6D2B79F5 >>> 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var TOPS = ['#3b4252', '#5b2f36', '#2f4a45', '#6a6459', '#27344f', '#7a7f88', '#46324f', '#8a7552', '#22252c', '#a59f92', '#36506b', '#6d3b2a'], HAIRS = ['#17130f', '#2f241d', '#4a2f1f', '#6b4a2f', '#8f6e44', '#8d8d90', '#c4c0b8'], SKINS = ['#e6b795', '#c99a78', '#a87650', '#7a4d33', '#5c3826'];
+  function seated(g, h) {
+    var top = TOPS[Math.floor(h() * TOPS.length)], hair = HAIRS[Math.floor(h() * HAIRS.length)], skin = SKINS[Math.floor(h() * SKINS.length)], lady = h() < 0.5, x = (h() - 0.5) * 7, up = (h() - 0.5) * 8, sw = lady ? 17.5 : 21, tilt = (h() - 0.5) * 5;
+    g.translate(x, 0);
+    curve(g, [-sw, 2, -sw, -6, -sw, -12 - up, -sw + 5, -17 - up, -9, -20 - up, -5, -21 - up, -5, -21 - up, 5, -21 - up, 9, -20 - up, sw - 5, -17 - up, sw, -12 - up, sw, -6, sw, 2]); g.closePath(); g.fillStyle = across(g, -sw, sw, top); g.fill();
+    rect(g, shade(skin, 0.8), -4.6, -26 - up, 9.2, 8); oval(g, skin, tilt, -34 - up, 8, 10);
+    if (lady) { curve(g, [-8.6 + tilt, -36 - up, -10, -26 - up, -10.5, -18 - up, -7, -14 - up, 0, -12.5 - up, 0, -12.5 - up, 7, -14 - up, 10.5, -18 - up, 10, -26 - up, 8.6 + tilt, -36 - up, 0, -44 - up, 0, -44 - up, -8.6 + tilt, -36 - up]); g.fillStyle = hair; g.fill(); }
+    oval(g, hair, tilt, -36.5 - up, 8.7, lady ? 9.6 : 8.6);
   }
 
   // a cross outlined in LED strip
@@ -455,6 +477,7 @@
       strobe: { tray: 'lights', n: 'Strobe', p: 'strobes', w: 54, h: 31, d: strobe, glow: strobeGlow, halo: mid(130, 26), c: '#f4f1e8', f: 1, clip: 1, l: 1, dp: 0.5 },
       strings: { tray: 'lights', n: 'String lights', p: 'strings of lights', w: 164, h: 62, d: lights, glow: lightsGlow, halo: function (it) { return swag(it).map(function (a) { return [a[0], a[1] + 7, 26]; }); }, c: '#ffc27a', f: 1, l: 1, r: [900, 90], z: -1 }
     },
+    dice: dice, seated: seated,
     // draws a piece turned to it.yaw; e is how much of the floor's depth the camera sees
     draw: function (g, it, e) { var k = window.StageGear.kinds[it.t]; if (k.d3) k.d3(g, it.c, it, turned(g, (it.yaw || 0) * Math.PI / 180, e)); else k.d(g, it.c, it); },
     face: function (g, it, img, e) { var v = turned(g, (it.yaw || 0) * Math.PI / 180, e), k = window.StageGear.kinds[it.t]; if (v.c < 0.02) return; v.front(k.v3 / 2, function () { g.translate(0, -(k.up || 0)); wallFace(g, it, img); }); },

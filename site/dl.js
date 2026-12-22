@@ -85,7 +85,7 @@
   if (document.getElementById('sdl-win')) fetch('https://api.github.com/repos/sBranha/GoStream-Remote/releases?per_page=100').then(function (r) { return r.ok ? r.json() : []; }).then(function (l) {
     var rel = l.filter(function (x) { return /^stage-designer-v\d/.test(x.tag_name || '') && !x.draft && !x.prerelease; })[0]; if (!rel) return;
     [['sdl-win', /\.exe$/], ['sdl-mac', /\.dmg$/]].forEach(function (q) { var f = rel.assets.find(function (x) { return q[1].test(x.name); }); if (f) document.getElementById(q[0]).href = f.browser_download_url; });
-    document.getElementById('ver-sdl').textContent = 'Runs in your browser, or install version ' + rel.tag_name.replace('stage-designer-v', '');
+    document.getElementById('ver-sdl').textContent = 'Desktop version ' + rel.tag_name.replace('stage-designer-v', '');
   }).catch(function () {});
 
   // Hog Remote and WING Easy Mode publish their newest version to the Software-Updates feed

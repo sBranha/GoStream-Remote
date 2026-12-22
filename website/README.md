@@ -8,6 +8,6 @@ The live site (gostream-remote.vercel.app) is now the multi-page site in the **`
 - `../stage-designer-app/`: Stage Designer as a Windows and Mac program (the same page in its own window). `.github/workflows/stage-designer.yml` builds it; raise its `version` to release, and it updates itself.
 - `stage-fixtures.js`: real lights and their beam angles. Add a line to add a light; use the maker's spec sheet.
 - `api/share.js` + `package.json`: share links (`/stage-designer#look=<id>`), kept 90 days in the free Vercel Blob store `stage-designer-shares`. Videos are not shared, only a still.
-- `stage-demo.json` + `img/stage-demo.jpg`: the Stage Designer demo (`/stage-designer#demo`), built by `tools/make-stage-demo.py`. Bump `demo` in it when the demo changes, so returning visitors get the new one.
+- `stage-demo.json` + `img/stage-demo.jpg`: the Stage Designer demo (`/stage-designer#demo`), built by `tools/make-stage-demo.py`. It is never saved in the visitor's looks, so everyone always gets the newest one.
 - Pictures still load from `website/img/` through jsDelivr, pinned to a commit (`@<sha>`): after changing a picture, push it, then point the links at the new commit.
 - `website/index.html` is the old one-page site, kept for reference. Old `#section` links on the home page forward to the new pages.
