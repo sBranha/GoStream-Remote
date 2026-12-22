@@ -120,3 +120,6 @@ form.contact textarea{min-height:160px;resize:vertical}
 form.contact .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .formmsg{margin:4px 0 0;font-weight:600}.formmsg.ok{color:var(--pvw)}.formmsg.err{color:#F08A8D}
 @media (max-width:860px){header.top .wrap{height:auto;flex-wrap:wrap;padding-top:10px;padding-bottom:8px;gap:8px 14px}nav{display:flex;order:3;width:100%;margin-left:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}header.top .btn.primary{margin-left:auto}.pagehead{padding-top:36px}}
+
+/* short clips of the apps */
+.clip{display:block;width:100%;height:auto;background:#0F1216}.phoneclip{max-width:330px;justify-self:center}

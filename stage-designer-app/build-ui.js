@@ -6,6 +6,7 @@ fs.rmSync(ui, { recursive: true, force: true }); fs.mkdirSync(path.join(ui, 'img
 ['stage-designer.css', 'stage-designer.js', 'stage-gear.js', 'stage-fixtures.js', 'stage-demo.json', 'site.css', 'img/stage-demo.jpg'].forEach((f) => fs.copyFileSync(path.join(site, f), path.join(ui, f)));
 let html = fs.readFileSync(path.join(site, 'stage-designer.html'), 'utf8');
 html = html.replace(/<script>window\.va =[\s\S]*?insights\/script\.js"><\/script>\s*/, '');   // no visitor counting in the program
+html = html.replace(/<!--clip-->[\s\S]*?<!--\/clip-->/, '').replace(/<script defer src="\/clips\.js"><\/script>\s*/, '');   // the clip is for the website
 if (/_vercel/.test(html)) throw new Error('visitor counting is still in the page');
 fs.writeFileSync(path.join(ui, 'stage-designer.html'), html);
 console.log('ui ready');
