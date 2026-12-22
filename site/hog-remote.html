@@ -12,7 +12,7 @@
 <body>
 <header class="top"><div class="wrap">
   <a class="brand" href="/"><span class="tally" aria-hidden="true"><i style="background:var(--pgm)"></i><i style="background:var(--pvw)"></i><i style="background:var(--amber)"></i></span>Tech Booth Apps</a>
-  <nav aria-label="Sections"><a href="/switchers">Switchers</a><a href="/lighting" aria-current="page">Lighting</a><a href="/sound">Sound</a><a href="/whats-new">What's new</a><a href="/contact">Contact</a></nav>
+  <nav aria-label="Sections"><a href="/switchers">Switchers</a><a href="/lighting" aria-current="page">Lighting</a><a href="/sound">Sound</a><a href="/contact">Contact</a></nav>
   <a class="btn primary" href="/#apps" style="padding:9px 14px;font-size:14px">Download</a>
 </div></header>
 
@@ -56,6 +56,8 @@
   <ol class="steps"><li><b>Turn on OSC on the console</b><p>On the console: <b>Setup › Control Panel</b>, right-click the console, then <b>Settings › Open Sound Control</b>.</p></li><li><b>Set the ports</b><p>Turn on <b>OSC In</b> (port <kbd>7001</kbd>) and <b>OSC Out</b> (port <kbd>7002</kbd>), with OSC Out pointed at the booth computer.</p></li><li><b>Install Hog Remote</b><p>Open <b>Setup</b>, turn off Demo mode, enter the console's address and press Save.</p></li><li><b>Set an admin PIN</b><p>Then build your Scenes and Picture buttons in Admin.</p></li></ol>
 </div></section>
 
+<section class="newssec"><div class="wrap"><h2>What's new</h2><p class="sub">The latest changes. The app updates itself, so this is just to see what changed.</p><div class="news-list" data-news="hog-remote">Loading…</div></div></section>
+
 <section id="hogfaq"><div class="wrap">
   <h2>Questions</h2>
   <details><summary>Can volunteers mess up the show?</summary><p>Not from Hog Remote. Anything that records or changes the show needs the admin PIN, and volunteers only see Scenes and Pictures.</p></details><details><summary>Does it replace the lighting console?</summary><p>No. It sends the same button presses your console already understands, so your lighting team keeps programming the show the normal way.</p></details><details><summary>Does it work on an iPhone or iPad?</summary><p>There's no App Store app, but an iPad or iPhone can open the booth computer's page in Safari and add it to the Home Screen.</p></details><details><summary>How do updates work?</summary><p>The booth computer checks for a new version when the app opens and overnight, and installs it then, so it never interrupts a service.</p></details><details><summary>Windows says the installer is from an unknown publisher</summary><p>The app isn't code-signed yet. Choose <b>More info</b>, then <b>Run anyway</b>.</p></details><details><summary>Is it made by High End Systems?</summary><p>No. Hog Remote is an independent app and isn't affiliated with High End Systems or ETC. Hog 4 is their name.</p></details>
@@ -65,7 +67,7 @@
 
 <footer><div class="wrap">
   <span>Tech Booth Apps · free apps for church tech booths</span>
-  <span><a href="/switchers">Switchers</a> · <a href="/lighting">Lighting</a> · <a href="/sound">Sound</a> · <a href="/whats-new">What's new</a> · <a href="/contact">Contact</a></span>
+  <span><a href="/switchers">Switchers</a> · <a href="/lighting">Lighting</a> · <a href="/sound">Sound</a> · <a href="/contact">Contact</a></span>
 </div></footer>
 
 <dialog id="guide" aria-labelledby="g-title">
@@ -78,5 +80,6 @@
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>
 <script src="/dl.js"></script>
+<script src="/whatsnew.js"></script>
 </body>
 </html>
