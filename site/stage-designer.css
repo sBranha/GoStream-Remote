@@ -134,3 +134,8 @@ dialog#sd-looks::backdrop{background:rgba(5,7,10,.72)}
 #sd-words{font:500 14px/1.4 Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;resize:vertical}#sd-words:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
 #sd-c-show .sd-seg[data-k="show"]{grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}#sd-c-show .sd-seg[data-k="show"] button:nth-child(4){border-left:0}#sd-c-show .sd-seg[data-k="show"] button:nth-child(n+4){border-top:1px solid var(--line)}
 .sd-list button.off{opacity:.5;border-style:dashed}#sd-crowd[aria-pressed="true"]{border-color:var(--line);color:var(--ink)}
+#sd-cap,#sd-show-x{display:none}
+.sd-showing{overflow:hidden}.sd-showing .sd-stick{position:fixed;inset:0;top:0;z-index:200;background:#000;display:grid;place-items:center;padding:0;cursor:none}.sd-showing.sd-awake .sd-stick{cursor:default}
+.sd-showing #sd-holder{background:#000;border-radius:0;min-height:0}.sd-showing #sd-canvas{cursor:inherit!important;outline:none}.sd-showing .sd-zoom,.sd-showing .sd-scenebar{display:none}
+.sd-showing #sd-cap{display:block;position:absolute;left:50%;bottom:4vh;transform:translateX(-50%);max-width:90vw;padding:10px 22px;border-radius:999px;background:rgba(0,0,0,.62);color:#fff;font-size:clamp(16px,1.6vw,26px);font-weight:600;text-align:center;opacity:0;transition:opacity .4s;pointer-events:none;z-index:2}.sd-showing #sd-cap.on{opacity:1}
+.sd-showing #sd-show-x{display:inline-flex;position:absolute;right:20px;top:20px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:2}.sd-showing.sd-awake #sd-show-x{opacity:1;pointer-events:auto}

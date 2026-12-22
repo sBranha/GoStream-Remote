@@ -582,25 +582,52 @@
     queued = false; if (!look || !photo) return;
     if (!t0) t0 = ts;
     if (mark) { mark.seats ? drawSeats() : drawMark(); return; }
-    if (fade) { if (!fade.t0) fade.t0 = ts; var fk = Math.min(1, (ts - fade.t0) / fade.ms); fade.k = fk * fk * (3 - 2 * fk); if (fk >= 1) fade = null; }
+    if (showing && fade) { if (pace) { pace.n++; pace.ms += Math.min(500, ts - pace.at); } else pace = { n: 0, ms: 0 }; pace.at = ts; }   // a slow computer gets a slightly softer picture and a smoother fade
+    else if (pace) { if (pace.n > 3 && pace.ms / pace.n > 45 && showMax > 1000) { showMax = Math.max(1000, Math.round(Math.min(showMax, cv.width) * 0.7)); setTimeout(fit, 0); } pace = null; }
+    if (fade) { if (!fade.t0) fade.t0 = ts; var fk = Math.min(1, (ts - fade.t0) / fade.ms); fade.k = fk * fk * (3 - 2 * fk); if (fk >= 1) { fade = null; setTimeout(draw, 60); } }
     compose(cx, cv.width, cv.height, layers, moving ? (ts - t0) / 1000 : null);
     overlay();
     if (moving || fade) draw(); else if (rolling()) setTimeout(draw, 24);
   }
   function fit() {
     if (!look) return;
-    var phone = window.innerWidth <= 900, maxH = Math.max(220, window.innerHeight * (phone ? 0.46 : 0.74));
-    var w = Math.min(holder.clientWidth, maxH * look.w / look.h), h = w * look.h / look.w;
+    var phone = window.innerWidth <= 900, maxH = showing ? window.innerHeight : Math.max(220, window.innerHeight * (phone ? 0.46 : 0.74));
+    var w = Math.min(showing ? window.innerWidth : holder.clientWidth, maxH * look.w / look.h), h = w * look.h / look.w;
     var v = $('sd-view'); v.style.width = w + 'px'; v.style.height = h + 'px';
     var zw = w * view.z, zh = h * view.z;
     view.x = clamp(view.x, 0, W - W / view.z); view.y = clamp(view.y, 0, H() - H() / view.z); css = zw / W;
     cv.style.width = zw + 'px'; cv.style.height = zh + 'px'; cv.style.left = -view.x * css + 'px'; cv.style.top = -view.y * css + 'px';
-    var dpr = Math.min(window.devicePixelRatio || 1, 2), pw = Math.round(Math.min(view.z > 1 ? 2600 : 1600, zw * dpr)), ph = Math.round(pw * look.h / look.w);
+    var dpr = Math.min(window.devicePixelRatio || 1, 2), pw = Math.round(Math.min(view.z > 1 ? 2600 : showing ? showMax : 1600, zw * dpr)), ph = Math.round(pw * look.h / look.w);
     if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
     $('sd-zout').disabled = $('sd-zfit').disabled = view.z <= 1; $('sd-zin').disabled = view.z >= 8;
     draw();
   }
   new ResizeObserver(fit).observe(holder); window.addEventListener('resize', fit);
+
+  /* ---------- show mode: nothing on the screen but the stage. Click, space or the arrows fade to the next scene. ---------- */
+  var showing = false, showMax = 2200, pace = null, idle = null, capT = null, wasView = null;
+  function startShow() {
+    if (!look || mark || showing) return; showing = true; sel = null; refresh(); wasView = view; view = { z: 1, x: 0, y: 0 }; document.body.classList.add('sd-showing'); if (document.activeElement) document.activeElement.blur();
+    var r = document.documentElement; if (r.requestFullscreen) { var p = r.requestFullscreen(); if (p && p.catch) p.catch(function () {}); }
+    fit(); wake(); caption((look.scenes || []).length > 1 ? 'Click or press space for the next scene. Esc to leave.' : 'Press Esc to leave.', 4500);
+  }
+  function endShow() {
+    if (!showing) return; showing = false; clearTimeout(idle); clearTimeout(capT); $('sd-cap').textContent = ''; document.body.classList.remove('sd-showing', 'sd-awake'); view = wasView; if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+    fit(); refresh(); $('sd-show-b').focus({ preventScroll: true });
+  }
+  function caption(t, ms) { var c = $('sd-cap'); c.textContent = t; c.classList.add('on'); clearTimeout(capT); capT = setTimeout(function () { c.classList.remove('on'); }, ms || 2200); }
+  function wake() { document.body.classList.add('sd-awake'); clearTimeout(idle); idle = setTimeout(function () { document.body.classList.remove('sd-awake'); }, 2500); }
+  function nextScene(d) { var l = look.scenes || [], i = l.findIndex(function (q) { return q.id === look.scene; }); if (l.length > 1) showScene(l[(i + d + l.length) % l.length]); }
+  function showScene(q) { if (!q || q.id === look.scene) return; goScene(q.id); caption(q.name); }
+  $('sd-show-b').onclick = startShow; $('sd-show-x').onclick = function (e) { e.stopPropagation(); endShow(); };
+  document.querySelector('.sd-stick').addEventListener('click', function (e) { if (showing && !e.target.closest('#sd-show-x')) nextScene(1); });
+  document.addEventListener('pointermove', function (e) { if (showing && (e.movementX || e.movementY || e.pointerType !== 'mouse')) wake(); });
+  document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement) endShow(); });
+  document.addEventListener('keydown', function (e) {
+    if (!showing) return; e.stopImmediatePropagation(); var k = e.key; if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (k === 'Escape') endShow(); else if (k === ' ' || k === 'Enter' || k === 'ArrowRight' || k === 'ArrowDown' || k === 'PageDown') { e.preventDefault(); if (!e.repeat) nextScene(1); }
+    else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp' || k === 'Backspace') { e.preventDefault(); if (!e.repeat) nextScene(-1); } else if (/^[1-9]$/.test(k)) showScene((look.scenes || [])[k - 1]);
+  });
 
   function zoomAt(z, x, y) {           // keep the spot under the pointer where it is
     z = clamp(z, 1, 8); var kx = (x - view.x) * view.z / z, ky = (y - view.y) * view.z / z;
@@ -616,7 +643,7 @@
   }
   $('sd-zin').onclick = function () { zoomMid(1.5); }; $('sd-zout').onclick = function () { zoomMid(1 / 1.5); };
   $('sd-zfit').onclick = function () { view = { z: 1, x: 0, y: 0 }; fit(); };
-  cv.addEventListener('wheel', function (e) { if (!look || !(e.ctrlKey || e.metaKey)) return; e.preventDefault(); var p = world(e); zoomAt(view.z * Math.exp(-e.deltaY * 0.004), p.x, p.y); }, { passive: false });
+  cv.addEventListener('wheel', function (e) { if (!look || showing || !(e.ctrlKey || e.metaKey)) return; e.preventDefault(); var p = world(e); zoomAt(view.z * Math.exp(-e.deltaY * 0.004), p.x, p.y); }, { passive: false });
 
   /* ---------- marking the stage ---------- */
   function startMark() {
@@ -783,7 +810,7 @@
       status(window.stageApp ? 'Saved' : 'Saved in this browser');
     }).catch(function () { status('Could not save here. Use "Save design file" to keep it.', true); });
   }
-  function save() { if (!look.demo) status('Saving…'); clearTimeout(saveT); saveT = setTimeout(saveNow, 500); }
+  function save() { if (!look.demo) status('Saving…'); clearTimeout(saveT); saveT = setTimeout(saveNow, fade ? fade.ms + 400 : 500); }
   document.addEventListener('visibilitychange', function () { if (document.hidden && saveT) saveNow(); });
   function dropPhoto(id) {             // forget a photo once no look uses it
     return tx('looks', 'readonly', function (s) { return s.getAll(); }).then(function (all) {
@@ -819,7 +846,7 @@
       return tx('photos', 'readwrite', function (s) { return s.put(b, l.photo); }).then(saveNow, function () { status('Could not save here. Use "Save design file" to keep it.', true); });
     });
   }
-  function say(m) { var n = $('sd-msg'); n.textContent = m; n.hidden = !m; clearTimeout(say.t); if (m) say.t = setTimeout(function () { n.hidden = true; }, 9000); }
+  function say(m) { var n = $('sd-msg'); n.textContent = m; n.hidden = !m; if (showing && m) { caption(m, 4000); n.hidden = true; } clearTimeout(say.t); if (m) say.t = setTimeout(function () { n.hidden = true; }, 9000); }
   function badPhoto() { say('That photo would not open. If it is an iPhone HEIC photo, save it as a JPG first and try again.'); }
   function newFromFile(f) {
     if (!f) return;
@@ -1002,7 +1029,7 @@
   var pinch = null, pan = null;
   function two(e) { var a = e.touches[0], b = e.touches[1]; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 }; }
   cv.addEventListener('touchstart', function (e) {
-    if (!look || e.touches.length !== 2) return; e.preventDefault();
+    if (!look || showing || e.touches.length !== 2) return; e.preventDefault();
     if (drag) { Object.assign(drag.it, drag.o); place(); drag = null; } pan = null; markDrag = null;
     pinch = two(e); pinch.z = view.z; pinch.p = world(pinch);
   }, { passive: false });
@@ -1013,9 +1040,9 @@
   }, { passive: false });
   cv.addEventListener('touchend', function (e) { if (e.touches.length < 2) pinch = null; });
   var markDrag = null;
-  cv.addEventListener('touchstart', function (e) { if (look && e.touches.length === 1 && (view.z > 1 || (mark ? markHit(world(e.touches[0]), true) : false) || !mark && !viewing() && hit(world(e.touches[0]), true))) e.preventDefault(); }, { passive: false });
+  cv.addEventListener('touchstart', function (e) { if (look && !showing && e.touches.length === 1 && (view.z > 1 || (mark ? markHit(world(e.touches[0]), true) : false) || !mark && !viewing() && hit(world(e.touches[0]), true))) e.preventDefault(); }, { passive: false });
   cv.addEventListener('pointerdown', function (e) {
-    if (!look || drag || pinch || e.button) return;
+    if (!look || drag || pinch || e.button || showing) return;
     var p = world(e), touch = e.pointerType !== 'mouse', h = mark ? markHit(p, touch) : viewing() ? null : hit(p, touch);
     if (mark && h) { markDrag = { i: h.i, dx: h.x - p.x, dy: h.y - p.y, id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} return; }
     if (!h && view.z > 1) { pan = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} }
@@ -1027,7 +1054,7 @@
     try { cv.setPointerCapture(e.pointerId); } catch (x) {}
   });
   cv.addEventListener('pointermove', function (e) {
-    if (!look || pinch) return;
+    if (!look || pinch || showing) return;
     if (markDrag && markDrag.id === e.pointerId) { var m = world(e); markMove(markDrag.i, { x: m.x + markDrag.dx, y: m.y + markDrag.dy }); draw(); return; }
     if (pan && pan.id === e.pointerId) { view.x = pan.vx - (e.clientX - pan.x) / css; view.y = pan.vy - (e.clientY - pan.y) / css; cv.style.cursor = 'grabbing'; fit(); return; }
     if (!drag) { if (e.pointerType === 'mouse') { var h = mark ? markHit(world(e)) : viewing() ? null : hit(world(e)); cv.style.cursor = h ? (h.k === 'move' || mark ? 'grab' : 'crosshair') : view.z > 1 ? 'move' : 'default'; } return; }
@@ -1248,7 +1275,7 @@
     if (!look) return; syncFilms(); document.body.classList.toggle('sd-viewing', viewing()); hide('sd-shared', !viewing());
     var it = byId(sel), stuff = it && GEAR[it.t], light = it && it.t !== 'truss' && !stuff, rig = it && (B(it.t) === 'mover' || B(it.t) === 'par');
     hide('sd-one', !it); hide('sd-tip', !!it || !!mark); hide('sd-mark', !mark || !!mark.seats); hide('sd-roombox', !!mark); hide('sd-listbox', !!mark); hide('sd-trays', !!mark); $('sd-grid').classList.toggle('marking', !!mark);
-    $('sd-png').disabled = $('sd-move').disabled = !!mark; $('sd-mark-no').textContent = look.stage ? 'Cancel' : 'Skip for now'; if (mark && !mark.seats) $('sd-ph').value = mark.ph / H() * 100;
+    $('sd-png').disabled = $('sd-move').disabled = $('sd-show-b').disabled = !!mark; $('sd-mark-no').textContent = look.stage ? 'Cancel' : 'Skip for now'; if (mark && !mark.seats) $('sd-ph').value = mark.ph / H() * 100;
     if (it) {
       $('sd-kind').textContent = NAMES[it.t];
       hide('sd-c-color', !it.c); hide('sd-c-dep', !look.stage); if (look.stage) showDep(); hide('sd-c-rot', !stuff); hide('sd-c-yaw', !stuff || !stuff.d3); if (stuff && stuff.d3) { $('sd-yaw').value = it.yaw || 0; $('sd-yaw-v').textContent = (it.yaw || 0) + '°'; seg('yaw', it.yaw || 0); } hide('sd-flip', !stuff || !!stuff.v || !!stuff.l); hide('sd-c-lvl', it.lvl == null); hide('sd-c-dims', !stuff || !stuff.r); if (stuff && stuff.r) { $('sd-ww').value = +(it.ww / 30.48).toFixed(1); $('sd-hh').value = +(it.hh / 30.48).toFixed(1); }

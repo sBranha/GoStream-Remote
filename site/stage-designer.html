@@ -42,6 +42,7 @@
       <button class="sd-b" type="button" id="sd-redo">Redo</button>
       <button class="sd-b" type="button" id="sd-move" aria-pressed="false">Move the movers</button>
       <button class="sd-b" type="button" id="sd-mine">My looks</button>
+      <button class="sd-b" type="button" id="sd-show-b">Show mode</button>
       <button class="sd-b" type="button" id="sd-list-b">Gear list</button>
       <button class="sd-b" type="button" id="sd-plot-b">Light plot</button>
       <button class="sd-b" type="button" id="sd-share-b">Share</button>
@@ -66,7 +67,7 @@
       <div class="sd-parts sd-things" id="sd-band" role="group" aria-label="Band: drag onto the photo, or tap to add" hidden></div>
       <div class="sd-parts sd-things" id="sd-stage" role="group" aria-label="Stage: drag onto the photo, or tap to add" hidden></div>
       </div>
-      <div class="sd-stick"><div id="sd-holder"><div id="sd-view"><canvas id="sd-canvas" tabindex="0" role="application" aria-label="Your stage. Arrow keys move the picked light, Delete removes it."></canvas><div class="sd-zoom" role="group" aria-label="Zoom the photo"><button type="button" id="sd-zout" aria-label="Zoom out">−</button><button type="button" id="sd-zfit">Whole photo</button><button type="button" id="sd-zin" aria-label="Zoom in">+</button></div></div></div>
+      <div class="sd-stick"><div id="sd-cap" role="status"></div><button class="sd-b" type="button" id="sd-show-x">Leave show mode</button><div id="sd-holder"><div id="sd-view"><canvas id="sd-canvas" tabindex="0" role="application" aria-label="Your stage. Arrow keys move the picked light, Delete removes it."></canvas><div class="sd-zoom" role="group" aria-label="Zoom the photo"><button type="button" id="sd-zout" aria-label="Zoom out">−</button><button type="button" id="sd-zfit">Whole photo</button><button type="button" id="sd-zin" aria-label="Zoom in">+</button></div></div></div>
         <div class="sd-scenebar" id="sd-scenebar">
           <div class="sd-scenerow"><b>Scenes</b><div id="sd-scenes" role="group" aria-label="Scenes"></div><button class="sd-b" type="button" id="sd-scene-add">+ Add scene</button></div>
           <p id="sd-scene-hint">Save different lighting for the same stage, like Walk-in and Worship, then tap to fade between them.</p>
