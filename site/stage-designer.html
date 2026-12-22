@@ -59,7 +59,12 @@
       <div class="sd-parts sd-things" id="sd-band" role="group" aria-label="Band: drag onto the photo, or tap to add" hidden></div>
       <div class="sd-parts sd-things" id="sd-stage" role="group" aria-label="Stage: drag onto the photo, or tap to add" hidden></div>
       </div>
-      <div class="sd-stick"><div id="sd-holder"><div id="sd-view"><canvas id="sd-canvas" tabindex="0" role="application" aria-label="Your stage. Arrow keys move the picked light, Delete removes it."></canvas><div class="sd-zoom" role="group" aria-label="Zoom the photo"><button type="button" id="sd-zout" aria-label="Zoom out">−</button><button type="button" id="sd-zfit">Whole photo</button><button type="button" id="sd-zin" aria-label="Zoom in">+</button></div></div></div></div>
+      <div class="sd-stick"><div id="sd-holder"><div id="sd-view"><canvas id="sd-canvas" tabindex="0" role="application" aria-label="Your stage. Arrow keys move the picked light, Delete removes it."></canvas><div class="sd-zoom" role="group" aria-label="Zoom the photo"><button type="button" id="sd-zout" aria-label="Zoom out">−</button><button type="button" id="sd-zfit">Whole photo</button><button type="button" id="sd-zin" aria-label="Zoom in">+</button></div></div></div>
+        <div class="sd-scenebar" id="sd-scenebar">
+          <div class="sd-scenerow"><b>Scenes</b><div id="sd-scenes" role="group" aria-label="Scenes"></div><button class="sd-b" type="button" id="sd-scene-add">+ Add scene</button></div>
+          <p id="sd-scene-hint">Save different lighting for the same stage, like Walk-in and Worship, then tap to fade between them.</p>
+          <div class="sd-scenerow" id="sd-scene-edit" hidden><input id="sd-scene-name" maxlength="30" aria-label="Name of this scene"><label><span>Fade</span><select id="sd-fade"><option value="0">Snap</option><option value="1">1 second</option><option value="2">2 seconds</option><option value="5">5 seconds</option></select></label><button class="sd-b del" type="button" id="sd-scene-del">Delete scene</button></div>
+        </div></div>
       <div class="sd-panel">
         <div class="sd-box" id="sd-mark" hidden>
           <h2>Show me your stage</h2>
