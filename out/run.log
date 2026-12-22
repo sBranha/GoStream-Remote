@@ -1,0 +1,26 @@
+/home/runner/work/GoStream-Remote/GoStream-Remote/rec/run.py:11: DeprecationWarning: Testing an element's truth value will always return True in future versions.  Use specific 'len(elem)' or 'elem is not None' test instead.
+  for e in (r or dump()).iter('node'):
+Performing Streamed Install
+Success
+
+0 [(899, 574), (540, 1019)] ['GoStream Switch', 'Control your GoStream straight from this phone.', 'SWITCHERS ON THIS WI-FI', 'GoStream Deck', 'Main stage · 10.0.2.2', 'Connect', 'OR TYPE ITS ADDRESS', 'IP address, e.g. 192.168.1.80', '19010', 'Connect', 'Away from church? Use the switcher’s address over Tailscale or your VPN. The GoStream’s control port is 19010 unless you changed it.', '↻  Search again', 'Version 1.9.0']
+tap (899, 574)
+[('Main stage', '[104,185][812,256]'), ('Deck · connected', '[104,256][812,304]'), ('Switchers', '[812,192][1036,296]'), ('PROGRAM', '[44,358][913,402]'), ('ON AIR', '[913,358][1036,402]'), ('1\nWide', '[44,424][277,605]'), ('2\nStage left', '[296,424][530,605]'), ('3\nDrums', '[549,424][783,605]'), ('4\nSpeaker', '[802,424][1036,605]'), ('5\nSlides', '[44,624][277,805]'), ('6\nPiano', '[296,624][530,805]'), ('7\nChoir', '[549,624][783,805]'), ('8\nCrowd', '[802,624][1036,805]'), ('9\nCountdown', '[44,824][277,1005]'), ('10\nLogo', '[296,824][530,1005]'), ('11\nMulti', '[549,824][783,1005]'), ('PREVIEW', '[44,1043][883,1087]'), ('NEXT UP', '[883,1043][1036,1087]'), ('1\nWide', '[44,1109][277,1290]'), ('2\nStage left', '[296,1109][530,1290]'), ('3\nDrums', '[549,1109][783,1290]'), ('4\nSpeaker', '[802,1109][1036,1290]'), ('5\nSlides', '[44,1309][277,1490]'), ('6\nPiano', '[296,1309][530,1490]'), ('7\nChoir', '[549,1309][783,1490]'), ('8\nCrowd', '[802,1309][1036,1490]'), ('9\nCountdown', '[44,1509][277,1690]'), ('10\nLogo', '[296,1509][530,1690]'), ('11\nMulti', '[549,1509][783,1690]'), ('Mix', '[44,1734][364,1855]'), ('Dip', '[380,1734][700,1855]'), ('Wipe', '[716,1734][1036,1855]'), ('CUT', '[44,1888][526,2152]'), ('AUTO', '[553,1888][1036,2152]'), ('Fade to black', '[44,2185][1036,2274]')]
+tap (666, 1199)
+tap (285, 2020)
+tap (919, 1199)
+tap (794, 2020)
+tap (160, 1399)
+tap (794, 2020)
+tap (160, 1199)
+tap (285, 2020)
+total 796
+drwxr-xr-x  2 runner runner   4096 Dec 22 22:26 .
+drwxr-xr-x 18 runner runner   4096 Dec 22 22:24 ..
+-rw-r--r--  1 runner runner 137726 Dec 22 22:25 a.png
+-rw-r--r--  1 runner runner 158554 Dec 22 22:26 b.png
+-rw-r--r--  1 runner runner 157206 Dec 22 22:26 c.png
+-rw-r--r--  1 runner runner     10 Dec 22 22:24 fake.log
+-rw-r--r--  1 runner runner 336779 Dec 22 22:26 r.mp4
+-rw-r--r--  1 runner runner   2191 Dec 22 22:26 run.log
+
