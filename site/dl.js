@@ -34,7 +34,7 @@
     var kinds = [['Windows', /\.exe$/], ['Mac', /\.dmg$/], ['Android', /-(Remote|Controller)-Android-.*\.apk$/], ['GoStream Switch (Android)', /^GoStream-Switch-Android-.*\.apk$/], ['Stream Deck', /\.streamDeckPlugin$/]];
     var sapps = apps.filter(function (a) { return a.stats !== false; });
     Promise.all(sapps.map(function (a) {
-      return fetch('https://api.github.com/repos/' + a.repo + '/releases?per_page=100').then(function (r) { return r.ok ? r.json() : []; });
+      return fetch('https://api.github.com/repos/' + a.repo + '/releases?per_page=100').then(function (r) { return r.ok ? r.json() : []; }).then(function (l) { return l.filter(function (x) { return /^v\d/.test(x.tag_name || ''); }); });
     })).then(function (lists) {
       var html = '';
       lists.forEach(function (rels, i) {
@@ -80,6 +80,13 @@
         Object.keys(a.pick).forEach(function (k) { var el = document.getElementById(a.pre + k); if (el && el.getAttribute('href') === '#') el.href = 'https://github.com/' + a.repo + '/releases/latest'; });
       });
   });
+
+  // Stage Designer: its own releases in the GoStream-Remote repo, tagged stage-designer-v<version>
+  if (document.getElementById('sdl-win')) fetch('https://api.github.com/repos/sBranha/GoStream-Remote/releases?per_page=100').then(function (r) { return r.ok ? r.json() : []; }).then(function (l) {
+    var rel = l.filter(function (x) { return /^stage-designer-v\d/.test(x.tag_name || '') && !x.draft && !x.prerelease; })[0]; if (!rel) return;
+    [['sdl-win', /\.exe$/], ['sdl-mac', /\.dmg$/]].forEach(function (q) { var f = rel.assets.find(function (x) { return q[1].test(x.name); }); if (f) document.getElementById(q[0]).href = f.browser_download_url; });
+    document.getElementById('ver-sdl').textContent = 'Runs in your browser, or install version ' + rel.tag_name.replace('stage-designer-v', '');
+  }).catch(function () {});
 
   // Hog Remote and WING Easy Mode publish their newest version to the Software-Updates feed
   var FEED = 'https://raw.githubusercontent.com/sBranha/Software-Updates/main/';

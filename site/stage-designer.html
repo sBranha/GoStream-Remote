@@ -19,6 +19,7 @@
 
 <main>
 <div class="sd-wrap">
+  <div class="sd-shared" id="sd-update" hidden><p id="sd-update-m"></p><button class="sd-b main" type="button" id="sd-update-go">Restart and update</button></div>
   <a class="crumb" href="/lighting">← Lighting</a>
   <div class="sd-title"><h1>Stage Designer</h1><p>Plan a lighting look on a photo of your own stage.</p></div>
 
@@ -123,7 +124,7 @@
         <div class="sd-box" id="sd-listbox"><h2>In this look</h2><p id="sd-count"></p><div class="sd-list" id="sd-list"></div></div>
       </div>
     </div>
-    <p class="sd-foot">Looks save on this computer only. Your photo goes online only if you press Share and make a link. To move a look to another computer, open My looks and save a design file. The light on the photo is an estimate for planning, not a measurement.</p>
+    <p class="sd-foot">Looks save on this computer only. Your photo goes online only if you press Share and make a link. To move a look to another computer, open My looks and save a design file. The light on the photo is an estimate for planning, not a measurement.<span class="sd-get"> Want it as a program that works with no internet? <a href="/lighting">Get it for Windows or Mac.</a></span></p>
   </div>
 </div>
 
@@ -145,7 +146,7 @@
   <div class="sd-row" id="sd-share-out" hidden><input id="sd-share-url" readonly aria-label="Link to this look"><button class="sd-b main" type="button" id="sd-share-copy">Copy link</button><button class="sd-b" type="button" id="sd-share-send">Send…</button></div>
 </dialog>
 <dialog class="sd-dlg" id="sd-paper" aria-labelledby="sd-paper-h">
-  <div class="sd-row"><h2 id="sd-paper-h"></h2><button class="sd-b main" type="button" id="sd-paper-print">Print or save as PDF</button><button class="sd-b" type="button" id="sd-paper-copy">Copy</button><button class="sd-b" type="button" id="sd-paper-csv">Save as spreadsheet</button><button class="sd-b" type="button" id="sd-paper-x">Close</button></div>
+  <div class="sd-row"><h2 id="sd-paper-h"></h2><button class="sd-b main" type="button" id="sd-paper-print">Print or save as PDF</button><button class="sd-b" type="button" id="sd-paper-pdf" hidden>Save as PDF</button><button class="sd-b" type="button" id="sd-paper-copy">Copy</button><button class="sd-b" type="button" id="sd-paper-csv">Save as spreadsheet</button><button class="sd-b" type="button" id="sd-paper-x">Close</button></div>
   <div id="sd-paper-in"></div>
 </dialog>
 <div id="sd-msg" role="status" hidden></div>

@@ -695,7 +695,7 @@
     var rec = JSON.parse(JSON.stringify(look));
     return tx('looks', 'readwrite', function (s) { return s.put(rec); }).then(function () {
       try { localStorage.setItem('sd-last', rec.id); } catch (e) {}
-      status('Saved in this browser');
+      status(window.stageApp ? 'Saved' : 'Saved in this browser');
     }).catch(function () { status('Could not save here. Use "Save design file" to keep it.', true); });
   }
   function save() { status('Saving…'); clearTimeout(saveT); saveT = setTimeout(saveNow, 500); }
@@ -1218,13 +1218,13 @@
   function download(b, n) { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = n; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 20000); }
   $('sd-png').onclick = function () {
     var c = newCanvas(Math.max(1600, photo.width), Math.max(1600, photo.width) * look.h / look.w); fade = null; compose(c.getContext('2d'), c.width, c.height, {}, null);
-    toBlob(c, 'image/jpeg', 0.92).then(function (b) { download(b, fname((sceneNow() ? ' - ' + sceneNow().name.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() : '') + '.jpg')); say('Picture saved to your downloads.'); }).catch(function () { say('The picture could not be made. Try a smaller photo.'); });
+    toBlob(c, 'image/jpeg', 0.92).then(function (b) { download(b, fname((sceneNow() ? ' - ' + sceneNow().name.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() : '') + '.jpg')); say(window.stageApp ? '' : 'Picture saved to your downloads.'); }).catch(function () { say('The picture could not be made. Try a smaller photo.'); });
   };
   $('sd-export').onclick = function () {
     var d = design(), left = 0; capture(); d.vids = {};
     dataUrl(photoBlob).then(function (p) { d.photo = p; return Promise.all(vidsUsed(look).map(function (id) {
       return tx('photos', 'readonly', function (s) { return s.get('v' + id); }).then(function (b) { if (!b) return; if (b.size > 1.2e8) { left++; return; } return dataUrl(b).then(function (u) { d.vids[id] = u; }); }).catch(function () {}); })); })
-      .then(function () { download(new Blob([JSON.stringify(d)], { type: 'application/json' }), fname('.stagelook')); say('Design file saved. Open it here on any computer to keep working.' + (left ? ' A video over 120 MB was left out, so it shows as a still picture.' : '')); }).catch(function () { say('The design file could not be made.'); });
+      .then(function () { download(new Blob([JSON.stringify(d)], { type: 'application/json' }), fname('.stagelook')); say((window.stageApp ? '' : 'Design file saved. Open it here on any computer to keep working.') + (left ? ' A video over 120 MB was left out, so it shows as a still picture.' : '')); }).catch(function () { say('The design file could not be made.'); });
   };
   function cleanItems(list, h, tell) {       // only take what we understand from a file
     var ids = {}, num = function (v, a, b, d) { return typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d; };
@@ -1432,9 +1432,10 @@
   $('sd-list-b').onclick = function () { showPaper('list'); }; $('sd-plot-b').onclick = function () { showPaper('plot'); }; $('sd-paper-x').onclick = function () { $('sd-paper').close(); };
   $('sd-paper-copy').onclick = function () { copyText(paper.text, this); };
   $('sd-paper-csv').onclick = function () { download(new Blob(['\ufeff' + paper.csv], { type: 'text/csv' }), fname(' - gear list.csv')); };
-  $('sd-paper-print').onclick = function () {
+  $('sd-paper-pdf').onclick = $('sd-paper-print').onclick = function () {
+    var pdf = this.id === 'sd-paper-pdf';
     var a = document.getElementById('sd-print') || document.body.appendChild(el('div')); a.id = 'sd-print'; a.textContent = ''; a.append(paper.node.cloneNode(true)); var was = document.title; document.title = fname(paper.csv ? ' - gear list' : ' - light plot');
-    var im = a.querySelector('img'), go = function () { window.print(); document.title = was; }; if (im && im.decode) im.decode().then(go, go); else go();
+    var im = a.querySelector('img'), go = function () { if (pdf) window.stageApp.pdf(document.title).then(function (ok) { if (ok) say('PDF saved.'); }, function () { say('The PDF could not be saved.'); }); else window.print(); document.title = was; }; if (im && im.decode) im.decode().then(go, go); else go();
   };
   // The demo: a church stage with a full band, a light rig and five scenes. Opened again, it picks up where you left it.
   var demoBusy = false;
@@ -1453,7 +1454,7 @@
   function openLook(id) {
     return (saveT ? saveNow() : Promise.resolve()).then(function () { return tx('looks', 'readonly', function (s) { return s.get(id); }); }).then(function (l) {
       if (!l) throw new Error('gone');
-      return tx('photos', 'readonly', function (s) { return s.get(l.photo); }).then(function (b) { return readPhoto(b).then(function (c) { show(l, c, b); status('Saved in this browser'); try { localStorage.setItem('sd-last', id); } catch (e) {} }); });
+      return tx('photos', 'readonly', function (s) { return s.get(l.photo); }).then(function (b) { return readPhoto(b).then(function (c) { show(l, c, b); status(window.stageApp ? 'Saved' : 'Saved in this browser'); try { localStorage.setItem('sd-last', id); } catch (e) {} }); });
     });
   }
   function listLooks() {
@@ -1501,15 +1502,22 @@
   });
 
   // pick up where you left off
+  var boot = Promise.resolve();         // the last look has to be fully open before a file is opened over it
   var lastId = null; try { lastId = localStorage.getItem('sd-last'); } catch (e) {}
   var wantLook = (/^#look=([A-Za-z0-9_-]{16})$/.exec(location.hash) || [])[1];
   if (wantLook) { history.replaceState(null, '', location.pathname); lastId = null; openShared(wantLook); }
   window.addEventListener('hashchange', function () { var m = /^#look=([A-Za-z0-9_-]{16})$/.exec(location.hash); if (m) { history.replaceState(null, '', location.pathname); openShared(m[1]); } });
   // forget videos no saved look uses any more
   tx('looks', 'readonly', function (q) { return q.getAll(); }).then(function (all) { var used = {}; all.forEach(function (l) { vidsUsed(l).forEach(function (v) { used['v' + v] = 1; }); }); return tx('photos', 'readonly', function (q) { return q.getAllKeys(); }).then(function (keys) { var old = keys.filter(function (k) { return /^v/.test(k) && !used[k]; }); if (old.length && !Object.keys(films).length) return tx('photos', 'readwrite', function (q) { old.forEach(function (k) { q.delete(k); }); }); }); }).catch(function () {});
-  if (window.stageApp && window.stageApp.onOpen) window.stageApp.onOpen(function (name, text) { openFile(new File([text], name)); });
+  if (window.stageApp) {                // running as the installed program
+    document.documentElement.classList.add('sd-app'); hide('sd-paper-pdf', false); $('sd-paper-print').textContent = 'Print';
+    window.sdFlush = function () { return saveT ? saveNow() : null; };
+    window.stageApp.onUpdate(function (u) { hide('sd-update', u.state !== 'ready'); $('sd-update-m').textContent = 'Version ' + u.version + ' is ready.'; });
+    $('sd-update-go').onclick = function () { this.disabled = true; this.textContent = 'Updating…'; window.stageApp.install(); };
+    window.stageApp.onOpen(function (name, text) { boot.then(function () { openFile(new File([text], name)); }); });
+  }
   var wantDemo = location.hash === '#demo';
   if (wantDemo) { history.replaceState(null, '', location.pathname); openDemo(); if (!lastId) $('sd-empty').hidden = false; }
   else $('sd-empty').hidden = !!lastId || !!wantLook;
-  if (lastId && !wantDemo) openLook(lastId).catch(function () { $('sd-empty').hidden = false; });
+  if (lastId && !wantDemo) boot = openLook(lastId).catch(function () { $('sd-empty').hidden = false; });
 })();

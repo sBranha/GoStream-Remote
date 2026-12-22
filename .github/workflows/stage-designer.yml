@@ -1,0 +1,75 @@
+name: Stage Designer installers
+
+# Makes the Windows .exe and Mac .dmg. Its releases are tagged stage-designer-v<version> and are never marked "latest",
+# because "latest" belongs to GoStream Remote (its updater and download buttons use it).
+# To release: change the version in stage-designer-app/package.json and the notes in stage-designer-app/NOTES.md.
+on:
+  push:
+    branches: [main]
+    paths: ['stage-designer-app/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+concurrency: stage-designer
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      go: ${{ steps.v.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: cd stage-designer-app && node --test test/*.test.js
+      - id: v
+        run: |
+          V=$(node -p "require('./stage-designer-app/package.json').version"); TAG=stage-designer-v$V
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          STATE=$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null || echo none)
+          if [ "$STATE" = none ]; then gh release create "$TAG" --draft --latest=false --target "$GITHUB_SHA" --title "Stage Designer $V" --notes-file stage-designer-app/NOTES.md; fi
+          if [ "$STATE" = false ]; then echo "$TAG is already out; raise the version to release again."; echo "go=no" >> "$GITHUB_OUTPUT"; else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+
+  build:
+    needs: start
+    if: needs.start.outputs.go == 'yes'
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, target: --win, files: 'dist/*.exe' }
+          - { os: macos-latest, target: --mac, files: 'dist/*.dmg' }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: stage-designer-app
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: node build-ui.js && npx electron-builder ${{ matrix.target }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - name: Open the finished program and check it draws
+        shell: pwsh
+        run: |
+          $exe = if ($IsWindows) { 'dist/win-unpacked/Stage Designer.exe' } else { 'dist/mac-universal/Stage Designer.app/Contents/MacOS/Stage Designer' }
+          $p = Start-Process -FilePath (Resolve-Path $exe) -ArgumentList '--self-test' -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw 'it did not finish opening' }
+          if ($p.ExitCode -ne 0) { throw "self test failed: $($p.ExitCode)" }
+      - run: gh release upload "${{ needs.start.outputs.tag }}" ${{ matrix.files }} --clobber
+
+  publish:
+    needs: [start, build]
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh release edit "${{ needs.start.outputs.tag }}" --draft=false --latest=false

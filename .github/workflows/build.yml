@@ -9,6 +9,9 @@ on:
       - 'website/**'
       - 'design/**'
       - 'site/**'
+      - 'tools/**'
+      - 'stage-designer-app/**'
+      - '.github/workflows/stage-designer.yml'
       - '**.md'
   workflow_dispatch:
 
