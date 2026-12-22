@@ -69,6 +69,11 @@
       "source": "/get/:app(hog-remote|wing-easy-mode)/:os/:file",
       "destination": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/:app/:os/:file",
       "permanent": false
+    },
+    {
+      "source": "/donate",
+      "destination": "/tip",
+      "permanent": false
     }
   ]
 }
