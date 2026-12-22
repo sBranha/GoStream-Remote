@@ -24,7 +24,7 @@
 
   <div class="sd-empty" id="sd-empty" hidden>
     <h2>Start with a photo of your stage</h2>
-    <p>Take it from the back of the room with the whole stage in the picture. Then drag lights, truss, instruments and mic stands onto it. The photo stays on your device.</p>
+    <p>Any photo with the whole stage in it works. Mark where the stage is, then drag lights, truss, instruments and mic stands onto it. The photo stays on your device.</p>
     <div class="sd-row">
       <label class="sd-b main">Upload a stage photo<input type="file" id="sd-file" accept="image/*"></label>
       <button class="sd-b" type="button" id="sd-sample">Try it on a practice stage</button>
@@ -42,8 +42,8 @@
       <button class="sd-b" type="button" id="sd-mine">My looks</button>
       <button class="sd-b main" type="button" id="sd-png">Save picture</button>
     </div>
-    <div class="sd-grid">
-      <div class="sd-tray">
+    <div class="sd-grid" id="sd-grid">
+      <div class="sd-tray" id="sd-trays">
       <div class="sd-seg" role="group" aria-label="What to add"><button type="button" data-tray="sd-lights" aria-pressed="true">Lights</button><button type="button" data-tray="sd-gear" aria-pressed="false">Stage gear</button></div>
       <div class="sd-parts" id="sd-lights" role="group" aria-label="Lights: drag onto the photo, or tap to add">
         <button type="button" data-add="mover"><canvas width="240" height="180" aria-hidden="true"></canvas>Mover</button>
@@ -53,15 +53,26 @@
       </div>
       <div class="sd-parts" id="sd-gear" role="group" aria-label="Stage gear: drag onto the photo, or tap to add" hidden></div>
       </div>
-      <div class="sd-stick"><div id="sd-holder"><canvas id="sd-canvas" tabindex="0" role="application" aria-label="Your stage. Arrow keys move the picked light, Delete removes it."></canvas></div></div>
+      <div class="sd-stick"><div id="sd-holder"><div id="sd-view"><canvas id="sd-canvas" tabindex="0" role="application" aria-label="Your stage. Arrow keys move the picked light, Delete removes it."></canvas><div class="sd-zoom" role="group" aria-label="Zoom the photo"><button type="button" id="sd-zout" aria-label="Zoom out">−</button><button type="button" id="sd-zfit">Whole photo</button><button type="button" id="sd-zin" aria-label="Zoom in">+</button></div></div></div></div>
       <div class="sd-panel">
+        <div class="sd-box" id="sd-mark" hidden>
+          <h2>Show me your stage</h2>
+          <p>1. Drag the four orange dots to the corners of the stage floor.</p>
+          <p>2. Drag the blue dot until the person is the right height for someone standing there. A door is a little taller than a person.</p>
+          <label class="sd-f"><span>Person height</span><input type="range" id="sd-ph" min="1" max="60" step="0.25"></label>
+          <div class="sd-two"><button class="sd-b main wide" type="button" id="sd-mark-ok">That's my stage</button><button class="sd-b wide" type="button" id="sd-mark-no">Skip for now</button></div>
+          <p>Lights and gear will then come in at the right size and land on the stage.</p>
+        </div>
         <div class="sd-box" id="sd-tip"><h2>Build your stage</h2><p>Drag lights or stage gear onto the photo. Tap anything on the photo to change it.</p></div>
         <div class="sd-box" id="sd-one" hidden>
           <h2 id="sd-kind"></h2><p id="sd-hint"></p>
           <div class="sd-f" id="sd-c-color"><span>Color</span><div id="sd-sws" role="group" aria-label="Color"><label class="sd-sw" id="sd-custom" title="Any color"><input type="color" id="sd-pick" aria-label="Any color"></label></div></div>
+          <div class="sd-f" id="sd-c-show"><span>On the screen</span><div class="sd-seg" data-k="show" role="group" aria-label="On the screen"><button type="button" data-v="glow">Color</button><button type="button" data-v="rays">Rays</button><button type="button" data-v="hills">Hills</button><button type="button" data-v="pic">Picture</button></div>
+            <label class="sd-b" id="sd-c-pic">Choose a picture<input type="file" id="sd-wallpic" accept="image/*"></label></div>
           <label class="sd-f" id="sd-c-lvl"><span>Brightness <output id="sd-lvl-v"></output></span><input type="range" id="sd-lvl" min="0" max="100"></label>
           <label class="sd-f" id="sd-c-spread"><span>Beam width <output id="sd-spread-v"></output></span><input type="range" id="sd-spread" min="3" max="80"></label>
-          <label class="sd-f"><span>Size on the photo <output id="sd-size-v"></output></span><input type="range" id="sd-size" min="30" max="300"></label>
+          <label class="sd-f" id="sd-c-dep"><span>Front to back <output id="sd-dep-v"></output></span><input type="range" id="sd-dep" min="0" max="100"></label>
+          <label class="sd-f"><span>Bigger or smaller <output id="sd-size-v"></output></span><input type="range" id="sd-size" min="3" max="300"></label>
           <label class="sd-f" id="sd-c-rot"><span>Tilt <output id="sd-rot-v"></output></span><input type="range" id="sd-rot" min="-90" max="90"></label>
           <div class="sd-f" id="sd-c-land"><span>Light lands on</span><div class="sd-seg" data-k="land" role="group" aria-label="Light lands on"><button type="button" data-v="floor">Floor</button><button type="button" data-v="wall">Wall</button><button type="button" data-v="air">Just air</button></div></div>
           <div class="sd-f" id="sd-c-face"><span>Points at</span><div class="sd-seg" data-k="face" role="group" aria-label="Points at"><button type="button" data-v="0">The stage</button><button type="button" data-v="1">The crowd</button></div></div>
@@ -75,13 +86,14 @@
             <button class="sd-b wide del" type="button" data-act="del">Delete</button>
           </div>
         </div>
-        <div class="sd-box">
+        <div class="sd-box" id="sd-roombox">
           <h2>The room</h2>
           <label class="sd-f"><span>Room lights <output id="sd-room-v"></output></span><input type="range" id="sd-room" min="0" max="100"></label>
           <label class="sd-f"><span>Haze <output id="sd-haze-v"></output></span><input type="range" id="sd-haze" min="0" max="100"></label>
+          <button class="sd-b" type="button" id="sd-mark-go">Mark the stage</button>
           <label class="sd-b">Change the photo<input type="file" id="sd-swap" accept="image/*"></label>
         </div>
-        <div class="sd-box"><h2>In this look</h2><p id="sd-count"></p><div class="sd-list" id="sd-list"></div></div>
+        <div class="sd-box" id="sd-listbox"><h2>In this look</h2><p id="sd-count"></p><div class="sd-list" id="sd-list"></div></div>
       </div>
     </div>
     <p class="sd-foot">Looks save in this browser only, and your photo is never uploaded. To move a look to another computer, open My looks and save a design file. The light on the photo is an estimate for planning, not a measurement.</p>

@@ -74,3 +74,10 @@ dialog#sd-looks::backdrop{background:rgba(5,7,10,.72)}
   #sd-name{flex:1 1 150px;width:auto}#sd-status{flex-basis:100%;order:9}
   .sd-b{min-height:44px}.sd-seg button{min-height:44px}.sd-list button{min-height:38px}.sd-sw{width:40px;height:40px}
 }
+.sd-grid.marking{grid-template-columns:minmax(0,1fr) 292px}
+#sd-view{position:relative;overflow:hidden}#sd-canvas{position:absolute;left:0;top:0;max-width:none}
+.sd-zoom{position:absolute;right:10px;bottom:10px;display:flex;border:1px solid #4A5462;border-radius:9px;overflow:hidden;background:rgba(15,18,22,.88)}
+.sd-zoom button{min-width:40px;height:38px;border:0;background:none;color:var(--ink);font:600 13px Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;cursor:pointer;padding:0 10px}
+.sd-zoom button+button{border-left:1px solid #4A5462}.sd-zoom button:first-child,.sd-zoom button:last-child{font-size:20px}.sd-zoom button:disabled{opacity:.4;cursor:default}.sd-zoom button:hover:not(:disabled){background:#2A313B}
+.sd-zoom button:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
+@media (max-width:900px){.sd-grid.marking{grid-template-columns:minmax(0,1fr)}.sd-zoom button{height:42px}}

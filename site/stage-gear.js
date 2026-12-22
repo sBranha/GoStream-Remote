@@ -129,9 +129,27 @@
   function guitarStand(g) { tripod(g, 20, 22); line(g, 2.4, METAL, [0, -14, 0, -78]); line(g, 2, METAL, [-6, -88, -5, -80, 5, -80, 6, -88]); cradle(g); }
   function cradle(g) { line(g, 2.4, DARK, [-13, -22, -12, -15, 12, -15, 13, -22]); line(g, 3.4, '#5b606a', [-13, -22, -12.4, -17]); line(g, 3.4, '#5b606a', [13, -22, 12.4, -17]); }
 
+  // Video wall: the frame goes in the room, the picture on it makes its own light
+  function wall(g, c, it) { var w = it ? it.ww : 160, h = it ? it.hh : 90; rect(g, '#2b2e35', -w / 2 - 4, -h - 4, w + 8, h + 8); rect(g, '#08090b', -w / 2, -h, w, h); }
+  function wallFace(g, it, img) {
+    var w = it.ww, h = it.hh, c = it.c, i, q; g.save(); g.beginPath(); g.rect(-w / 2, -h, w, h); g.clip(); g.translate(0, -h);
+    if (it.show === 'pic' && img) { var k = Math.max(w / img.naturalWidth, h / img.naturalHeight); g.drawImage(img, -img.naturalWidth * k / 2, (h - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k); }
+    else if (it.show === 'rays') {
+      rect(g, shade(c, 0.22), -w / 2, 0, w, h);
+      for (i = -7; i <= 7; i++) { q = g.createLinearGradient(0, h, 0, -h * 0.2); q.addColorStop(0, shade(c, 1.45)); q.addColorStop(1, shade(c, 0.25)); g.globalAlpha = i % 2 ? 0.75 : 0.35; poly(g, q, [i * w * 0.012, h * 1.05, i * w * 0.13 - w * 0.03, -2, i * w * 0.13 + w * 0.03, -2]); }
+      g.globalAlpha = 1;
+    } else if (it.show === 'hills') {
+      rect(g, down(g, 0, h, shade(c, 0.35), shade(c, 1.6)), -w / 2, 0, w, h); oval(g, 'rgba(255,255,255,.85)', w * 0.18, h * 0.52, h * 0.07, h * 0.07);
+      [[0.62, 0.7, 0.75], [0.74, 0.5, 0.5], [0.86, 0.38, 0.28]].forEach(function (m, n) { g.beginPath(); g.moveTo(-w / 2, h); for (var x = 0; x <= 24; x++) g.lineTo(-w / 2 + w * x / 24, h * (m[0] + 0.07 * Math.sin(x * m[1] + n * 2) + 0.035 * Math.sin(x * 1.7 + n))); g.lineTo(w / 2, h); g.closePath(); g.fillStyle = shade(c, m[2]); g.fill(); });
+    } else { q = g.createRadialGradient(0, h * 0.55, 0, 0, h * 0.55, w * 0.62); q.addColorStop(0, shade(c, 1.35)); q.addColorStop(0.5, c); q.addColorStop(1, shade(c, 0.35)); rect(g, q, -w / 2, 0, w, h); }
+    g.fillStyle = 'rgba(0,0,0,.22)'; for (i = 1; i < Math.round(w / 50); i++) g.fillRect(-w / 2 + i * w / Math.round(w / 50), 0, 0.8, h); for (i = 1; i < Math.round(h / 50); i++) g.fillRect(-w / 2, i * h / Math.round(h / 50), w, 0.8);
+    g.fillStyle = 'rgba(0,0,0,' + (1 - it.lvl).toFixed(3) + ')'; g.fillRect(-w / 2, 0, w, h); g.restore();
+  }
+
   // name, plural, width and height in cm, drawing, starting finish (only where the finish can change)
   window.StageGear = {
     kinds: {
+      wall: { n: 'Video wall', p: 'video walls', w: 160, h: 90, d: wall, c: '#2456a6' },
       mic: { n: 'Mic stand', p: 'mic stands', w: 28, h: 162, d: micStand },
       boom: { n: 'Boom mic', p: 'boom mics', w: 66, x: 8, h: 152, d: boom },
       acoustic: { n: 'Acoustic guitar', p: 'acoustic guitars', w: 42, h: 104, d: acoustic, c: '#c98a4b', g: 1 },
@@ -149,7 +167,7 @@
       cross: { n: 'Cross', p: 'crosses', w: 112, h: 221, d: cross, c: '#a06a3c' },
       plant: { n: 'Plant', p: 'plants', w: 84, h: 140, d: plant }
     },
-    cradle: cradle, seat: 16,
+    wallFace: wallFace, cradle: cradle, seat: 16,
     finishes: [['Natural', '#c98a4b'], ['Walnut', '#7a4a28'], ['Black', '#2b2d33'], ['White', '#eeeae0'], ['Red', '#b3202a'], ['Blue', '#2456a6'], ['Seafoam', '#8fc9b4'], ['Gold', '#c9a03c']]
   };
 })();
