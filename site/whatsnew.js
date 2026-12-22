@@ -21,7 +21,7 @@
   }
   function day(d) { return d ? new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : ''; }
   function load(a) {
-    if (a.gh) return fetch('https://api.github.com/repos/' + a.gh + '/releases?per_page=6').then(function (r) { return r.ok ? r.json() : []; }).then(function (rels) {
+    if (a.gh) return fetch('https://api.github.com/repos/' + a.gh + '/releases?per_page=50').then(function (r) { return r.ok ? r.json() : []; }).then(function (rels) {
       return rels.filter(function (r) { return !r.draft && !r.prerelease; }).slice(0, 4).map(function (r) { return { v: String(r.tag_name).replace(/^v/, ''), d: r.published_at, body: md(r.body) }; });
     }).catch(function () { return []; });
     return fetch(FEED + a.feed + '/windows/latest.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
