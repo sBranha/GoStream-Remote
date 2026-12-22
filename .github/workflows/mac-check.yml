@@ -1,0 +1,21 @@
+name: Mac build for 1.9.0
+on:
+  push:
+    branches: [mac-check]
+permissions:
+  contents: write
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund
+      - run: npx electron-builder --mac --publish never
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: false }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.9.0
+          files: dist/*.dmg
+          overwrite_files: true
