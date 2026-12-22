@@ -111,6 +111,7 @@ nav a[aria-current="page"]{color:var(--ink);background:var(--panel)}
 .dlcard.soon{opacity:.45;pointer-events:none}.dlcard.soon em{color:var(--muted)}
 .tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#1B1204;background:var(--amber);border-radius:999px;padding:3px 9px;vertical-align:middle;margin-left:10px}
 .note{margin:22px 0 0;padding:14px 18px;border-left:3px solid var(--amber);background:#1C1A12;color:#E4D9B0;border-radius:0 12px 12px 0}
+.news-list{display:grid;gap:18px}.newsapp{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px}.newshead{display:flex;align-items:center;gap:16px;text-decoration:none;margin-bottom:10px}.newshead img{width:56px;height:56px;border-radius:14px}.newshead h2{font-size:24px;margin:0}.newshead span{color:var(--amber);font-weight:700;font-size:14px}.newsbody{color:#C3C9D1}.newsbody p{margin:8px 0}.newsbody ul{margin:8px 0;padding-left:20px}.newsapp details{margin-top:10px;background:#12161B}
 form.contact{display:grid;gap:14px;max-width:640px}
 form.contact label{display:grid;gap:6px;font-weight:700;font-size:15px}
 form.contact input,form.contact select,form.contact textarea{font:16px/1.4 Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
