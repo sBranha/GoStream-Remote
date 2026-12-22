@@ -12,6 +12,7 @@
   var KIN = { wash: 'mover', laser: 'mover', spot: 'par', house: 'par' };
   function B(t) { return KIN[t] || t; }
   NAMES.wash = 'Wash mover'; PLURAL.wash = 'wash movers'; NAMES.spot = 'Spotlight'; PLURAL.spot = 'spotlights'; NAMES.house = 'House pendant'; PLURAL.house = 'house pendants'; NAMES.laser = 'Laser'; PLURAL.laser = 'lasers';
+  var FIX = window.StageFixtures || [], API = (window.stageApp && window.stageApp.site || '') + '/api/share';
   Object.keys(GEAR).forEach(function (k) { NAMES[k] = GEAR[k].n; PLURAL[k] = GEAR[k].p; });
   var DEPTH = 32;                     // truss thickness at size 1
 
@@ -85,7 +86,7 @@
   function mixColor(a, b, k) { if (a === b) return b; var p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), o = 0; [16, 8, 0].forEach(function (n) { o = o << 8 | Math.round(mix(p >> n & 255, q >> n & 255, k)); }); return '#' + ('00000' + o.toString(16)).slice(-6); }
 
   /* ---------- scenes: the rig stays put, each scene keeps its own levels, colours, aim, room and haze ---------- */
-  var fade = null, KEEP = ['lvl', 'c', 'spread', 'ax', 'ay', 'land', 'face', 'show', 'pic', 'fit'];
+  var fade = null, KEEP = ['lvl', 'c', 'spread', 'ax', 'ay', 'land', 'face', 'show', 'pic', 'vid', 'fit'];
   function sceneNow() { return look.scene && (look.scenes || []).find(function (q) { return q.id === look.scene; }); }
   function capture() {                 // whatever you change belongs to the scene you are in
     var sc = sceneNow(); if (!sc) return;
@@ -126,6 +127,25 @@
   function setGroup(id, k, v) { look.groups = look.groups || {}; var g = look.groups[id] = look.groups[id] || { v: 1 }; g[k] = v; }
   function groupName(id) { var g = look.groups && look.groups[id], n; if (id === 'all') return 'All lights'; if (g && g.name) return g.name; n = PLURAL[id] || 'Group'; return n.charAt(0).toUpperCase() + n.slice(1); }
   function groupList() { var out = [], n = {}; look.items.forEach(function (i) { var g = groupOf(i); if (!g) return; if (!n[g]) { n[g] = 0; out.push(g); } n[g]++; }); return out.map(function (g) { return { id: g, n: n[g] }; }); }
+
+  /* ---------- real lights: picking one gives its true beam angle ---------- */
+  function deg(sp) { return Math.atan(sp) * 360 / Math.PI; } function slope(d) { return Math.tan(d * Math.PI / 360); }
+  function fixOf(it) { return it && it.fix && FIX.find(function (f) { return f.id === it.fix; }); }
+  function fixFor(it) { var t = it.t, fam = t === 'mover' || t === 'wash' ? ['mover', 'wash'] : t === 'par' || t === 'spot' ? ['par', 'spot'] : t === 'up' ? ['par'] : t === 'house' ? ['house'] : []; return FIX.filter(function (f) { return fam.indexOf(f.t) >= 0; }); }
+  function lenses(it) { var f = fixOf(it); return f ? f.l || null : it.t === 'house' ? [25, 40, 45, 50, 100] : null; }
+  function useFix(it, id) {
+    var f = FIX.find(function (q) { return q.id === id; }); if (!f) { delete it.fix; return; } it.fix = id;
+    if (it.t !== 'up' && it.t !== f.t) { it.t = f.t; if (it.t !== 'par') it.face = false; }
+    settle(it, true);
+  }
+  // Keep every scene inside what the light can do. A lens is screwed on, so it is the same in every scene.
+  function settle(it, snapTo) {
+    var f = fixOf(it), l = lenses(it); if (!f && !l || it.spread == null) return;
+    function ok(sp) { var d = deg(sp); return slope(f && f.a ? clamp(d, f.a[0], f.a[1]) : l.reduce(function (a, b) { return Math.abs(b - d) < Math.abs(a - d) ? b : a; })); }
+    if (snapTo || f && f.a) it.spread = ok(it.spread); eachScene(it.id, function (q) { if (q.spread != null) q.spread = l ? it.spread : ok(q.spread); });
+  }
+  var ROLE = { drums: 'Drummer', keys: 'Keyboard player', sing: 'Singer', acoustic: 'Guitarist', electric: 'Guitarist' };
+  function modelOf(it) { var f = fixOf(it); return it.label || (f ? f.n : NAMES[it.t]); }
 
   /* ---------- where things are ---------- */
   function trussInfo(t) {
@@ -345,19 +365,42 @@
     if (!images[id]) { var im = images[id] = new Image(); im.onload = function () { im.ok = true; ready++; draw(); }; im.src = look.pics[id]; }
     return images[id].ok ? images[id] : null;
   }
+  // Videos on a wall: the file stays on this computer, a still from it is kept with the look
+  var films = {}, vplay = true;
+  function film(id) {
+    if (!id) return null;
+    if (!films[id]) {
+      var q = films[id] = { v: null };
+      tx('photos', 'readonly', function (s) { return s.get('v' + id); }).then(function (b) { if (b) setFilm(id, b); }).catch(function () {});
+    }
+    return films[id].v && films[id].v.readyState >= 2 ? films[id].v : null;
+  }
+  function setFilm(id, blob) {
+    var v = document.createElement('video'); v.muted = v.loop = v.playsInline = true; v.src = URL.createObjectURL(blob); films[id] = { v: v, b: blob };
+    v.addEventListener('loadeddata', function () { draw(); }); v.addEventListener('seeked', function () { draw(); }); syncFilms(); return v;
+  }
+  function onAir(id) { return !!look && look.items.some(function (i) { return i.show === 'video' && i.vid === id; }); }
+  function syncFilms() { Object.keys(films).forEach(function (id) { var v = films[id].v; if (!v) return; if (vplay && onAir(id)) { if (v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } } else if (!v.paused) v.pause(); }); }
+  function rolling() { return vplay && Object.keys(films).some(function (id) { return films[id].v && !films[id].v.paused && onAir(id); }); }
   // What the walls show, with anything standing in front of them cut out
   function drawGlow(l, store, w, h, k) {
-    var seen = false;
+    var seen = false; store.vids = [];
+    function hole(it) {                // everything standing in front, as a black cut-out
+      var m = layer(store, 'cut', w, h), z2 = CM * it.size; m.g.clearRect(0, 0, w, h); m.g.setTransform(k, 0, 0, k, 0, 0);
+      m.g.save(); m.g.translate(it.x, it.y); m.g.scale(z2, z2); m.g.rotate((it.rot || 0) * Math.PI / 180); if (it.flip) m.g.scale(-1, 1); window.StageGear.draw(m.g, it, tiltSeen()); m.g.restore();
+      m.g.setTransform(1, 0, 0, 1, 0, 0); m.g.globalCompositeOperation = 'source-in'; m.g.fillStyle = '#000'; m.g.fillRect(0, 0, w, h);
+      store.vids.forEach(function (o) { o.m.g.drawImage(m.c, 0, 0); }); return m;
+    }
     gearOrder().forEach(function (it) {
       if (GEAR[it.t].v || GEAR[it.t].glow) {
+        if (store.vids.length) hole(it);
+        if (GEAR[it.t].v && it.show === 'video') { var q = layer(store, 'mask' + store.vids.length, w, h); q.g.clearRect(0, 0, w, h); store.vids.push({ id: it.id, m: q }); }
         var z = CM * it.size; l.g.setTransform(k, 0, 0, k, 0, 0); l.g.save(); l.g.translate(it.x, it.y); l.g.scale(z, z); l.g.rotate((it.rot || 0) * Math.PI / 180);
         if (GEAR[it.t].glow) GEAR[it.t].glow(l.g, live(it)); else window.StageGear.face(l.g, live(it), wallPic(it.pic), tiltSeen());
         l.g.restore(); seen = true; return;
       }
       if (!seen) return;
-      var m = layer(store, 'cut', w, h); m.g.clearRect(0, 0, w, h); m.g.setTransform(k, 0, 0, k, 0, 0);
-      var z2 = CM * it.size; m.g.save(); m.g.translate(it.x, it.y); m.g.scale(z2, z2); m.g.rotate((it.rot || 0) * Math.PI / 180); if (it.flip) m.g.scale(-1, 1); window.StageGear.draw(m.g, it, tiltSeen()); m.g.restore();
-      m.g.setTransform(1, 0, 0, 1, 0, 0); m.g.globalCompositeOperation = 'source-in'; m.g.fillStyle = '#000'; m.g.fillRect(0, 0, w, h);
+      var m = hole(it);
       l.g.setTransform(1, 0, 0, 1, 0, 0); l.g.drawImage(m.c, 0, 0);
     });
   }
@@ -443,7 +486,7 @@
       a.g.drawImage(photo, 0, 0, w, h); [a.g, b.g].forEach(function (q) { q.setTransform(k, 0, 0, k, 0, 0); drawAllGear(q); });
       store.walls = list.some(function (i) { return GEAR[i.t].v || GEAR[i.t].glow; }); if (store.walls) drawGlow(layer(store, 'glow', w, h), store, w, h, k);
     }
-    return { c: store.scene, only: store.only, glow: store.walls ? store.glow : null };
+    return { c: store.scene, only: store.only, glow: store.walls ? store.glow : null, vids: store.walls ? store.vids : null };
   }
   function compose(g, w, h, store, time) {
     var pic = scene(store, w, h), k = w / W, s = layer(store, 's', w / 2, h / 2), a = layer(store, 'a', w / 2, h / 2), t = layer(store, 't', w, h);
@@ -469,6 +512,11 @@
       g.globalAlpha = 1; g.drawImage(t.c, 0, 0); g.drawImage(t.c, 0, 0);
     }
     if (pic.glow) { g.globalAlpha = 1; g.drawImage(pic.glow, 0, 0); }
+    if (pic.vids) pic.vids.forEach(function (o) {
+      var it = byId(o.id), src = it && (film(it.vid) || wallPic(it.vid)); if (!src) return;
+      var f = layer(store, 'film', w, h), z = CM * it.size; f.g.setTransform(k, 0, 0, k, 0, 0); f.g.translate(it.x, it.y); f.g.scale(z, z); f.g.rotate((it.rot || 0) * Math.PI / 180);
+      window.StageGear.face(f.g, live(it), src, tiltSeen()); f.g.setTransform(1, 0, 0, 1, 0, 0); f.g.drawImage(o.m.c, 0, 0); g.drawImage(f.c, 0, 0);
+    });
     g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.24; g.drawImage(s.c, 0, 0, w, h);
     // gear, then beams in the haze over it
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setTransform(k, 0, 0, k, 0, 0);
@@ -525,7 +573,7 @@
     if (fade) { if (!fade.t0) fade.t0 = ts; var fk = Math.min(1, (ts - fade.t0) / fade.ms); fade.k = fk * fk * (3 - 2 * fk); if (fk >= 1) fade = null; }
     compose(cx, cv.width, cv.height, layers, moving ? (ts - t0) / 1000 : null);
     overlay();
-    if (moving || fade) draw();
+    if (moving || fade) draw(); else if (rolling()) setTimeout(draw, 24);
   }
   function fit() {
     if (!look) return;
@@ -603,6 +651,7 @@
   $('sd-mark-ok').onclick = function () { endMark(true); }; $('sd-mark-no').onclick = function () { endMark(false); }; $('sd-mark-go').onclick = startMark;
 
   /* ---------- changes, undo, saving ---------- */
+  function viewing() { return !!(look && look.shared); }   // someone else's look, opened from a link: look, don't touch
   function snap() { return JSON.stringify({ items: look.items, room: look.room, haze: look.haze, stage: look.stage || null, groups: look.groups || {}, scenes: look.scenes || [], scene: look.scene || null }); }
   var before = '';
   function commit() {                  // call after a finished change
@@ -813,7 +862,7 @@
       if (GEAR[it.t]) { var k = look.stage ? it.size / trueSize(it.t, it.y) : 0; look.items.forEach(function (o) { if (GEAR[o.t]) o.size = k ? clamp(k * trueSize(o.t, o.y), 0.03, 3) : it.size; }); place(); say('All stage gear is now the same scale.'); return; }
       look.items.forEach(function (o) {
         if (o.t !== it.t || o === it) return;
-        ['c', 'lvl', 'spread', 'size', 'land'].forEach(function (k) { if (it[k] != null) o[k] = it[k]; });
+        ['c', 'lvl', 'spread', 'size', 'land', 'fix', 'label'].forEach(function (k) { if (it[k] != null) o[k] = it[k]; }); settle(o);
       }); place();
       say('All ' + PLURAL[it.t] + ' now match this one.');
     },
@@ -879,10 +928,10 @@
   }, { passive: false });
   cv.addEventListener('touchend', function (e) { if (e.touches.length < 2) pinch = null; });
   var markDrag = null;
-  cv.addEventListener('touchstart', function (e) { if (look && e.touches.length === 1 && (view.z > 1 || (mark ? markHit(world(e.touches[0]), true) : false) || !mark && hit(world(e.touches[0]), true))) e.preventDefault(); }, { passive: false });
+  cv.addEventListener('touchstart', function (e) { if (look && e.touches.length === 1 && (view.z > 1 || (mark ? markHit(world(e.touches[0]), true) : false) || !mark && !viewing() && hit(world(e.touches[0]), true))) e.preventDefault(); }, { passive: false });
   cv.addEventListener('pointerdown', function (e) {
     if (!look || drag || pinch || e.button) return;
-    var p = world(e), touch = e.pointerType !== 'mouse', h = mark ? markHit(p, touch) : hit(p, touch);
+    var p = world(e), touch = e.pointerType !== 'mouse', h = mark ? markHit(p, touch) : viewing() ? null : hit(p, touch);
     if (mark && h) { markDrag = { i: h.i, dx: h.x - p.x, dy: h.y - p.y, id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} return; }
     if (!h && view.z > 1) { pan = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} }
     if (mark) return;
@@ -896,7 +945,7 @@
     if (!look || pinch) return;
     if (markDrag && markDrag.id === e.pointerId) { var m = world(e); markMove(markDrag.i, { x: m.x + markDrag.dx, y: m.y + markDrag.dy }); draw(); return; }
     if (pan && pan.id === e.pointerId) { view.x = pan.vx - (e.clientX - pan.x) / css; view.y = pan.vy - (e.clientY - pan.y) / css; cv.style.cursor = 'grabbing'; fit(); return; }
-    if (!drag) { if (e.pointerType === 'mouse') { var h = mark ? markHit(world(e)) : hit(world(e)); cv.style.cursor = h ? (h.k === 'move' || mark ? 'grab' : 'crosshair') : view.z > 1 ? 'move' : 'default'; } return; }
+    if (!drag) { if (e.pointerType === 'mouse') { var h = mark ? markHit(world(e)) : viewing() ? null : hit(world(e)); cv.style.cursor = h ? (h.k === 'move' || mark ? 'grab' : 'crosshair') : view.z > 1 ? 'move' : 'default'; } return; }
     if (e.pointerId !== drag.id) return;
     if (!drag.go && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 3) return;
     drag.go = true;
@@ -928,7 +977,7 @@
   cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
 
   Object.keys(GEAR).forEach(function (k) {
-    var b = document.createElement('button'), c = newCanvas(240, 180); b.type = 'button'; b.setAttribute('data-add', k); c.setAttribute('aria-hidden', 'true');
+    if (GEAR[k].old) return; var b = document.createElement('button'), c = newCanvas(240, 180); b.type = 'button'; b.setAttribute('data-add', k); c.setAttribute('aria-hidden', 'true');
     b.append(c, GEAR[k].n); $('sd-' + GEAR[k].tray).appendChild(b);
   });
   document.querySelectorAll('[data-tray]').forEach(function (b) {
@@ -957,8 +1006,9 @@
   });
 
   document.addEventListener('keydown', function (e) {
-    if (!look || mark || $('sd-looks').open || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range') return;
+    if (!look || mark || $('sd-looks').open || $('sd-paper').open || $('sd-share').open || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range') return;
     var mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    if (viewing() && !/^[1-9]$/.test(k)) return;
     if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? step(redo, undo) : step(undo, redo); return; }
     if (mod && k === 'y') { e.preventDefault(); step(redo, undo); return; }
     if (!mod && /^[1-9]$/.test(k) && look.scenes && look.scenes[k - 1]) { goScene(look.scenes[k - 1].id); return; }
@@ -988,7 +1038,33 @@
   var showHaze = range('sd-haze', function () { return look.haze; }, function (v) { look.haze = v; });
   var showLvl = range('sd-lvl', function () { return S().lvl; }, function (v) { S().lvl = v; });
   var showSize = range('sd-size', function () { return S().size; }, function (v) { S().size = v; lastFor(S().t).size = v; if (look.stage) lastFor(S().t).k = v / trueSize(S().t, S().y); place(); });
-  var showSpread = range('sd-spread', function () { return S().spread; }, function (v) { S().spread = v; last[S().t].spread = v; });
+  $('sd-spread').addEventListener('input', function () { S().spread = slope(+this.value); last[S().t].spread = S().spread; $('sd-spread-v').textContent = Math.round(this.value) + '°'; draw(); });
+  $('sd-spread').addEventListener('change', commit);
+  function showSpread() {
+    var it = S(), f = fixOf(it), l = lenses(it), r = $('sd-spread'), d = deg(it.spread); r.min = f && f.a ? f.a[0] : 3; r.max = f && f.a ? f.a[1] : 77; r.step = 0.1; r.value = d; r.disabled = !!(f && f.a && f.a[0] === f.a[1]);
+    $('sd-spread-v').textContent = Math.round(d * 10) / 10 % 1 && f && r.disabled ? d.toFixed(1) + '°' : Math.round(d) + '°' + (r.disabled ? ' fixed' : '');
+    hide('sd-c-spread', !!l || it.face); hide('sd-c-lens', !l || it.face); var box = $('sd-lens'); box.textContent = '';
+    (l || []).forEach(function (n) { var b = document.createElement('button'); b.type = 'button'; b.textContent = n + '°'; b.setAttribute('aria-pressed', Math.abs(d - n) < 0.6); b.onclick = function () { it.spread = slope(n); last[it.t].spread = it.spread; settle(it); commit(); }; box.append(b); });
+    var pick = $('sd-fix'), list = fixFor(it); hide('sd-c-fix', !list.length); pick.textContent = ''; pick.append(new Option('Not picked yet', ''));
+    list.forEach(function (q) { pick.append(new Option(q.n + ' (' + (q.l ? q.l[0] + '° to ' + q.l[q.l.length - 1] + '° lenses' : q.a[0] === q.a[1] ? q.a[0] + '°' : q.a[0] + '° to ' + q.a[1] + '°') + ')', q.id)); }); pick.value = it.fix || '';
+  }
+  $('sd-fix').addEventListener('change', function () { var it = byId(sel); if (it) { useFix(it, this.value); commit(); refresh(); } });
+  $('sd-label').addEventListener('change', function () { var it = byId(sel); if (!it) return; var v = this.value.trim().slice(0, 50); if (v) it.label = v; else delete it.label; commit(); });
+  // people: clothes, skin, hair and what they are doing
+  var WHO = { c2: ['Pants', ['#2f3542', '#1b1c20', '#4a3a2c', '#8a7a60', '#5a6470']], skin: ['Skin', ['#f0c8a8', '#d9a684', '#b98560', '#8d5a3b', '#5c3826']], hair: ['Hair', ['#17130f', '#4a2f1f', '#8a5a2b', '#d8b46a', '#a9a9ab', '#8c2f1b']], c3: ['Guitar', ['#c98a4b', '#b3202a', '#2456a6', '#17181b', '#e9dfc4']] };
+  Object.keys(WHO).forEach(function (k) {
+    var d = document.createElement('div'), s = document.createElement('span'), row = document.createElement('div'), lab = document.createElement('label'), inp = document.createElement('input'); d.className = 'sd-f'; d.id = 'sd-w-' + k; s.textContent = WHO[k][0]; row.className = 'sd-minis'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', WHO[k][0]);
+    function set(v) { var it = byId(sel); if (it) it[k] = v; }
+    WHO[k][1].forEach(function (c) { var b = document.createElement('button'); b.type = 'button'; b.className = 'sd-sw'; b.style.background = c; b.dataset.w = c; b.setAttribute('aria-label', WHO[k][0] + ' color ' + c); b.onclick = function () { set(c); commit(); }; row.append(b); });
+    lab.className = 'sd-sw sd-any'; inp.type = 'color'; inp.setAttribute('aria-label', WHO[k][0] + ', any color'); inp.addEventListener('input', function () { set(inp.value); draw(); }); inp.addEventListener('change', commit); lab.append(inp); row.append(lab); d.append(s, row); $('sd-c-who').append(d);
+  });
+  function showWho(it) {
+    var who = it && GEAR[it.t] && GEAR[it.t].who; hide('sd-c-who', !who); $('sd-color-n').textContent = who ? (it.wear === 'dress' ? 'Dress' : it.wear === 'jacket' ? 'Jacket' : 'Shirt') : 'Color'; if (!who) return;
+    $('sd-pose').value = it.pose || 'stand'; seg('wear', it.wear || 'shirt'); document.querySelector('.sd-seg[data-k="wear"] [data-v="dress"]').hidden = it.t !== 'woman';
+    hide('sd-w-c3', ['acoustic', 'electric'].indexOf(it.pose) < 0); hide('sd-w-c2', it.wear === 'dress');
+    Object.keys(WHO).forEach(function (k) { document.querySelectorAll('#sd-w-' + k + ' [data-w]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.w === it[k]); }); });
+  }
+  $('sd-pose').addEventListener('change', function () { var it = byId(sel); if (!it) return; it.pose = this.value; if (it.pose === 'acoustic') it.c3 = '#c98a4b'; if (it.pose === 'electric') it.c3 = '#b3202a'; commit(); });
   var showDep = range('sd-dep', function () { return look.stage && S().t ? depthOf(S()) : 0; }, function (v) { setDepth(S(), v); showSize(); });
   function setColor(c) { var it = byId(sel); if (!it || !GEAR[it.t]) color = c; if (it && it.c) it.c = c; markColors(); draw(); }
   COLORS.concat(window.StageGear.finishes).forEach(function (c, i) {
@@ -1007,8 +1083,8 @@
       var it = byId(sel); if (!it) return; var k = b.parentNode.dataset.k, v = b.dataset.v;
       if (k === 'yaw') setYaw(+v);
       if (k === 'fit') it.fit = v;
-      if (k === 'lens') { it.spread = Math.tan(v * Math.PI / 360); last.house.spread = it.spread; }
-      if (k === 'show') it.show = v;
+      if (k === 'wear') it.wear = v;
+      if (k === 'show') { it.show = v; if (v === 'video' && !it.vid) { commit(); $('sd-wallvid').click(); return; } }
       if (k === 'land') it.land = v;
       if (k === 'face') it.face = v === '1';
       if (k === 'floor' && it.floor !== (v === '1')) {
@@ -1080,18 +1156,18 @@
   function seg(k, v) { document.querySelectorAll('.sd-seg[data-k="' + k + '"] button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === String(v)); }); }
   function hide(id, h) { $(id).hidden = h; }
   function refresh() {
-    if (!look) return;
+    if (!look) return; syncFilms(); document.body.classList.toggle('sd-viewing', viewing()); hide('sd-shared', !viewing());
     var it = byId(sel), stuff = it && GEAR[it.t], light = it && it.t !== 'truss' && !stuff, rig = it && (B(it.t) === 'mover' || B(it.t) === 'par');
     hide('sd-one', !it); hide('sd-tip', !!it || !!mark); hide('sd-mark', !mark); hide('sd-roombox', !!mark); hide('sd-listbox', !!mark); hide('sd-trays', !!mark); $('sd-grid').classList.toggle('marking', !!mark);
     $('sd-png').disabled = $('sd-move').disabled = !!mark; $('sd-mark-no').textContent = look.stage ? 'Cancel' : 'Skip for now'; if (mark) $('sd-ph').value = mark.ph / H() * 100;
     if (it) {
       $('sd-kind').textContent = NAMES[it.t];
       hide('sd-c-color', !it.c); hide('sd-c-dep', !look.stage); if (look.stage) showDep(); hide('sd-c-rot', !stuff); hide('sd-c-yaw', !stuff || !stuff.d3); if (stuff && stuff.d3) { $('sd-yaw').value = it.yaw || 0; $('sd-yaw-v').textContent = (it.yaw || 0) + '°'; seg('yaw', it.yaw || 0); } hide('sd-flip', !stuff || !!stuff.v || !!stuff.l); hide('sd-c-lvl', it.lvl == null); hide('sd-c-dims', !stuff || !stuff.r); if (stuff && stuff.r) { $('sd-ww').value = +(it.ww / 30.48).toFixed(1); $('sd-hh').value = +(it.hh / 30.48).toFixed(1); }
-      hide('sd-c-show', !stuff || !stuff.v); hide('sd-c-spread', !light || it.face); hide('sd-c-land', !rig || it.face || it.t === 'house' || it.t === 'laser'); hide('sd-c-lens', it.t !== 'house'); if (it.t === 'house') seg('lens', [25, 35, 45, 60].find(function (d) { return Math.abs(Math.tan(d * Math.PI / 360) - it.spread) < 0.012; })); hide('sd-down', !rig || !!it.face || !!it.floor); hide('sd-c-face', it.t !== 'par'); hide('sd-c-floor', !rig || it.t === 'house'); hide('sd-turn', it.t !== 'truss');
-      $('sd-hint').textContent = stuff && stuff.r ? 'Drag the side or top dot to stretch it one way, or the corner for both.' : stuff && stuff.clip ? 'Drop it on a truss and it hangs there, or put it anywhere.' : it.t === 'house' ? 'Lights the seats. To dim all the house lights together, use Dimmers below.' : stuff ? (stuff.g ? (it.on ? 'On its stand. Drag it off to move it by itself, or drag the stand to move both.' : 'Drop it on a guitar stand and it sits there.') : it.t === 'gstand' ? 'Drop a guitar here and it moves with the stand.' : 'Lower on the photo puts it closer to the front.') : it.t === 'truss' ? 'Drag an orange end to stretch or tilt it. Lights dropped on it clamp on and move with it.' : it.face ? 'This par shines straight at the crowd.' : it.t === 'up' ? 'Drag the orange dot to set how high it washes.' : 'Drag the orange dot to aim it.';
+      hide('sd-c-show', !stuff || !stuff.v); if (light) showSpread(); else { hide('sd-c-spread', true); hide('sd-c-lens', true); hide('sd-c-fix', true); } $('sd-label').value = it.label || ''; showWho(it); hide('sd-c-land', !rig || it.face || it.t === 'house' || it.t === 'laser'); hide('sd-down', !rig || !!it.face || !!it.floor); hide('sd-c-face', it.t !== 'par'); hide('sd-c-floor', !rig || it.t === 'house'); hide('sd-turn', it.t !== 'truss');
+      $('sd-hint').textContent = stuff && stuff.r ? 'Drag the side or top dot to stretch it one way, or the corner for both.' : stuff && stuff.clip ? 'Drop it on a truss and it hangs there, or put it anywhere.' : it.t === 'house' ? 'Lights the seats. To dim all the house lights together, use Dimmers below.' : stuff ? (stuff.g ? (it.on ? 'On its stand. Drag it off to move it by itself, or drag the stand to move both.' : 'Drop it on a guitar stand and it sits there.') : stuff.who ? 'Dress them, pick what they are doing, and turn them to face any way.' : it.t === 'gstand' ? 'Drop a guitar here and it moves with the stand.' : 'Lower on the photo puts it closer to the front.') : it.t === 'truss' ? 'Drag an orange end to stretch or tilt it. Lights dropped on it clamp on and move with it.' : it.face ? 'This par shines straight at the crowd.' : it.t === 'up' ? 'Drag the orange dot to set how high it washes.' : 'Drag the orange dot to aim it.';
       $('sd-match').textContent = stuff ? 'Make all stage gear this scale' : 'Make all ' + PLURAL[it.t] + ' match'; hide('sd-match', look.items.filter(function (o) { return stuff ? GEAR[o.t] : o.t === it.t; }).length < 2);
-      showSize(); if (it.lvl != null) showLvl(); if (stuff && stuff.v) { seg('show', it.show); seg('fit', it.fit || 'fill'); hide('sd-c-fit', it.show !== 'pic'); hide('sd-c-pic', it.show !== 'pic'); } if (it.c) markColors(); if (stuff) { $('sd-rot').value = it.rot || 0; $('sd-rot-v').textContent = (it.rot || 0) + '°'; }
-      if (light) { showSpread(); seg('land', it.land); seg('face', it.face ? 1 : 0); seg('floor', it.floor ? 1 : 0); }
+      showSize(); if (it.lvl != null) showLvl(); if (stuff && stuff.v) { seg('show', it.show); seg('fit', it.fit || 'fill'); hide('sd-c-fit', it.show !== 'pic' && it.show !== 'video'); hide('sd-c-pic', it.show !== 'pic'); hide('sd-c-vid', it.show !== 'video'); hide('sd-vplay', it.show !== 'video' || !it.vid); $('sd-vplay').textContent = vplay ? 'Pause videos' : 'Play videos'; } if (it.c) markColors(); if (stuff) { $('sd-rot').value = it.rot || 0; $('sd-rot-v').textContent = (it.rot || 0) + '°'; }
+      if (light) { seg('land', it.land); seg('face', it.face ? 1 : 0); seg('floor', it.floor ? 1 : 0); }
     }
     showRoom(); showHaze(); showGroups(); showScenes();
     $('sd-undo').disabled = mark || !undo.length; $('sd-redo').disabled = mark || !redo.length;
@@ -1100,7 +1176,7 @@
       n[o.t] = (n[o.t] || 0) + 1;
       var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', o.id === sel);
       if (o.c) { var d = document.createElement('i'); d.style.background = o.c; b.appendChild(d); }
-      b.appendChild(document.createTextNode(NAMES[o.t] + ' ' + n[o.t])); b.onclick = function () { sel = o.id; if (o.c && !GEAR[o.t]) color = o.c; refresh(); }; list.appendChild(b);
+      b.appendChild(document.createTextNode(o.label ? o.label : NAMES[o.t] + ' ' + n[o.t])); b.onclick = function () { sel = o.id; if (o.c && !GEAR[o.t]) color = o.c; refresh(); }; list.appendChild(b);
     });
     $('sd-count').textContent = Object.keys(NAMES).filter(function (t) { return n[t]; }).map(function (t) { return n[t] + ' ' + (n[t] === 1 ? (t === 'truss' ? 'truss piece' : NAMES[t].toLowerCase()) : PLURAL[t]); }).join(', ') || 'Nothing yet. Drag something onto the photo.';
     draw();
@@ -1118,8 +1194,24 @@
       look.pics = look.pics || {}; look.pics[id] = o.toDataURL('image/jpeg', 0.85); it.pic = id; it.show = 'pic'; commit();
     }).catch(badPhoto);
   }
+  function wallVideo(f) {
+    var it = byId(sel); if (!f || !it || !GEAR[it.t] || !GEAR[it.t].v) return;
+    if (f.size > 6e8) { say('That video is very big. Use one under 600 MB.'); return; }
+    var id = uid(), v = document.createElement('video'), bad = function () { say('That video would not open. An MP4 file works best.'); }; v.muted = v.playsInline = true; v.preload = 'auto'; v.onerror = bad;
+    v.onloadeddata = function () { v.onloadeddata = null; v.onseeked = function () {
+      v.onseeked = null; if (!v.videoWidth) { bad(); return; }
+      var k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight)), o = newCanvas(v.videoWidth * k, v.videoHeight * k); o.getContext('2d').drawImage(v, 0, 0, o.width, o.height); URL.revokeObjectURL(v.src);
+      look.pics = look.pics || {}; look.pics[id] = o.toDataURL('image/jpeg', 0.85); it.vid = id; it.show = 'video'; vplay = true; setFilm(id, f); commit();
+      tx('photos', 'readwrite', function (s) { return s.put(f, 'v' + id); }).catch(function () { say('The video plays now, but this browser would not save it. A still picture is kept instead.'); });
+    }; v.currentTime = Math.min(1, (v.duration || 2) / 4); }; v.src = URL.createObjectURL(f);
+  }
+  $('sd-vplay').onclick = function () { vplay = !vplay; syncFilms(); refresh(); };
+  function dataUrl(b) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = no; r.readAsDataURL(b); }); }
+  function unpack(u) { var i = u.indexOf(','), bin = atob(u.slice(i + 1)), a = new Uint8Array(bin.length); for (var n = 0; n < bin.length; n++) a[n] = bin.charCodeAt(n); return new Blob([a], { type: u.slice(5, i).split(';')[0] }); }
+  function vidsUsed(l) { var out = {}; (l.items || []).forEach(function (i) { if (i.vid) out[i.vid] = 1; }); (l.scenes || []).forEach(function (s) { Object.keys(s.it || {}).forEach(function (k) { if (s.it[k].vid) out[s.it[k].vid] = 1; }); }); return Object.keys(out); }
+  function design() { return { stageDesigner: 1, name: look.name, room: look.room, haze: look.haze, stage: look.stage || null, groups: look.groups || {}, scenes: look.scenes || [], scene: look.scene || null, fadeT: look.fadeT, items: look.items, pics: look.pics || {} }; }
   function pickInput(id, fn) { $(id).addEventListener('change', function () { var f = this.files[0]; this.value = ''; fn(f); }); }
-  pickInput('sd-file', newFromFile); pickInput('sd-file2', newFromFile); pickInput('sd-swap', changePhoto); pickInput('sd-wallpic', wallPicture); pickInput('sd-open2', openFile);
+  pickInput('sd-file', newFromFile); pickInput('sd-file2', newFromFile); pickInput('sd-swap', changePhoto); pickInput('sd-wallpic', wallPicture); pickInput('sd-wallvid', wallVideo); pickInput('sd-open2', openFile);
   $('sd-demo').onclick = openDemo; $('sd-demo2').onclick = openDemo;
   $('sd-sample').onclick = function () { startLook(sampleStage(), 'Practice stage', { q: [[128, 480], [1072, 480], [1155, 600], [45, 600]], ph: 150 }); };
   function fname(ext) { return ((look.name.replace(/[^\p{L}\p{N} ._-]/gu, '').trim()) || 'Stage look') + ext; }
@@ -1129,28 +1221,30 @@
     toBlob(c, 'image/jpeg', 0.92).then(function (b) { download(b, fname((sceneNow() ? ' - ' + sceneNow().name.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() : '') + '.jpg')); say('Picture saved to your downloads.'); }).catch(function () { say('The picture could not be made. Try a smaller photo.'); });
   };
   $('sd-export').onclick = function () {
-    var r = new FileReader();
-    r.onload = function () { download(new Blob([JSON.stringify({ stageDesigner: 1, name: look.name, room: look.room, haze: look.haze, stage: look.stage || null, groups: look.groups || {}, scenes: look.scenes || [], scene: look.scene || null, fadeT: look.fadeT, items: look.items, pics: look.pics || {}, photo: r.result })], { type: 'application/json' }), fname('.stage.json')); say('Design file saved. Open it here on any computer to keep working.'); };
-    r.readAsDataURL(photoBlob);
+    var d = design(), left = 0; capture(); d.vids = {};
+    dataUrl(photoBlob).then(function (p) { d.photo = p; return Promise.all(vidsUsed(look).map(function (id) {
+      return tx('photos', 'readonly', function (s) { return s.get('v' + id); }).then(function (b) { if (!b) return; if (b.size > 1.2e8) { left++; return; } return dataUrl(b).then(function (u) { d.vids[id] = u; }); }).catch(function () {}); })); })
+      .then(function () { download(new Blob([JSON.stringify(d)], { type: 'application/json' }), fname('.stagelook')); say('Design file saved. Open it here on any computer to keep working.' + (left ? ' A video over 120 MB was left out, so it shows as a still picture.' : '')); }).catch(function () { say('The design file could not be made.'); });
   };
   function cleanItems(list, h, tell) {       // only take what we understand from a file
     var ids = {}, num = function (v, a, b, d) { return typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d; };
     var out = (Array.isArray(list) ? list : []).slice(0, 400).filter(function (i) { return i && NAMES.hasOwnProperty(i.t); }).map(function (i) {
-      var o = { id: uid(), t: i.t, size: num(i.size, 0.03, 3, 0.8) }; ids[String(i.id)] = o; if (typeof i.grp === 'string' && /^[a-z0-9]+$/.test(i.grp)) o.grp = i.grp;
+      var o = { id: uid(), t: i.t, size: num(i.size, 0.03, 3, 0.8) }; ids[String(i.id)] = o; if (typeof i.grp === 'string' && /^[a-z0-9]+$/.test(i.grp)) o.grp = i.grp; if (typeof i.label === 'string' && i.label.trim()) o.label = i.label.trim().slice(0, 50);
       if (GEAR[i.t]) {
         o.x = num(i.x, 0, W, 600); o.y = num(i.y, 0, h, h * 0.8); o.rot = num(i.rot, -90, 90, 0); o.yaw = num(i.yaw, -180, 180, 0); o.flip = !!i.flip; o.z = num(i.z, -999, 999, 0);
         if (GEAR[i.t].c) o.c = /^#[0-9a-f]{6}$/i.test(i.c) ? i.c : GEAR[i.t].c;
         var q = GEAR[i.t]; if (typeof i.dep === 'number') o.dep = num(i.dep, 0, 1, 0.5);
         if (q.r) { o.ww = num(i.ww, 20, 3000, q.r[0]); o.hh = num(i.hh, 10, 1500, q.r[1]); }
         if (q.l) o.lvl = num(i.lvl, 0, 1, 0.9);
-        if (q.v) { o.show = ['glow', 'rays', 'hills', 'pic'].indexOf(i.show) < 0 ? q.show : i.show; if (typeof i.pic === 'string' && /^[a-z0-9]+$/.test(i.pic)) o.pic = i.pic; if (i.fit === 'stretch') o.fit = 'stretch'; }
+        if (q.who) { ['c2', 'c3', 'skin', 'hair'].forEach(function (k) { if (/^#[0-9a-f]{6}$/i.test(i[k])) o[k] = i[k]; }); if (['stand', 'sing', 'raise', 'acoustic', 'electric', 'keys', 'drums'].indexOf(i.pose) >= 0) o.pose = i.pose; if (['shirt', 'jacket', 'dress'].indexOf(i.wear) >= 0) o.wear = i.wear; }
+        if (q.v) { o.show = ['glow', 'rays', 'hills', 'pic', 'video'].indexOf(i.show) < 0 ? q.show : i.show; if (typeof i.pic === 'string' && /^[a-z0-9]+$/.test(i.pic)) o.pic = i.pic; if (typeof i.vid === 'string' && /^[a-z0-9]+$/.test(i.vid)) o.vid = i.vid; if (i.fit === 'stretch') o.fit = 'stretch'; }
         if (q.clip && i.on != null) { o.on = String(i.on); o.u = num(i.u, 0, 5000, 0); }
         if (GEAR[i.t].g && i.on != null) o.on = String(i.on);
         return o;
       }
       if (typeof i.dep === 'number') o.dep = num(i.dep, 0, 1, 0.5);
       if (i.t === 'truss') { o.x1 = num(i.x1, 0, W, 100); o.y1 = num(i.y1, 0, h, 100); o.x2 = num(i.x2, 0, W, 500); o.y2 = num(i.y2, 0, h, 100); return o; }
-      o.x = num(i.x, 0, W, 600); o.y = num(i.y, 0, h, 100); o.c = /^#[0-9a-f]{6}$/i.test(i.c) ? i.c : COLORS[1][1]; o.lvl = num(i.lvl, 0, 1, 1); o.spread = num(i.spread, 0.03, 0.8, 0.2);
+      o.x = num(i.x, 0, W, 600); o.y = num(i.y, 0, h, 100); o.c = /^#[0-9a-f]{6}$/i.test(i.c) ? i.c : COLORS[1][1]; o.lvl = num(i.lvl, 0, 1, 1); o.spread = num(i.spread, 0.02, 1.2, 0.2); if (FIX.some(function (f) { return f.id === i.fix; })) o.fix = i.fix;
       o.ax = num(i.ax, -3000, 3000, 0); o.ay = num(i.ay, -3000, 3000, i.t === 'up' ? -250 : 250);
       if (i.t !== 'up') { o.floor = !!i.floor; o.land = ['floor', 'wall', 'air'].indexOf(i.land) < 0 ? 'floor' : i.land; }
       if (B(i.t) === 'par') o.face = !!i.face;
@@ -1179,6 +1273,7 @@
       return readPhoto(blob).then(function (c) {
         return startLook(c, String(d.name || 'My stage').slice(0, 60), cleanStage(d.stage, c.width, W * c.height / c.width)).then(function () {
           look.pics = {}; Object.keys(d.pics || {}).slice(0, 40).forEach(function (id) { if (/^[a-z0-9]+$/.test(id) && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.pics[id])) look.pics[id] = d.pics[id]; });
+          Object.keys(d.vids || {}).slice(0, 20).forEach(function (id) { var u = d.vids[id]; if (!/^[a-z0-9]+$/.test(id) || typeof u !== 'string' || !/^data:video\/[a-z0-9.+-]+;base64,/i.test(u.slice(0, 60))) return; try { var vb = unpack(u); setFilm(id, vb); tx('photos', 'readwrite', function (s) { return s.put(vb, 'v' + id); }).catch(function () {}); } catch (e) {} });
           look.groups = {}; Object.keys(d.groups || {}).slice(0, 60).forEach(function (id) {
             var q = d.groups[id]; if (!/^[a-z0-9]+$/.test(id) || !q) return; var o = { v: typeof q.v === 'number' && isFinite(q.v) ? clamp(q.v, 0, 1) : 1 }; if (q.off) o.off = true; if (typeof q.name === 'string') o.name = q.name.slice(0, 30); look.groups[id] = o;
           });
@@ -1198,10 +1293,149 @@
     say(''); f.text().then(function (txt) {
       var d = JSON.parse(txt);
       if (!d.stageDesigner || !/^data:image\/(jpeg|png|webp);base64,/.test(d.photo)) throw new Error('not ours');
-      var bin = atob(d.photo.split(',')[1]), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-      return loadDesign(d, new Blob([u8], { type: 'image/jpeg' }));
+      return loadDesign(d, unpack(d.photo));
     }).then(function () { $('sd-looks').close(); }).catch(function () { $('sd-looks').close(); say('That is not a Stage Designer file.'); });
   }
+  /* ---------- share a look with a link: only when asked, only that look ---------- */
+  var links = {};
+  function shrink(src, w, q) { return new Promise(function (ok, no) { var im = new Image(); im.onload = function () { var k = Math.min(1, w / im.naturalWidth), c = newCanvas(im.naturalWidth * k, im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', q)); }; im.onerror = no; im.src = src; }); }
+  function makeLink() {
+    $('sd-share-go').disabled = true; $('sd-share-m').textContent = 'Making the link…'; capture();
+    var d = JSON.parse(JSON.stringify(design())), used = {}, scan = function (i) { [i.pic, i.vid].forEach(function (p) { if (p) used[p] = 1; }); };
+    d.items.forEach(scan); d.scenes.forEach(function (s) { Object.keys(s.it).forEach(function (k) { scan(s.it[k]); }); });
+    var ids = Object.keys(d.pics).filter(function (p) { return used[p]; }), all = d.pics; d.pics = {};
+    var pw = 1800, attempt = function () {
+      return dataUrl(photoBlob).then(function (p) { return shrink(p, pw, 0.82); }).then(function (p) { d.photo = p; return Promise.all(ids.map(function (id) { return shrink(all[id], pw / 2.4, 0.75).then(function (u) { d.pics[id] = u; }); })); })
+        .then(function () { var t = JSON.stringify(d); if (t.length > 2.3e6 && pw > 700) { pw *= 0.7; return attempt(); } return t; });
+    };
+    attempt().then(function (t) { return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: t }); })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.id) throw new Error(j.error || r.status); return j; }); })
+      .then(function (j) {
+        var u = (window.stageApp ? window.stageApp.site : location.origin) + '/stage-designer#look=' + j.id; links[look.id] = u; $('sd-share-url').value = u; hide('sd-share-out', false); hide('sd-share-go', true); hide('sd-share-send', !navigator.share);
+        $('sd-share-m').textContent = 'Anyone with this link can see this look and its photo. It works for ' + (j.days || 90) + ' days. If you change the look, make a new link.'; $('sd-share-url').select();
+      }).catch(function (e) { $('sd-share-m').textContent = e.message === 'slow down' ? 'That is a lot of links in one hour. Try again a little later.' : e.message === 'full' ? 'There is no room for more links right now. Save a design file and send that instead.' : 'The link could not be made. Check the internet connection and try again, or send a design file instead.'; })
+      .then(function () { $('sd-share-go').disabled = false; });
+  }
+  $('sd-share-b').onclick = function () { if (!look || mark) return; hide('sd-share-out', true); hide('sd-share-go', false); $('sd-share-m').textContent = 'This puts a copy of "' + look.name + '" online, photo included, so someone with the link can open it on a phone or computer. They can look at it and tap through the scenes, and they can\'t change yours.'; $('sd-share').showModal(); };
+  $('sd-share-go').onclick = makeLink; $('sd-share-x').onclick = function () { $('sd-share').close(); };
+  $('sd-share-copy').onclick = function () { copyText($('sd-share-url').value, this, $('sd-share-url')); };
+  $('sd-share-send').onclick = function () { navigator.share({ title: look.name, url: $('sd-share-url').value }).catch(function () {}); };
+  function copyText(t, b, box) {
+    var was = b.textContent, done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = was; }, 1800); }, old = function () { var a = box || document.createElement('textarea'); if (!box) { a.value = t; $('sd-paper').append(a); } a.select(); var ok = document.execCommand('copy'); if (!box) a.remove(); if (ok) done(); };
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, old); else old();
+  }
+  function openShared(id) {
+    say('Opening the look…');
+    return tx('looks', 'readonly', function (s) { return s.getAll(); }).catch(function () { return []; }).then(function (all) {
+      var had = all.find(function (l) { return l.shared === id; }); if (had) return openLook(had.id);
+      return fetch(API + '?id=' + encodeURIComponent(id)).then(function (r) { if (!r.ok) throw new Error(r.status === 404 ? 'gone' : 'net'); return r.json(); }).then(function (d) {
+        if (!d.stageDesigner || !/^data:image\/jpeg;base64,/.test(d.photo)) throw new Error('gone');
+        return loadDesign(d, unpack(d.photo)).then(function () { look.shared = id; refresh(); fit(); return saveNow(); });
+      });
+    }).then(function () { say(''); }).catch(function (e) { if (!look) $('sd-empty').hidden = false; say(e.message === 'gone' ? 'That link has run out or is not right. Ask for a new one.' : 'The look would not open. Check the internet connection and try again.'); });
+  }
+
+  /* ---------- on paper: the gear list and the light plot ---------- */
+  function el(t, cls, kids) { var e = document.createElement(t); if (cls) e.className = cls; [].concat(kids == null ? [] : kids).forEach(function (k) { e.append(k); }); return e; }
+  function table(cls, head, rows) { return el('table', cls, [el('thead', '', el('tr', '', head.map(function (h) { return el('th', '', h); }))), el('tbody', '', rows.map(function (r) { return el('tr', r.cls || '', (r.c || r).map(function (c) { return el('td', '', c); })); }))]); }
+  function feetOf(cm) { return Math.round(cm / 30.48); }
+  function floorUnder(it) { var f = floor(look.stage); return mix(f.fy, f.by, depthOf(it)); }
+  function across(x, y) {              // feet from the middle of the stage, at that depth
+    var q = look.stage.q, f = floor(look.stage), t = (y - f.by) / (f.fy - f.by || 1); return (x - mix((q[0][0] + q[1][0]) / 2, (q[2][0] + q[3][0]) / 2, t)) / perCm(y) / 30.48;
+  }
+  function side(ft) { var n = Math.round(Math.abs(ft)); return n < 1 ? 'Center' : n + ' ft ' + (ft < 0 ? 'left' : 'right'); }
+  function trussLen(t) { var y = floorUnder(t); return trussInfo(t).len / perCm(y) / 30.48; }
+  function gearList() {
+    var sets = [['Lights', 'lights'], ['Sound and video', 'av'], ['Band', 'band'], ['Stage', 'stage']], bag = {}, power = 0, known = 0, unknown = 0, feet = 0;
+    look.items.forEach(function (i) {
+      if (GEAR[i.t] && (GEAR[i.t].who || GEAR[i.t].old)) return;
+      var g = GEAR[i.t] ? GEAR[i.t].tray : 'lights', f = fixOf(i), ls = f && f.l ? Math.round(deg(i.spread)) + '° lens' : '', sz = GEAR[i.t] && GEAR[i.t].r ? (i.ww / 30.48).toFixed(1).replace('.0', '') + ' × ' + (i.hh / 30.48).toFixed(1).replace('.0', '') + ' ft' : i.t === 'truss' && look.stage ? Math.round(trussLen(i)) + ' ft' : '', k = g + '|' + modelOf(i) + '|' + (ls || sz), o = bag[k] = bag[k] || { g: g, n: modelOf(i), kind: modelOf(i) === NAMES[i.t] ? '' : NAMES[i.t], x: ls || sz, q: 0 };
+      o.q++; if (i.t === 'truss') feet++; if (i.lvl != null && !GEAR[i.t]) { if (f && f.w) { power += f.w; known++; } else unknown++; }
+    });
+    return { sets: sets.map(function (s) { return { n: s[0], rows: Object.keys(bag).map(function (k) { return bag[k]; }).filter(function (o) { return o.g === s[1]; }) }; }).filter(function (s) { return s.rows.length; }), power: power, known: known, unknown: unknown };
+  }
+  function today() { return new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }); }
+  function countOf(rows) { return rows.reduce(function (a, r) { return a + r.q; }, 0); }
+  function gearSheet() {
+    var L = gearList(), s = el('div', 'sheet list', [el('h1', '', look.name), el('p', 'sub', 'Gear list, ' + today())]);
+    if (!L.sets.length) s.append(el('p', '', 'Nothing on the stage yet.'));
+    L.sets.forEach(function (g) { s.append(el('h2', '', g.n + ' (' + countOf(g.rows) + ')'), table('', ['How many', 'What', 'Size or lens'], g.rows.map(function (r) { return [String(r.q), r.n + (r.kind ? ' (' + r.kind.toLowerCase() + ')' : ''), r.x]; }))); });
+    if (L.power) s.append(el('p', 'sub', 'Power: about ' + L.power.toLocaleString() + ' watts at full for the ' + L.known + ' lights with a known rating' + (L.unknown ? '. ' + L.unknown + ' more lights have no rating here, so add theirs.' : '.')));
+    s.append(el('p', 'sub', 'Counted from the picture. Cables, clamps, safety cables and power are not on it.'));
+    return { node: s, text: look.name + '\n' + L.sets.map(function (g) { return '\n' + g.n + '\n' + g.rows.map(function (r) { return r.q + ' x ' + r.n + (r.kind ? ' (' + r.kind.toLowerCase() + ')' : '') + (r.x ? ', ' + r.x : ''); }).join('\n'); }).join('\n'),
+      csv: 'How many,What,Kind,Size or lens,Section\r\n' + L.sets.map(function (g) { return g.rows.map(function (r) { return [r.q, r.n, r.kind, r.x, g.n].map(function (c) { c = String(c); if (/^[=+\-@]/.test(c)) c = "'" + c; return '"' + c.replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n'); }).join('\r\n') };
+  }
+  function colorName(c) { var p = rgb(c).split(','), b = null, d0 = 1e9; COLORS.forEach(function (q) { var o = rgb(q[1]).split(','), d = 0; for (var i = 0; i < 3; i++) d += Math.pow(p[i] - o[i], 2); if (d < d0) { d0 = d; b = q[0]; } }); return b; }
+  function aimText(it) {
+    if (GEAR[it.t]) return ''; if (it.t === 'house') return 'Seats'; if (it.face) return 'The crowd'; if (it.t === 'up') return 'Up the wall'; if (it.land === 'air') return 'Air'; if (it.land === 'wall') return 'Wall'; if (!look.stage) return 'Stage';
+    var a = aim(it, null), p = onStage(a.ex, a.ey), best = null, d0 = 130;
+    look.items.forEach(function (o) { if (!GEAR[o.t] || floats(o.t) || GEAR[o.t].l || o.on || /^(gstand|wedge|chairs|riser|drape)$/.test(o.t)) return; var d = Math.abs(o.x - p.x) / perCm(p.y); if (GEAR[o.t].who) d *= 0.5; if (d < d0) { d0 = d; best = o; } });
+    return best ? best.label || ROLE[best.pose] || NAMES[best.t] : 'Stage, ' + side(across(p.x, p.y)).toLowerCase();
+  }
+  function plotLights() {
+    var tr = look.items.filter(function (i) { return i.t === 'truss'; }).sort(function (a, b) { return a.y1 - b.y1; }), rank = function (i) { return i.on ? tr.findIndex(function (t) { return t.id === i.on; }) : i.t === 'house' ? 900 : i.t === 'up' || i.floor || GEAR[i.t] && !floats(i.t) ? 800 : 700; };
+    var L = look.items.filter(function (i) { return i.lvl != null && !(GEAR[i.t] && GEAR[i.t].v); }).sort(function (a, b) { return rank(a) - rank(b) || (a.t === 'house' ? Math.round((a.y - b.y) / 25) : 0) || a.x - b.x; });
+    return { tr: tr, L: L };
+  }
+  function plotSheet() {
+    var P = plotLights(), L = P.L, st = look.stage, s = el('div', 'sheet plot'), sc = sceneNow(), art = el('div', 'art'), rows = [], i, NS = 'http://www.w3.org/2000/svg';
+    s.append(el('div', 'phead', [el('h1', '', look.name), el('p', 'sub', 'Light plot' + (sc ? ', "' + sc.name + '" scene' : '') + ', ' + today() + '. Left and right are as you face the stage.')]));
+    // the photo with a number on every light, room lights up enough to see it
+    var hold = look.room, hf = fade, c = newCanvas(1700, 1700 * look.h / look.w), g = c.getContext('2d'), k = 1700 / W; fade = null; look.room = Math.max(look.room, 0.5); compose(g, c.width, c.height, {}, null); look.room = hold; fade = hf;
+    // cropped to where the lights and the stage are, so the numbers print big enough to read
+    var x0 = W, x1 = 0, y0 = H(), y1 = 0, see = function (a, b) { x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b); };
+    L.forEach(function (it) { var b = bounds(it); see(b[0], b[1]); see(b[0] + b[2], b[1] + b[3]); }); if (st) st.q.forEach(function (q) { see(q[0], q[1]); }); if (!L.length || !st) { x0 = 0; x1 = W; y0 = 0; y1 = H(); }
+    x0 = Math.max(0, x0 - 40); x1 = Math.min(W, x1 + 40); y0 = Math.max(0, y0 - 45); y1 = Math.min(H(), y1 + 30);
+    var o = newCanvas(1500, 1500 * (y1 - y0) / (x1 - x0)), z = 1500 / (x1 - x0), R = 21, taken = []; o.getContext('2d').drawImage(c, x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k, 0, 0, o.width, o.height); c = o; g = c.getContext('2d');
+    L.forEach(function (it, n) {
+      var b = bounds(it), up = it.on || it.t === 'house' || floats(it.t), x = clamp((b[0] + b[2] / 2 - x0) * z, R, 1500 - R), y = clamp((up ? b[1] : b[1] + b[3] / 2) * z - y0 * z - (up ? R * 0.7 : 0), R, c.height - R), y2 = y;
+      for (var t = 1; t < 8 && taken.some(function (q) { return Math.hypot(q[0] - x, q[1] - y) < R * 1.9; }); t++) y = clamp(y2 + (t % 2 ? -1 : 1) * Math.ceil(t / 2) * R * 2, R, c.height - R); taken.push([x, y]);
+      g.fillStyle = '#fff'; g.strokeStyle = '#111'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#111'; g.font = '700 25px Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n + 1, x, y + 1);
+    });
+    var im = new Image(); im.src = c.toDataURL('image/jpeg', 0.88); im.alt = 'The stage with every light numbered'; art.append(im);
+    if (st) {                          // from above
+      var f = floor(st), fw = Math.max(f.fw / perCm(f.fy), f.bw / perCm(f.by)) / 30.48, V = 1000, D = 330, ft = V * 0.88 / fw, svg = document.createElementNS(NS, 'svg'), X = function (a) { return V / 2 + a * ft; }, Y = function (d) { return 40 + (1 - d) * D; };
+      svg.setAttribute('viewBox', '0 0 1000 440'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'The stage from above');
+      var put = function (n, a, t) { var e = document.createElementNS(NS, n); Object.keys(a).forEach(function (q) { e.setAttribute(q, a[q]); }); if (t != null) e.textContent = t; svg.append(e); };
+      put('rect', { x: X(-fw / 2), y: 40, width: fw * ft, height: D, fill: '#f6f3ec', stroke: '#111', 'stroke-width': 2 }); put('text', { x: V / 2, y: 26, 'text-anchor': 'middle', 'font-size': 23 }, 'Back of the stage'); put('text', { x: V / 2, y: 402, 'text-anchor': 'middle', 'font-size': 23 }, 'Front of the stage, ' + Math.round(fw) + ' ft wide'); put('line', { x1: V / 2, x2: V / 2, y1: 40, y2: 40 + D, stroke: '#aaa', 'stroke-dasharray': '6 6' });
+      look.items.forEach(function (o) { var q = GEAR[o.t]; if (!q || floats(o.t) || q.l || q.o || o.on || o.t === 'gstand' || !st) return; var w = Math.max(14, (q.r ? o.ww : q.w) / 30.48 * ft), d = depthOf(o), x = X(across(o.x, floorUnder(o))); put(q.who ? 'circle' : 'rect', q.who ? { cx: x, cy: Y(d), r: 9, fill: '#d8d3c6' } : { x: x - w / 2, y: Y(d) - 9, width: w, height: 18, rx: 3, fill: '#d8d3c6' }); if (w > 74) put('text', { x: x, y: Y(d) + 5, 'text-anchor': 'middle', 'font-size': 15, fill: '#666' }, NAMES[o.t]); });
+      P.tr.forEach(function (t, n) { var y = floorUnder(t), d = Y(depthOf(t)), a = X(across(Math.min(t.x1, t.x2), y)), b = X(across(Math.max(t.x1, t.x2), y)); put('line', { x1: a, x2: b, y1: d, y2: d, stroke: '#333', 'stroke-width': 9 }); put('line', { x1: a, x2: b, y1: d, y2: d, stroke: '#fff', 'stroke-width': 5 }); put('text', { x: a - 6, y: d + 6, 'text-anchor': 'end', 'font-size': 19 }, 'Truss ' + (n + 1)); });
+      var spots = [];
+      L.forEach(function (it, n) {
+        if (it.t === 'house') return; var y = floorUnder(it), x = clamp(X(across(it.x, y)), 14, 986), d = Y(depthOf(it)), m = !GEAR[it.t] && it.land === 'floor' && !it.face ? aim(it, null) : null;
+        if (m) { var e = onStage(m.ex, m.ey), ed = (f.fy - e.y) / (f.fy - f.by || 1); put('line', { x1: x, y1: d, x2: X(across(e.x, e.y)), y2: Y(ed), stroke: '#999', 'stroke-width': 1.5 }); put('circle', { cx: X(across(e.x, e.y)), cy: Y(ed), r: 4, fill: '#999' }); }
+        spots.push([x, d, n + 1, it]);
+      });
+      spots.forEach(function (q, a) { for (var t = 0; t < 5 && spots.slice(0, a).some(function (o) { return Math.hypot(o[0] - q[0], o[1] - q[1]) < 32; }); t++) q[1] += q[1] > 300 ? -34 : 34; put('circle', { cx: q[0], cy: q[1], r: 17, fill: '#fff', stroke: '#111', 'stroke-width': 2 }); put('text', { x: q[0], y: q[1] + 7, 'text-anchor': 'middle', 'font-size': 20, 'font-weight': 700 }, q[2]); });
+      if (L.some(function (q) { return q.t === 'house'; })) put('text', { x: V / 2, y: 428, 'text-anchor': 'middle', 'font-size': 19, fill: '#555' }, 'House pendants hang over the seats and are numbered on the picture.');
+      art.append(svg);
+    }
+    for (i = 0; i < L.length; i++) {
+      var it = L[i], j = i, key = function (q) { return modelOf(q) + '|' + Math.round(deg(q.spread)) + '|' + q.c; };
+      if (it.t === 'house') while (L[j + 1] && L[j + 1].t === 'house' && key(L[j + 1]) === key(it)) j++;
+      var hang = it.on ? 'Truss ' + (P.tr.findIndex(function (t) { return t.id === it.on; }) + 1) : it.t === 'house' ? 'Ceiling' : it.floor || it.t === 'up' || GEAR[it.t] && !floats(it.t) ? 'Floor' : 'Hanging', up = '', where = '';
+      if (st && it.t !== 'house') { var fy = floorUnder(it); where = side(across(it.x, fy)); if (hang !== 'Floor') up = Math.max(0, feetOf((fy - it.y) / perCm(fy))) + ' ft'; }
+      rows.push([i === j ? String(i + 1) : (i + 1) + ' to ' + (j + 1), modelOf(it) + (i === j ? '' : ' ×' + (j - i + 1)), hang, where, up, aimText(it), it.spread && !it.face ? Math.round(deg(it.spread)) + '°' : '', colorName(it.c), Math.round(live(it).lvl * 100) + '%']); i = j;
+    }
+    s.append(art); var cols = el('div', 'cols'), per = Math.ceil(rows.length / 2), head = ['#', 'Light', 'On', 'Across', 'Height', 'Points at', 'Beam', 'Color', 'Level'];
+    if (!rows.length) cols.append(el('p', '', 'No lights yet.')); else for (i = 0; i < rows.length; i += per) cols.append(table('', head, rows.slice(i, i + per)));
+    s.append(cols, el('p', 'sub fine', (st ? 'Distances are estimates from the photo, not measurements; front to back is not to scale. ' : 'Mark the stage in Stage Designer to add distances and a view from above. ') + 'Check weight, power and rigging with someone qualified before hanging anything.'));
+    return { node: s };
+  }
+  function fitPlot(s) { var z = 11; s.style.setProperty('--z', z + 'px'); while (z > 6 && s.scrollHeight > s.clientHeight + 1) { z -= 0.25; s.style.setProperty('--z', z + 'px'); } }
+  var paper = null;
+  function showPaper(kind) {
+    if (!look || mark) return; if (fade) fade = null; capture(); paper = kind === 'plot' ? plotSheet() : gearSheet(); var box = $('sd-paper-in'); box.textContent = ''; box.append(paper.node);
+    $('sd-paper-h').textContent = kind === 'plot' ? 'Light plot' : 'Gear list'; hide('sd-paper-copy', !paper.text); hide('sd-paper-csv', !paper.csv); if (!$('sd-paper').open) $('sd-paper').showModal();
+    var im = paper.node.querySelector('img'); if (im) { im.onload = function () { fitPlot(paper.node); }; fitPlot(paper.node); }
+  }
+  $('sd-list-b').onclick = function () { showPaper('list'); }; $('sd-plot-b').onclick = function () { showPaper('plot'); }; $('sd-paper-x').onclick = function () { $('sd-paper').close(); };
+  $('sd-paper-copy').onclick = function () { copyText(paper.text, this); };
+  $('sd-paper-csv').onclick = function () { download(new Blob(['\ufeff' + paper.csv], { type: 'text/csv' }), fname(' - gear list.csv')); };
+  $('sd-paper-print').onclick = function () {
+    var a = document.getElementById('sd-print') || document.body.appendChild(el('div')); a.id = 'sd-print'; a.textContent = ''; a.append(paper.node.cloneNode(true)); var was = document.title; document.title = fname(paper.csv ? ' - gear list' : ' - light plot');
+    var im = a.querySelector('img'), go = function () { window.print(); document.title = was; }; if (im && im.decode) im.decode().then(go, go); else go();
+  };
   // The demo: a church stage with a full band, a light rig and five scenes. Opened again, it picks up where you left it.
   var demoBusy = false;
   function openDemo() {
@@ -1243,21 +1477,22 @@
   }
   function showLooks() { (saveT ? saveNow() : Promise.resolve()).then(listLooks).catch(function () { $('sd-all').textContent = 'This browser is not letting the page save looks. Use design files instead.'; }).then(function () { $('sd-looks').showModal(); }); }
   $('sd-mine').onclick = showLooks; $('sd-mine2').onclick = showLooks; $('sd-looks-x').onclick = function () { $('sd-looks').close(); };
+  $('sd-own').onclick = function () { $('sd-copy').click(); };
   $('sd-copy').onclick = function () {
     if (!look) return;
-    saveNow().then(function () { look = JSON.parse(JSON.stringify(look)); look.id = uid(); delete look.demo; look.name = (look.name + ' copy').slice(0, 60); $('sd-name').value = look.name; undo = []; redo = []; before = snap(); refresh(); return saveNow(); }).then(function () { say('This is a new copy. The first look is still in My looks.'); });
+    saveNow().then(function () { look = JSON.parse(JSON.stringify(look)); look.id = uid(); delete look.demo; look.name = (look.name + ' copy').slice(0, 60); $('sd-name').value = look.name; delete look.shared; undo = []; redo = []; before = snap(); refresh(); fit(); return saveNow(); }).then(function () { say('This is a new copy. The first one is still in My looks.'); });
   };
 
   // drop a photo or a design file anywhere on the page
   document.addEventListener('dragover', function (e) { e.preventDefault(); });
-  document.addEventListener('drop', function (e) { e.preventDefault(); var f = e.dataTransfer.files[0]; if (f) /\.json$/i.test(f.name) ? openFile(f) : newFromFile(f); });
+  document.addEventListener('drop', function (e) { e.preventDefault(); var f = e.dataTransfer.files[0]; if (f) /\.(json|stagelook)$/i.test(f.name) ? openFile(f) : newFromFile(f); });
 
   function demo2(d, t) { d.t = t; return d; }
   // little pictures on the parts tray, drawn with the real parts
   document.querySelectorAll('[data-add] canvas').forEach(function (c) {
     var g = c.getContext('2d'), t = c.parentNode.getAttribute('data-add'), k = c.width / 120;
     if (GEAR[t]) { var q = GEAR[t], z = Math.min(104 / q.w, 82 / q.h); g.scale(k, k); g.translate(60 - (q.x || 0) * z, 86); g.scale(z, z); q.d(g, q.c);
-      var demo = { ww: 160, hh: t === 'tv' ? 70 : t === 'screen' ? 100 : t === 'strings' ? 60 : 90, c: q.c || '#3d9bff', lvl: 1, show: q.show, size: 1 / CM, x: 0, y: 0 }; if (t === 'tv') demo.ww = 124;
+      var demo = { ww: 160, hh: t === 'tv' ? 70 : t === 'screen' ? 100 : t === 'strings' ? 60 : 90, c: q.c || '#3d9bff', lvl: 1, show: q.show, size: 1 / CM, x: 0, y: 0 }; if (t === 'tv') demo.ww = 124; if (t === 'xcross') { demo.ww = 100; demo.hh = 150; }
       if (q.v) { g.translate(0, -(q.up || 0)); window.StageGear.wallFace(g, demo); }
       if (q.glow) { q.glow(g, demo); g.globalCompositeOperation = 'lighter'; light(demo2(demo, t), newCanvas(1, 1).getContext('2d'), g, null); }
       return; }
@@ -1267,8 +1502,14 @@
 
   // pick up where you left off
   var lastId = null; try { lastId = localStorage.getItem('sd-last'); } catch (e) {}
+  var wantLook = (/^#look=([A-Za-z0-9_-]{16})$/.exec(location.hash) || [])[1];
+  if (wantLook) { history.replaceState(null, '', location.pathname); lastId = null; openShared(wantLook); }
+  window.addEventListener('hashchange', function () { var m = /^#look=([A-Za-z0-9_-]{16})$/.exec(location.hash); if (m) { history.replaceState(null, '', location.pathname); openShared(m[1]); } });
+  // forget videos no saved look uses any more
+  tx('looks', 'readonly', function (q) { return q.getAll(); }).then(function (all) { var used = {}; all.forEach(function (l) { vidsUsed(l).forEach(function (v) { used['v' + v] = 1; }); }); return tx('photos', 'readonly', function (q) { return q.getAllKeys(); }).then(function (keys) { var old = keys.filter(function (k) { return /^v/.test(k) && !used[k]; }); if (old.length && !Object.keys(films).length) return tx('photos', 'readwrite', function (q) { old.forEach(function (k) { q.delete(k); }); }); }); }).catch(function () {});
+  if (window.stageApp && window.stageApp.onOpen) window.stageApp.onOpen(function (name, text) { openFile(new File([text], name)); });
   var wantDemo = location.hash === '#demo';
   if (wantDemo) { history.replaceState(null, '', location.pathname); openDemo(); if (!lastId) $('sd-empty').hidden = false; }
-  else $('sd-empty').hidden = !!lastId;
+  else $('sd-empty').hidden = !!lastId || !!wantLook;
   if (lastId && !wantDemo) openLook(lastId).catch(function () { $('sd-empty').hidden = false; });
 })();

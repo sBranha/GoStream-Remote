@@ -107,3 +107,25 @@ dialog#sd-looks::backdrop{background:rgba(5,7,10,.72)}
 @media (min-width:901px){.sd-grid:not(.marking){grid-template-columns:188px minmax(0,1fr) 292px}.sd-parts{padding-right:4px}}
 @media (max-width:900px){.sd-parts{overflow-x:auto}#sd-scene-edit{flex-wrap:nowrap}#sd-scene-edit label span{display:none}#sd-scene-name{flex:1 1 80px}#sd-scene-edit .sd-b{padding:0 10px;font-size:13px}.sd-zoom button{min-width:36px;padding:0 8px;font-size:12px}}
 .sd-scenebar{grid-template-columns:minmax(0,1fr)}#sd-scene-name{width:80px}
+
+#sd-pose,#sd-fix,#sd-label{height:40px;font:600 14px Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 10px;width:100%;min-width:0}#sd-label::placeholder{color:var(--muted);font-weight:500}
+#sd-pose:focus-visible,#sd-fix:focus-visible,#sd-label:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
+.sd-who{display:grid;gap:14px}.sd-minis{display:flex;flex-wrap:wrap;gap:7px}.sd-minis .sd-sw{width:30px;height:30px}
+.sd-any{background:conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red)}.sd-any input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.sd-any:focus-within{outline:2px solid var(--amber);outline-offset:2px}
+#sd-spread:disabled{opacity:.4;cursor:default}
+.sd-shared{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:12px}.sd-shared p{margin:0}
+.sd-viewing .sd-tray,.sd-viewing .sd-panel,.sd-viewing #sd-undo,.sd-viewing #sd-redo,.sd-viewing #sd-share-b,.sd-viewing #sd-scene-add,.sd-viewing #sd-scene-edit,.sd-viewing #sd-scene-hint{display:none!important}
+.sd-viewing .sd-grid{grid-template-columns:minmax(0,1fr)!important}.sd-viewing #sd-name{pointer-events:none;border-color:transparent}
+.sd-dlg{width:min(560px,calc(100vw - 24px));max-height:92vh;padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--ink);color-scheme:dark}.sd-dlg::backdrop{background:rgba(5,7,10,.72)}
+.sd-dlg h2{font-size:22px;margin:0 auto 0 0}.sd-dlg>p{color:#C3C9D1}.sd-dlg>.sd-row{margin-bottom:14px}#sd-share-url{flex:1 1 220px;min-width:0;height:40px;font:500 14px Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:0 10px}
+#sd-paper{width:min(1080px,calc(100vw - 24px))}#sd-paper-in{overflow:auto;background:#5a616c;padding:14px;border-radius:10px}
+.sheet{background:#fff;color:#111;font:13px/1.4 Arial,Helvetica,sans-serif;color-scheme:light}.sheet h1{font-size:22px;margin:0;color:#111;letter-spacing:0;max-width:none}.sheet h2{font-size:15px;margin:18px 0 4px;color:#111}.sheet p{margin:4px 0;font-size:inherit;line-height:inherit;max-width:none}.sheet h2+table{margin-bottom:10px}.sheet .sub{color:#555}
+.sheet table{border-collapse:collapse;width:100%;margin:0;font:inherit}.sheet th{text-align:left;border:0;border-bottom:1.5px solid #111;padding:3px 6px;color:#111;font-weight:700;background:none}.sheet td{border:0;border-bottom:1px solid #ccc;padding:3px 6px;color:#111;vertical-align:top}
+.sheet.list{max-width:720px;margin:0 auto;padding:28px}.sheet.list th:first-child,.sheet.list td:first-child{width:80px}.sheet.list th:last-child,.sheet.list td:last-child{width:130px}
+.sheet.plot{width:998px;height:758px;margin:0 auto;padding:10px;overflow:hidden;box-sizing:border-box;font-size:var(--z,11px);line-height:1.25;display:flex;flex-direction:column;gap:8px}
+.sheet.plot .phead{display:flex;align-items:baseline;gap:14px}.sheet.plot h1{font-size:19px;white-space:nowrap}.sheet.plot .phead .sub{font-size:12px}.sheet.plot .art{display:flex;gap:12px;align-items:flex-start;flex:none}.sheet.plot .art>*{flex:1 1 0;min-width:0;width:0;max-height:330px;object-fit:contain;object-position:left top}.sheet.plot svg text{font-family:Arial,Helvetica,sans-serif}
+.sheet.plot .cols{display:flex;gap:16px;align-items:flex-start}.sheet.plot .cols table{flex:1 1 0}.sheet.plot th,.sheet.plot td{padding:1.5px 4px}.sheet.plot td:not(:nth-child(2)):not(:nth-child(6)){white-space:nowrap}.sheet.plot .fine{margin:auto 0 0;font-size:9.5px}
+#sd-print{display:none}
+@page{margin:.4in}@page plot{size:11in 8.5in;margin:.3in}
+@media print{body>*{display:none!important}body{background:#fff!important}body>#sd-print{display:block!important}#sd-print .sheet.list{max-width:none;padding:0}#sd-print .sheet.plot{page:plot;break-inside:avoid;padding:0}#sd-print *{-webkit-print-color-adjust:exact;print-color-adjust:exact}#sd-print tr{break-inside:avoid}}
+@media (max-width:900px){.sd-viewing .sd-bar{gap:6px}.sd-minis .sd-sw{width:38px;height:38px}}

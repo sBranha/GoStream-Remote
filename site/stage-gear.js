@@ -133,7 +133,8 @@
   function wall(g, c, it) { var w = it ? it.ww : 160, h = it ? it.hh : 90; rect(g, '#2b2e35', -w / 2 - 4, -h - 4, w + 8, h + 8); rect(g, '#08090b', -w / 2, -h, w, h); }
   function wallFace(g, it, img) {
     var w = it.ww, h = it.hh, c = it.c, i, q; g.save(); g.beginPath(); g.rect(-w / 2, -h, w, h); g.clip(); g.translate(0, -h);
-    if (it.show === 'pic' && img && it.fit === 'stretch') g.drawImage(img, -w / 2, 0, w, h);
+    if (it.show === 'video') { rect(g, '#050607', -w / 2, 0, w, h); if (img) { var vw = img.videoWidth || img.naturalWidth, vh = img.videoHeight || img.naturalHeight, vk = Math.max(w / vw, h / vh); if (it.fit === 'stretch') g.drawImage(img, -w / 2, 0, w, h); else g.drawImage(img, -vw * vk / 2, (h - vh * vk) / 2, vw * vk, vh * vk); } }
+    else if (it.show === 'pic' && img && it.fit === 'stretch') g.drawImage(img, -w / 2, 0, w, h);
     else if (it.show === 'pic' && img) { var k = Math.max(w / img.naturalWidth, h / img.naturalHeight); g.drawImage(img, -img.naturalWidth * k / 2, (h - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k); }
     else if (it.show === 'rays') {
       rect(g, shade(c, 0.22), -w / 2, 0, w, h);
@@ -335,6 +336,57 @@
     for (var i = 0; i < 20; i++) { var x = -54 + i * 5.7; if (v.c > -0.2) { v.line(0.6, '#0d0e10', [[x, 85, 24], [x, 93, 4]]); v.at(x, 87 + i * 7 % 5, 18 - (i * 7 % 5) * 2, function () { rect(g, '#d3d6dc', -1.2, -0.7, 2.4, 1.5); }); v.at(x, 98, -8, function () { oval(g, ['#f0a020', '#3d9bff', '#2fbf5b'][i % 3], 0, 0, 1, 0.8); }); } }
     v.poly('#17181c', [[-30, 104, -22], [30, 104, -22], [28, 122, -28], [-28, 122, -28]], '#5a5f69');
   }
+  /* ----- people: joints in 3D, so arms, guitars and mics turn with the body ----- */
+  function human(w) {
+    var B0 = w ? { knee: 45, hip: 85, waist: 101, sh: 133, neck: 139, head: 151, hw: 15.5, ww: 11, pw: 15, r: 7.4 } : { knee: 48, hip: 90, waist: 106, sh: 143, neck: 150, head: 162, hw: 20.5, ww: 15.5, pw: 15, r: 8.2 };
+    return function (g, c, it, v) {
+      var skin = it.skin || '#c99a78', hair = it.hair || (w ? '#4a2f1f' : '#2f241d'), low = it.c2 || '#2f3542', dress = w && it.wear === 'dress', jacket = it.wear === 'jacket', pose = it.pose || 'stand', L = [], drop = pose === 'drums' ? B0.hip - 52 : 0, B = drop ? Object.assign({}, B0, { hip: 52, waist: B0.waist - drop, sh: B0.sh - drop, neck: B0.neck - drop, head: B0.head - drop }) : B0, S = B.sh - 4, arm = w ? 6 : 7.4;
+      function wide(a, d) { return Math.hypot(a * v.c, d * v.s); }
+      function limb(w1, col, pts) { v.line(w1, col, pts); }
+      [-1, 1].forEach(function (s) {
+        if (drop) { L.push([s * 9, 20, function () { limb(w ? 9.5 : 11.5, low, [[s * 8, 50, 0], [s * 14, 49, 36], [s * 15, 8, 40]]); limb(5.5, '#1c1d21', [[s * 15, 3, 38], [s * 16, 2.4, 50]]); }]); return; }
+        L.push([s * 6, 0, function () { limb(dress ? 6.5 : w ? 9.5 : 11.5, dress ? skin : low, [[s * 7, B.hip, 0], [s * 7.6, B.knee, 1], [s * 8.4, 8, -1]]); limb(5.5, '#1c1d21', [[s * 8.4, 3, -3], [s * 9.4, 2.4, 9]]); }]);
+      });
+      var hold = { stand: [[25, S - 27, 0], [23, S - 52, 5], [25, S - 27, 0], [23, S - 52, 5]], sing: [[-25, S - 24, 6], [-22, S - 46, 14], [23, S - 24, 12], [5, B.head - 9, 17]], raise: [[-31, S + 6, 2], [-26, S + 36, 4], [31, S + 6, 2], [26, S + 36, 4]],
+        acoustic: [[-27, S - 23, 5], [-8, B.waist - 2, 20], [29, S - 24, 8], [40, S - 14, 17]], electric: [[-27, S - 23, 5], [-8, B.waist - 4, 17], [29, S - 24, 8], [40, S - 15, 15]], drums: [[-29, S - 22, 10], [-20, S - 24, 34], [29, S - 22, 10], [20, S - 18, 34]], keys: [[-22, S - 25, 8], [-17, 97, 33], [22, S - 25, 8], [17, 97, 33]] }[pose];
+      if (pose === 'stand') hold = [[-25, S - 27, 0], [-23, S - 52, 5], hold[2], hold[3]];
+      [[-1, hold[0], hold[1]], [1, hold[2], hold[3]]].forEach(function (a) {
+        var sh = [a[0] * (B.hw - 2.5), S, 0], half = [(sh[0] + a[1][0]) / 2, (sh[1] + a[1][1]) / 2, (sh[2] + a[1][2]) / 2], sleeve = jacket || pose === 'keys' && !w;
+        L.push([(a[1][0] + a[2][0]) / 2, Math.max(a[1][2], a[2][2]) + 1, function () { limb(arm - 1, sleeve ? shade(c, 0.85) : skin, [sh, a[1], a[2]]); limb(arm + 1.6, shade(c, 0.85), sleeve ? [sh, a[1]] : [sh, half]); v.at(a[2][0], a[2][1], a[2][2], function () { oval(g, skin, 0, 0, 3.5, 4.2); }); }]);
+      });
+      L.push([0, 0, function () {
+        var a = wide(B.hw, 10), b = wide(B.ww, 8.5), p = wide(B.pw, 9.5), hem = dress && !drop ? B.knee + 4 : B.hip - 4, f = dress ? wide(B.pw + 9, 17) : p, n = wide(4.6, 4.6);
+        rect(g, shade(skin, 0.86), -n, -B.neck - 6, 2 * n, 11);
+        curve(g, [-n - 1, -B.neck, -a * 0.6, -B.neck + 1, -a, -B.sh - 1, -a, -B.sh + 5, -a * 0.98, -B.sh + 18, -b, -B.waist - 8, -b, -B.waist, -b, -B.waist + 6, -p, -B.hip - 6, -f, -hem, -f * 0.4, -hem + 2, f * 0.4, -hem + 2, f, -hem, p, -B.hip - 6, b, -B.waist + 6, b, -B.waist, b, -B.waist - 8, a * 0.98, -B.sh + 18, a, -B.sh + 5, a, -B.sh - 1, a * 0.6, -B.neck + 1, n + 1, -B.neck, n * 0.5, -B.neck + 4, -n * 0.5, -B.neck + 4, -n - 1, -B.neck]);
+        g.fillStyle = across(g, -a, a, c); g.fill();
+        if (jacket && v.c > 0.15) { v.front(7, function () { poly(g, '#e9e6de', [-4.5, -B.neck + 2, 4.5, -B.neck + 2, 2.6, -B.waist - 2, -2.6, -B.waist - 2]); }); }
+        if (!dress) { g.strokeStyle = shade(c, 0.5); g.lineWidth = 0.8; g.beginPath(); g.moveTo(-p, -hem + 0.5); g.lineTo(p, -hem + 0.5); g.stroke(); }
+      }]);
+      L.push([0, 0.5, function () {
+        v.at(0, B.head, 1.5, function () {
+          var rx = wide(B.r, B.r * 1.12), ry = B.r * 1.3, long = w;
+          if (long && v.c > -0.2) { curve(g, [-rx - 2.4, -2, -rx - 4, 10, -rx - 2.5, 20, -rx + 2, 21, 0, 23, 0, 23, rx - 2, 21, rx + 2.5, 20, rx + 4, 10, rx + 2.4, -2, rx + 2, -14, -rx - 2, -14, -rx - 2.4, -2]); g.fillStyle = shade(hair, 0.8); g.fill(); rect(g, shade(skin, 0.86), -4.2, 6, 8.4, 9); }
+          oval(g, skin, 0, 0, rx, ry);
+          g.beginPath(); g.ellipse(-v.s * 1.8, -ry * 0.28, rx + 1.1, ry * 0.86, 0, Math.PI * 0.97, Math.PI * 2.03); if (v.c > -0.3) g.quadraticCurveTo(v.s * 4 + 2, -ry * 0.62, v.s * 5, -ry * 0.55), g.quadraticCurveTo(-3, -ry * 0.72, -rx - 1, -ry * 0.2); g.closePath(); g.fillStyle = hair; g.fill();
+          if (v.c < 0.35) { oval(g, hair, -v.s * 3, -ry * 0.12, rx * (v.c < -0.3 ? 1.06 : 0.72), ry * 0.92); if (long) { curve(g, [-rx - 1.6 - v.s * 2, -2, -rx - 3, 12, -rx - 1, 22, 0, 23, rx + 1, 22, rx + 3 - v.s * 4, 12, rx + 1.4 - v.s * 4, -2, 0, -8, 0, -8, -rx - 1.6 - v.s * 2, -2]); g.fillStyle = shade(hair, 0.92); g.fill(); } }
+          if (v.c > 0.2) { var e = B.r * 0.4; [-e, e].forEach(function (x) { oval(g, '#2b2320', x * v.c + v.s * B.r * 0.85, -0.6, 0.75 * v.c + 0.15, 0.95); }); line(g, 0.6, shade(skin, 0.6), [v.s * B.r * 0.85 - 2 * v.c, 4.6, v.s * B.r * 0.85 + 2 * v.c, 4.6]); }
+        });
+      }]);
+      if (drop) { v.at(0, 0, 0, function () { rect(g, '#2a2c31', -2, -44, 4, 44); oval(g, '#17181b', 0, -46, 16, 5); }); [-1, 1].forEach(function (s) { L.push([s * 14, 40, function () { v.line(1.5, '#d8b98a', [[s * 20, S - 21, 32], [s * 7, S - 23, 66]]); }]); }); }
+      if (pose === 'sing') L.push([5, 19, function () { var q = v.p(5, B.head - 9, 17), t = v.p(1.5, B.head - 4, 11.5); mic(g, q[0], q[1], Math.atan2(t[0] - q[0], -(t[1] - q[1]))); }]);
+      if (pose === 'acoustic' || pose === 'electric') L.push([0, 14, function () {
+        v.line(1.8, '#1c1d21', [[-15, B.waist - 2, 8], [-B.hw + 5, S - 4, 9], [-6, S + 5, 3]]); v.line(1.8, '#1c1d21', [[-B.hw + 6, S - 2, 9], [16, B.waist + 6, 11]]);
+        v.front(pose === 'acoustic' ? 14 : 12, function () { g.translate(-24, -B.waist + 12); g.rotate(1.2); g.scale(0.96, 0.96); if (v.c < 0) { g.globalAlpha = 0; } pose === 'acoustic' ? acoustic(g, it.c3 || '#c98a4b') : electric(g, it.c3 || '#b3202a'); });
+      }]);
+      var legs = L.splice(0, 2); L.sort(function (p, q) { return v.near(p[0], p[1]) - v.near(q[0], q[1]); }); if (v.near(legs[0][0], 0) > v.near(legs[1][0], 0)) legs.reverse(); L = legs.concat(L); L.forEach(function (q) { q[2](); });
+    };
+  }
+
+  // a cross outlined in LED strip
+  function ledCross(it) { var w = (it ? it.ww : 100) / 2, h = it ? it.hh : 150, a = Math.min(w * 0.3, h * 0.12), y = -h * 0.72; return [-a, 0, -a, y + a, -w, y + a, -w, y - a, -a, y - a, -a, -h, a, -h, a, y - a, w, y - a, w, y + a, a, y + a, a, 0, -a, 0]; }
+  function xcross(g, c, it) { line(g, 4.6, '#1f2126', ledCross(it)); line(g, 2.4, '#8b919c', ledCross(it)); }
+  function xcrossGlow(g, it) { g.globalAlpha = it.lvl; line(g, 3.2, it.c, ledCross(it)); line(g, 1.2, shade(it.c, 1.75), ledCross(it)); g.globalAlpha = 1; }
+
   function hung(top, bottom) { return function (g) { line(g, 2.6, METAL, [0, -top, 0, -bottom]); }; }
   function pulpit3(g, c, it, v) {
     var dk = shade3(c, 0.75); v.box(62, 52, 0, 5, dk); v.box(52, 42, 5, 104, c, function () { rect(g, across(g, -26, 26, c), -26, -104, 52, 99); g.strokeStyle = shade(c, 0.5); g.lineWidth = 1; g.strokeRect(-18, -94, 36, 78); });
@@ -372,7 +424,7 @@
       music: { tray: 'band', n: 'Music stand', p: 'music stands', w: 58, h: 137, d: musicStand },
       stool: { tray: 'band', n: 'Stool', p: 'stools', w: 42, h: 79, d: stool, c: '#a06a3c' },
       pulpit: { tray: 'stage', n: 'Pulpit', p: 'pulpits', w: 68, h: 118, d: pulpit, c: '#7a4a28' },
-      person: { tray: 'stage', n: 'Person', p: 'people', w: 56, h: 174, d: person, c: '#5f7f9f' },
+      person: { old: 1, tray: 'stage', n: 'Person', p: 'people', w: 56, h: 174, d: person, c: '#5f7f9f' },
       cross: { tray: 'stage', n: 'Cross', p: 'crosses', w: 112, h: 221, d: cross, c: '#a06a3c' },
       plant: { tray: 'stage', n: 'Plant', p: 'plants', w: 84, h: 140, d: plant },
       screen: { tray: 'av', n: 'Projector screen', p: 'projector screens', w: 160, h: 100, d: screen, c: '#3d9bff', f: 1, r: [400, 225], v: 1, l: 1, z: -1, show: 'hills' },
@@ -394,6 +446,9 @@
       tower: { tray: 'stage', n: 'Truss tower', p: 'truss towers', w: 90, h: 304, d: tower },
       barricade: { o: 1, tray: 'stage', n: 'Crowd barrier', p: 'crowd barriers', w: 130, h: 112, d: barricade },
       hazer: { tray: 'stage', n: 'Haze machine', p: 'haze machines', w: 60, h: 40, d: hazer },
+      man: { tray: 'stage', n: 'Man', p: 'men', w: 58, h: 174, c: '#3f5f8f', who: 1, d: function (g, c) { human(false)(g, c, {}, turned(g, 0, 0.18)); } },
+      woman: { tray: 'stage', n: 'Woman', p: 'women', w: 50, h: 163, c: '#8f3f5f', who: 1, d: function (g, c) { human(true)(g, c, {}, turned(g, 0, 0.18)); } },
+      xcross: { tray: 'lights', n: 'LED cross', p: 'LED crosses', w: 104, h: 152, d: xcross, glow: xcrossGlow, halo: function (it) { var q = ledCross(it), o = []; for (var i = 0; i < q.length - 2; i += 2) o.push([(q[i] + q[i + 2]) / 2, (q[i + 1] + q[i + 3]) / 2, 34]); return o; }, c: '#f4f1e8', f: 1, l: 1, r: [100, 150], z: -1 },
       bar: { tray: 'lights', n: 'LED bar', p: 'LED bars', w: 102, h: 16, d: bar, glow: barGlow, halo: function () { return [[-30, -6, 46], [0, -6, 50], [30, -6, 46]]; }, c: '#a35cff', f: 1, clip: 1, l: 1, dp: 0.5 },
       tube: { tray: 'lights', n: 'LED tube', p: 'LED tubes', w: 10, h: 122, d: tube, glow: tubeGlow, halo: function () { return [[0, -100, 44], [0, -62, 50], [0, -24, 44]]; }, c: '#ff4fa3', l: 1 },
       blinder: { tray: 'lights', n: 'Blinder', p: 'blinders', w: 48, h: 52, d: blinder, glow: blinderGlow, halo: mid(150, 46), c: '#ffc27a', f: 1, clip: 1, l: 1, dp: 0.5 },
@@ -411,7 +466,7 @@
     gstand: [stand3, 24], boom: [boom3, 30], drums: [drums3, 130], keys: [keys3, 40], piano: [piano3, 250], amp: [boxy(60, 27, 0, 52, '#2b2d33', amp, vents(-22, -44, 44, 4)), 27], cajon: [boxy(32, 30, 0, 48, 1, cajon, function (g) { oval(g, '#17110c', 0, -26, 6, 6); }), 30], congas: [congas3, 34], music: [music3, 20],
     wedge: [wedge3, 46], pa: [pa3, 60], sub: [boxy(68, 66, 0, 60, '#1f2126', sub, vents(-14, -40, 28, 4)), 66], array: [boxy(100, 50, 0, 254, '#1f2126', array, null, hung(290, 254)), 50], desk: [desk3, 70], projector: [boxy(44, 34, 3, 20, '#c9c6bf', projector, null, hung(46, 20)), 34], hazer: [boxy(48, 30, 3, 31, '#2b2e34', hazer), 30],
     wall: [flat3(wall, 14, '#23252b'), 14], screen: [flat3(screen, 6, '#2b2d33'), 6], tv: [flat3(tv, 7, '#1b1c20'), 7], drape: [flat3(drape, 10, '#2b2d33'), 10],
-    pulpit: [pulpit3, 54], riser: [function (g, c, it, v) { v.box(it.ww, Math.min(it.ww, 244), 0, it.hh, c); }, 200], person: [person3, 30], cross: [cross3, 40], chairs: [chairs3, 50], barricade: [flat3(barricade, 6, '#8b919c'), 40], lectern: [flat3(lectern, 0, '#8b919c'), 30]
+    pulpit: [pulpit3, 54], man: [human(false), 24], woman: [human(true), 22], riser: [function (g, c, it, v) { v.box(it.ww, Math.min(it.ww, 244), 0, it.hh, c); }, 200], person: [person3, 30], cross: [cross3, 40], chairs: [chairs3, 50], barricade: [flat3(barricade, 6, '#8b919c'), 40], lectern: [flat3(lectern, 0, '#8b919c'), 30]
   };
   Object.keys(D3).forEach(function (k) { K[k].d3 = D3[k][0]; K[k].deep = D3[k][1]; }); K.wall.v3 = 14; K.screen.v3 = 6; K.tv.v3 = 7;
 })();

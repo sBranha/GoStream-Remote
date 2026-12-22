@@ -1,0 +1,1 @@
+{ "name": "tech-booth-apps-site", "private": true, "type": "commonjs", "dependencies": { "@vercel/blob": "^2.0.0" } }

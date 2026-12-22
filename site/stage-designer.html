@@ -41,8 +41,12 @@
       <button class="sd-b" type="button" id="sd-redo">Redo</button>
       <button class="sd-b" type="button" id="sd-move" aria-pressed="false">Move the movers</button>
       <button class="sd-b" type="button" id="sd-mine">My looks</button>
+      <button class="sd-b" type="button" id="sd-list-b">Gear list</button>
+      <button class="sd-b" type="button" id="sd-plot-b">Light plot</button>
+      <button class="sd-b" type="button" id="sd-share-b">Share</button>
       <button class="sd-b main" type="button" id="sd-png">Save picture</button>
     </div>
+    <div class="sd-shared" id="sd-shared" hidden><p>Someone shared this look with you. Tap the scenes to see each one.</p><button class="sd-b" type="button" id="sd-own">Make my own copy to change</button></div>
     <div class="sd-grid" id="sd-grid">
       <div class="sd-tray" id="sd-trays">
       <div class="sd-seg sd-tabs" role="group" aria-label="What to add"><button type="button" data-tray="sd-lights" aria-pressed="true">Lights</button><button type="button" data-tray="sd-av" aria-pressed="false">Sound, video</button><button type="button" data-tray="sd-band" aria-pressed="false">Band</button><button type="button" data-tray="sd-stage" aria-pressed="false">Stage</button></div>
@@ -78,22 +82,26 @@
         <div class="sd-box" id="sd-tip"><h2>Build your stage</h2><p>Drag lights or stage gear onto the photo. Tap anything on the photo to change it.</p></div>
         <div class="sd-box" id="sd-one" hidden>
           <h2 id="sd-kind"></h2><p id="sd-hint"></p>
-          <div class="sd-f" id="sd-c-color"><span>Color</span><div id="sd-sws" role="group" aria-label="Color"><label class="sd-sw" id="sd-custom" title="Any color"><input type="color" id="sd-pick" aria-label="Any color"></label></div></div>
+          <div class="sd-f" id="sd-c-color"><span id="sd-color-n">Color</span><div id="sd-sws" role="group" aria-label="Color"><label class="sd-sw" id="sd-custom" title="Any color"><input type="color" id="sd-pick" aria-label="Any color"></label></div></div>
+          <div class="sd-who" id="sd-c-who"><label class="sd-f"><span>Doing</span><select id="sd-pose"><option value="stand">Standing</option><option value="sing">Singing or speaking</option><option value="raise">Hands raised</option><option value="acoustic">Playing acoustic guitar</option><option value="electric">Playing electric guitar</option><option value="keys">Playing keyboard</option><option value="drums">Sitting at the drums</option></select></label><div class="sd-f"><span>Wearing</span><div class="sd-seg" data-k="wear" role="group" aria-label="Wearing"><button type="button" data-v="shirt">Shirt</button><button type="button" data-v="jacket">Jacket</button><button type="button" data-v="dress">Dress</button></div></div></div>
+          <label class="sd-f" id="sd-c-fix"><span>Which light is it?</span><select id="sd-fix"></select></label>
           <div class="sd-f" id="sd-c-yaw"><label class="sd-f"><span>Turn <output id="sd-yaw-v"></output></span><input type="range" id="sd-yaw" min="-180" max="180" step="5"></label><div class="sd-seg" data-k="yaw" role="group" aria-label="Turn"><button type="button" data-v="0">Front</button><button type="button" data-v="45">Angled</button><button type="button" data-v="90">Sideways</button><button type="button" data-v="180">Back</button></div></div>
           <div class="sd-f" id="sd-c-dims"><span>Real size in feet</span><div class="sd-dims"><label>Wide <input type="number" id="sd-ww" min="1" max="98" step="0.5" inputmode="decimal"></label><label>High <input type="number" id="sd-hh" min="0.5" max="49" step="0.5" inputmode="decimal"></label></div></div>
-          <div class="sd-f" id="sd-c-show"><span>On the screen</span><div class="sd-seg" data-k="show" role="group" aria-label="On the screen"><button type="button" data-v="glow">Color</button><button type="button" data-v="rays">Rays</button><button type="button" data-v="hills">Hills</button><button type="button" data-v="pic">Picture</button></div>
+          <div class="sd-f" id="sd-c-show"><span>On the screen</span><div class="sd-seg" data-k="show" role="group" aria-label="On the screen"><button type="button" data-v="glow">Color</button><button type="button" data-v="rays">Rays</button><button type="button" data-v="hills">Hills</button><button type="button" data-v="pic">Picture</button><button type="button" data-v="video">Video</button></div>
             <label class="sd-b" id="sd-c-pic">Choose a picture<input type="file" id="sd-wallpic" accept="image/*"></label>
+            <label class="sd-b" id="sd-c-vid">Choose a video<input type="file" id="sd-wallvid" accept="video/*"></label><button class="sd-b" type="button" id="sd-vplay">Pause videos</button>
             <div class="sd-seg" data-k="fit" id="sd-c-fit" role="group" aria-label="How the picture fits"><button type="button" data-v="fill">Fill and crop</button><button type="button" data-v="stretch">Stretch to fit</button></div></div>
           <label class="sd-f" id="sd-c-lvl"><span>Brightness <output id="sd-lvl-v"></output></span><input type="range" id="sd-lvl" min="0" max="100"></label>
           <label class="sd-f" id="sd-c-grp"><span>Linked with</span><select id="sd-grp"></select></label>
-          <label class="sd-f" id="sd-c-spread"><span>Beam width <output id="sd-spread-v"></output></span><input type="range" id="sd-spread" min="3" max="80"></label>
+          <label class="sd-f" id="sd-c-spread"><span>Beam width <output id="sd-spread-v"></output></span><input type="range" id="sd-spread" min="3" max="77"></label>
           <label class="sd-f" id="sd-c-dep"><span>Front to back <output id="sd-dep-v"></output></span><input type="range" id="sd-dep" min="0" max="100"></label>
           <label class="sd-f"><span>Bigger or smaller <output id="sd-size-v"></output></span><input type="range" id="sd-size" min="3" max="300"></label>
           <label class="sd-f" id="sd-c-rot"><span>Lean <output id="sd-rot-v"></output></span><input type="range" id="sd-rot" min="-90" max="90"></label>
-          <div class="sd-f" id="sd-c-lens"><span>Lens</span><div class="sd-seg" data-k="lens" role="group" aria-label="Lens angle"><button type="button" data-v="25">25°</button><button type="button" data-v="35">35°</button><button type="button" data-v="45">45°</button><button type="button" data-v="60">60°</button></div></div>
+          <div class="sd-f" id="sd-c-lens"><span>Lens</span><div class="sd-seg" id="sd-lens" role="group" aria-label="Lens angle"></div></div>
           <div class="sd-f" id="sd-c-land"><span>Light lands on</span><div class="sd-seg" data-k="land" role="group" aria-label="Light lands on"><button type="button" data-v="floor">Floor</button><button type="button" data-v="wall">Wall</button><button type="button" data-v="air">Just air</button></div></div>
           <div class="sd-f" id="sd-c-face"><span>Points at</span><div class="sd-seg" data-k="face" role="group" aria-label="Points at"><button type="button" data-v="0">The stage</button><button type="button" data-v="1">The crowd</button></div></div>
           <div class="sd-f" id="sd-c-floor"><span>Mounted</span><div class="sd-seg" data-k="floor" role="group" aria-label="Mounted"><button type="button" data-v="0">Hanging</button><button type="button" data-v="1">On the floor</button></div></div>
+          <label class="sd-f"><span>Your name or model for it</span><input type="text" id="sd-label" maxlength="50" placeholder="Shows on the gear list"></label>
           <div class="sd-two">
             <button class="sd-b" type="button" data-act="dup">Duplicate</button><button class="sd-b" type="button" data-act="mirror">Mirror copy</button>
             <button class="sd-b wide" type="button" data-act="down" id="sd-down">Point straight down</button>
@@ -115,7 +123,7 @@
         <div class="sd-box" id="sd-listbox"><h2>In this look</h2><p id="sd-count"></p><div class="sd-list" id="sd-list"></div></div>
       </div>
     </div>
-    <p class="sd-foot">Looks save in this browser only, and your photo is never uploaded. To move a look to another computer, open My looks and save a design file. The light on the photo is an estimate for planning, not a measurement.</p>
+    <p class="sd-foot">Looks save on this computer only. Your photo goes online only if you press Share and make a link. To move a look to another computer, open My looks and save a design file. The light on the photo is an estimate for planning, not a measurement.</p>
   </div>
 </div>
 
@@ -127,8 +135,18 @@
     <button class="sd-b" type="button" id="sd-demo2">See the demo</button>
     <button class="sd-b" type="button" id="sd-copy">Copy the open look</button>
     <button class="sd-b" type="button" id="sd-export">Save design file</button>
-    <label class="sd-b">Open design file<input type="file" id="sd-open2" accept=".json,application/json"></label>
+    <label class="sd-b">Open design file<input type="file" id="sd-open2" accept=".stagelook,.json,application/json"></label>
   </div>
+</dialog>
+<dialog class="sd-dlg" id="sd-share" aria-labelledby="sd-share-h">
+  <div class="sd-row"><h2 id="sd-share-h">Share this look</h2><button class="sd-b" type="button" id="sd-share-x">Close</button></div>
+  <p id="sd-share-m" role="status"></p>
+  <button class="sd-b main" type="button" id="sd-share-go">Make a link</button>
+  <div class="sd-row" id="sd-share-out" hidden><input id="sd-share-url" readonly aria-label="Link to this look"><button class="sd-b main" type="button" id="sd-share-copy">Copy link</button><button class="sd-b" type="button" id="sd-share-send">Send…</button></div>
+</dialog>
+<dialog class="sd-dlg" id="sd-paper" aria-labelledby="sd-paper-h">
+  <div class="sd-row"><h2 id="sd-paper-h"></h2><button class="sd-b main" type="button" id="sd-paper-print">Print or save as PDF</button><button class="sd-b" type="button" id="sd-paper-copy">Copy</button><button class="sd-b" type="button" id="sd-paper-csv">Save as spreadsheet</button><button class="sd-b" type="button" id="sd-paper-x">Close</button></div>
+  <div id="sd-paper-in"></div>
 </dialog>
 <div id="sd-msg" role="status" hidden></div>
 </main>
@@ -141,6 +159,7 @@
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>
 <script src="/stage-gear.js"></script>
+<script src="/stage-fixtures.js"></script>
 <script src="/stage-designer.js"></script>
 </body>
 </html>
