@@ -395,6 +395,7 @@
   }
   function sampleStage() {             // a plain drawn stage, for trying it without a photo
     var c = newCanvas(1600, 900), g = c.getContext('2d'), gr, i;
+    g.fillStyle = '#24262c'; g.fillRect(0, 0, 1600, 900);
     gr = g.createLinearGradient(0, 0, 0, 620); gr.addColorStop(0, '#3b3f48'); gr.addColorStop(1, '#7a7f8a'); g.fillStyle = gr; g.fillRect(0, 0, 1600, 640);
     g.strokeStyle = 'rgba(0,0,0,.16)'; g.lineWidth = 3; for (i = 0; i <= 1600; i += 100) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 640); g.stroke(); }
     gr = g.createLinearGradient(0, 640, 0, 800); gr.addColorStop(0, '#6f5a45'); gr.addColorStop(1, '#a58763'); g.fillStyle = gr;
