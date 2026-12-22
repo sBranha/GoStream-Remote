@@ -1,7 +1,7 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('stageApp', {
-  site: 'https://gostream-remote.vercel.app',
+  site: 'https://techboothapps.com',
   onOpen: (fn) => { ipcRenderer.on('open-look', (e, name, text) => fn(name, text)); ipcRenderer.send('page-ready'); },
   onUpdate: (fn) => ipcRenderer.on('update', (e, s) => fn(s)),
   install: () => ipcRenderer.invoke('install-update'),

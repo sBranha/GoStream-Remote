@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { createUpdater } = require('./updater');
-const UI = path.join(__dirname, '..', 'ui'), HOME = 'app://stage/stage-designer.html', SITE = 'https://gostream-remote.vercel.app';
+const UI = path.join(__dirname, '..', 'ui'), HOME = 'app://stage/stage-designer.html', SITE = 'https://techboothapps.com';
 const SELF_TEST = process.argv.includes('--self-test');   // the build opens the finished program with this to prove it works
 let win = null, ready = false, waiting = null, closing = false;
 

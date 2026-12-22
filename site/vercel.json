@@ -2,6 +2,50 @@
   "cleanUrls": true,
   "redirects": [
     {
+      "source": "/stage-designer",
+      "has": [
+        {
+          "type": "host",
+          "value": "gostream-remote.vercel.app"
+        }
+      ],
+      "destination": "/move-designs",
+      "permanent": false
+    },
+    {
+      "source": "/stage-designer.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "gostream-remote.vercel.app"
+        }
+      ],
+      "destination": "/move-designs",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "gostream-remote.vercel.app"
+        }
+      ],
+      "destination": "https://techboothapps.com/",
+      "permanent": true
+    },
+    {
+      "source": "/:path((?!api/|move-designs|stage-designer$|stage-designer\\.html$|_vercel/).+)",
+      "has": [
+        {
+          "type": "host",
+          "value": "gostream-remote.vercel.app"
+        }
+      ],
+      "destination": "https://techboothapps.com/:path",
+      "permanent": true
+    },
+    {
       "source": "/get/gostream/latest",
       "destination": "https://github.com/sBranha/GoStream-Remote/releases/latest",
       "permanent": false

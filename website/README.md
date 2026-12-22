@@ -1,6 +1,6 @@
 # Tech Booth Apps website
 
-The live site (gostream-remote.vercel.app) is now the multi-page site in the **`site/`** folder, deployed by the Vercel project **gostream-remote** with Root Directory `site`.
+The live site (techboothapps.com) is now the multi-page site in the **`site/`** folder, deployed by the Vercel project **gostream-remote** with Root Directory `site`.
 
 - Pages: home (Switchers / Lighting / Sound / Contact), one page per app.
 - `site.css`, `guides.js` (setup guides), `dl.js` (download buttons: GitHub releases for GoStream Remote, GoStream Switch and V-8HD Controller; the Software-Updates feed for Hog Remote and WING Easy Mode).

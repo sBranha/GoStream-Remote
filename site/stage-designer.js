@@ -1819,6 +1819,28 @@
     g.scale(k, k); gear(g, it, null); g.globalCompositeOperation = 'lighter'; light(it, newCanvas(1, 1).getContext('2d'), g, null); if (t === 'up') light(it, g, newCanvas(1, 1).getContext('2d'), null);
   });
 
+  // designs saved at the old web address (gostream-remote.vercel.app) come over once, handed in by its move-designs page
+  if (location.hash === '#bring') {
+    history.replaceState(null, '', location.pathname);
+    if (window.opener) {
+      var OLD = 'https://gostream-remote.vercel.app', from = window.opener;
+      window.addEventListener('message', function bring(e) {
+        if (e.origin !== OLD || e.source !== from || !e.data || e.data.sd !== 'looks') return;
+        window.removeEventListener('message', bring);
+        var d = e.data;
+        db().then(function (base) { return new Promise(function (ok, no) {
+          var t = base.transaction(['looks', 'photos'], 'readwrite'), L = t.objectStore('looks'), P = t.objectStore('photos');
+          d.keys.forEach(function (k, i) { P.put(d.photos[i], k); });
+          d.looks.forEach(function (l) { var g = L.get(l.id); g.onsuccess = function () { if (!g.result || (g.result.updated || 0) < (l.updated || 0)) L.put(l); }; });
+          t.oncomplete = ok; t.onerror = t.onabort = function () { no(t.error); };
+        }); }).then(function () {
+          try { if (d.last) localStorage.setItem('sd-last', d.last); } catch (x) {}
+          from.postMessage({ sd: 'done' }, OLD); location.reload();
+        }, function () { from.postMessage({ sd: 'failed' }, OLD); });
+      });
+      from.postMessage({ sd: 'ready' }, OLD);
+    }
+  }
   // pick up where you left off
   var boot = Promise.resolve();         // the last look has to be fully open before a file is opened over it
   var lastId = null; try { lastId = localStorage.getItem('sd-last'); } catch (e) {}

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>We moved — Tech Booth Apps</title>
+<meta name="description" content="Tech Booth Apps is now at techboothapps.com.">
+<meta name="theme-color" content="#0F1216">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F1216'/%3E%3Crect x='6' y='9' width='8' height='6' rx='1.5' fill='%23C92A2F'/%3E%3Crect x='6' y='17' width='8' height='6' rx='1.5' fill='%232FB774'/%3E%3Crect x='18' y='9' width='8' height='14' rx='1.5' fill='%23F2A93B'/%3E%3C/svg%3E">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://techboothapps.com/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="https://techboothapps.com/"><span class="tally" aria-hidden="true"><i style="background:var(--pgm)"></i><i style="background:var(--pvw)"></i><i style="background:var(--amber)"></i></span>Tech Booth Apps</a>
+  <nav aria-label="Sections"><a href="https://techboothapps.com/switchers">Switchers</a><a href="https://techboothapps.com/lighting">Lighting</a><a href="https://techboothapps.com/sound">Sound</a><a href="https://techboothapps.com/contact">Contact</a></nav>
+  <a class="btn primary" href="https://techboothapps.com/#apps" style="padding:9px 14px;font-size:14px">Download</a>
+</div></header>
+
+<main>
+<div class="pagehead"><div class="wrap">
+  <span class="eyebrow"><b></b> New address</span>
+  <h1 id="mv-h">Opening techboothapps.com…</h1>
+  <p class="lead" id="mv-p"></p>
+  <p style="margin-top:22px"><button class="btn primary" id="mv-go" type="button" hidden>Bring my designs over</button></p>
+  <p style="margin-top:16px"><a class="textlink" id="mv-skip" href="https://techboothapps.com/stage-designer" hidden>Go there without them</a></p>
+</div></div>
+</main>
+<script>
+// Stage designs are kept in the browser, one set per web address. This page, at the old address, hands them to the new one.
+(function () {
+  var NEW = 'https://techboothapps.com', PAGE = NEW + '/stage-designer', $ = function (i) { return document.getElementById(i); };
+  function go() { location.replace(PAGE + (location.hash || '')); }
+  var moved = false; try { moved = localStorage.getItem('sd-moved') === '1'; } catch (e) {}
+  if (moved || /^#(look=|demo)/.test(location.hash) || !window.indexedDB) return go();
+  function all(store) {
+    return new Promise(function (ok, no) { var a = store.getAll(), k = store.getAllKeys(); k.onsuccess = function () { ok([k.result, a.result]); }; a.onerror = k.onerror = no; });
+  }
+  var r = indexedDB.open('stage-designer', 1);
+  r.onupgradeneeded = function () { r.result.createObjectStore('looks', { keyPath: 'id' }); r.result.createObjectStore('photos'); };
+  r.onerror = go;
+  r.onsuccess = function () {
+    var t = r.result.transaction(['looks', 'photos'], 'readonly');
+    Promise.all([all(t.objectStore('looks')), all(t.objectStore('photos'))]).then(function (d) {
+      var looks = d[0][1], n = looks.length, what = n === 1 ? 'design' : 'designs';
+      if (!n) return go();
+      var pack = { sd: 'looks', looks: looks, keys: d[1][0], photos: d[1][1], last: null }; try { pack.last = localStorage.getItem('sd-last'); } catch (e) {}
+      $('mv-h').textContent = 'Stage Designer has a new address';
+      $('mv-p').textContent = 'It is now at techboothapps.com. You have ' + n + ' saved ' + what + ' in this browser. One click brings ' + (n === 1 ? 'it' : 'them') + ' along.';
+      $('mv-go').textContent = 'Bring my ' + what + ' over'; $('mv-go').hidden = $('mv-skip').hidden = false;
+      var w = null, wait = null;
+      $('mv-go').onclick = function () {
+        w = window.open(PAGE + '#bring', '_blank');
+        if (!w) { $('mv-p').textContent = 'The browser blocked the new tab. Allow pop-ups for this page, then click again.'; return; }
+        $('mv-go').disabled = true; $('mv-p').textContent = 'Bringing your ' + what + ' over…';
+        clearTimeout(wait); wait = setTimeout(function () { $('mv-go').disabled = false; $('mv-p').textContent = 'That did not finish. Nothing was lost here. Click to try again.'; }, 60000);
+      };
+      window.addEventListener('message', function (e) {
+        if (e.origin !== NEW || !w || e.source !== w || !e.data) return;
+        if (e.data.sd === 'ready') w.postMessage(pack, NEW);
+        if (e.data.sd === 'failed') { clearTimeout(wait); $('mv-go').disabled = false; $('mv-p').textContent = 'The new page could not save them. Nothing was lost here. Click to try again.'; }
+        if (e.data.sd === 'done') {
+          clearTimeout(wait); try { localStorage.setItem('sd-moved', '1'); } catch (x) {}
+          $('mv-h').textContent = 'Done'; $('mv-p').textContent = 'Your ' + what + (n === 1 ? ' is' : ' are') + ' at techboothapps.com now, open in the other tab. You can close this one.'; $('mv-go').hidden = true; $('mv-skip').hidden = true;
+        }
+      });
+    }, go);
+  };
+})();
+</script>
+</body>
+</html>
