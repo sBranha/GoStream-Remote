@@ -198,7 +198,16 @@ ${'' /* fonts that come with the app */}
     }
     return `M0,40 L${top.join(' L')} L1000,26 L994,70 L1000,120 L990,180 L${bot.join(' L')} L0,170 L8,120 L2,80 Z`;
   })();
-  const brushBg = (col) => `url('data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 200" preserveAspectRatio="none"><path fill="${col}" d="${BRUSH}"/></svg>`).replace(/'/g, '%27')}') center/100% 100% no-repeat`;
+  // the box's gradient inside the paint stroke, turned the same way as a CSS gradient (90 = left to right)
+  const brushGrad = (a, b, angle) => {
+    const t = ((angle || 90) * Math.PI) / 180;
+    const len = (Math.abs(Math.sin(t)) + Math.abs(Math.cos(t))) / 2;
+    const dx = Math.sin(t) * len;
+    const dy = -Math.cos(t) * len;
+    const n = (v) => v.toFixed(4);
+    return `<linearGradient id="g" x1="${n(0.5 - dx)}" y1="${n(0.5 - dy)}" x2="${n(0.5 + dx)}" y2="${n(0.5 + dy)}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+  };
+  const brushBg = (col, col2, angle) => `url('data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 200" preserveAspectRatio="none">${col2 ? brushGrad(col, col2, angle) : ""}<path fill="${col2 ? "url(#g)" : col}" d="${BRUSH}"/></svg>`).replace(/'/g, '%27')}') center/100% 100% no-repeat`;
   const iconSvg = (name, fill) => `<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path fill="${fill}" d="${ICONS[name] || ICONS.star}"/></svg>`;
   // weather: Open-Meteo weather code -> a simple drawn picture
   function weatherSvg(code, c) {
@@ -315,7 +324,7 @@ ${'' /* fonts that come with the app */}
       return parts.join(';');
     }
     function boxCss(S) {
-      const parts = [S.brush ? `background:${brushBg(rgba(S.bg, S.bgAlpha))}` : `background:${boxBg(S)}`, `border-radius:${S.brush ? '0' : radii(S)}`];
+      const parts = [S.brush ? `background:${brushBg(rgba(S.bg, S.bgAlpha), S.bg2 && rgba(S.bg2, S.bgAlpha), S.gradAngle)}` : `background:${boxBg(S)}`, `border-radius:${S.brush ? '0' : radii(S)}`];
       if (S.border) parts.push(`border:${S.border}px solid ${S.borderColor}`);
       // paint-stroke box: a shadow of the brushed shape (box-shadow would draw the plain rectangle's)
       if (S.boxShadow) parts.push(S.brush ? 'filter:drop-shadow(0 10px 15px rgba(0,0,0,.45))' : 'box-shadow:0 10px 30px rgba(0,0,0,.45)');

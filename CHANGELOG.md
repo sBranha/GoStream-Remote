@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.6 (test build, Windows only)
+- **Gradients work with the paint-stroke box.** It used to show only the first color.
+- Includes everything in 1.9.5.
+
 ## 1.9.5 (test build, Windows only)
 - **The box shadow follows the paint-stroke edges.** "Shadow under the box" used to draw the shadow of a plain rectangle, which showed as a straight line past the brushed edge.
 - **Frosted glass is gone.** The graphics page can't see the camera picture, so it could never blur it; on the switcher it only looked like a faded box. Graphics that used it keep their color and see-through setting. The Glass template is now called See-through.

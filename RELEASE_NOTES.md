@@ -1,4 +1,8 @@
-GoStream Remote 1.9.5 (test build)
+GoStream Remote 1.9.6 (test build)
+
+**What's new in 1.9.6**
+
+- **Brushed gradients:** a two-color box works with the paint-stroke edges.
 
 **What's new in 1.9.5**
 
