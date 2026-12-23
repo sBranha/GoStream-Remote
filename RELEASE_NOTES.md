@@ -1,4 +1,9 @@
-GoStream Remote 1.9.4 (test build)
+GoStream Remote 1.9.5 (test build)
+
+**What's new in 1.9.5**
+
+- **Brushed shadow:** the shadow under the box follows the paint-stroke edges.
+- **Frosted glass is gone:** it couldn't blur the camera, so it only looked like a faded box.
 
 **What's new in 1.9.4**
 

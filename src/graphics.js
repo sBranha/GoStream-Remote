@@ -87,7 +87,7 @@ function baseLayer(kind) {
     style: {
       font: FONTS[0], size: 54, color: '#ffffff', size2: 32, color2: '#fac775', bold: true, italic: false, upper: false, spacing: 0,
       align: 'left', shadow: false, textFx: 'none', fxColor: '#000000', fxSize: 4, fitText: true,
-      bg: '#0c0f16', bgAlpha: 0.88, bg2: '', gradAngle: 90, border: 0, borderColor: '#ef9f27', glass: false, boxShadow: false,
+      bg: '#0c0f16', bgAlpha: 0.88, bg2: '', gradAngle: 90, border: 0, borderColor: '#ef9f27', boxShadow: false,
       accent: '#ef9f27', accentW: 10, accentSide: 'left',
       r: [0, 0, 0, 0], pad: 22, fill: false, fixed: false, valign: 'middle',
       slant: 0, slantSide: 'right',
@@ -272,7 +272,7 @@ function clean(layer, patch) {
     for (const k of ['size', 'size2']) if (k in s) S[k] = Math.round(num(s[k], 6, 600, S[k]));
     for (const k of ['color', 'color2', 'fxColor', 'bg', 'borderColor', 'accent', 'tabBg', 'tabColor', 'tier2Bg']) if (k in s) S[k] = color(s[k], S[k]);
     if ('bg2' in s) S.bg2 = s.bg2 === '' ? '' : color(s.bg2, S.bg2);
-    for (const k of ['bold', 'italic', 'upper', 'shadow', 'fitText', 'glass', 'boxShadow', 'fill', 'fixed', 'logoTile', 'logoRound', 'brush', 'tabPlain']) if (k in s) S[k] = !!s[k];
+    for (const k of ['bold', 'italic', 'upper', 'shadow', 'fitText', 'boxShadow', 'fill', 'fixed', 'logoTile', 'logoRound', 'brush', 'tabPlain']) if (k in s) S[k] = !!s[k];
     if ('spacing' in s) S.spacing = num(s.spacing, -5, 40, S.spacing);
     if ('align' in s) S.align = pick(s.align, ['left', 'center', 'right'], S.align);
     if ('valign' in s) S.valign = pick(s.valign, ['top', 'middle', 'bottom'], S.valign);

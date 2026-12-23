@@ -26,7 +26,7 @@ const gfxBrand = () => (gfxState && gfxState.page && gfxState.page.brand) || { p
 // The GoStream's media players show pictures and web pages, not video: graphics use pictures only (animated GIFs work)
 function gfxVideoOk() { return false; }
 function gfxKeyHelp(bg) {
-  if (bg === 'transparent') return 'On the switcher (Key): Type Luma · Fill source MP2 · Key source MP2K. Same as overlays.uno: the see-through parts come from the page itself, so dark boxes, glass and shadows stay.';
+  if (bg === 'transparent') return 'On the switcher (Key): Type Luma · Fill source MP2 · Key source MP2K. Same as overlays.uno: the see-through parts come from the page itself, so dark boxes and shadows stay.';
   if (bg === 'black') return 'On the switcher (Key): Type Luma · Fill source MP2 · Key source MP2. Dark parts of your graphics will be cut out too; Transparent is better.';
   return 'On the switcher (Key): Type Chroma · Fill source MP2 · pick this color as the key color. Transparent (with MP2K) gives cleaner edges.';
 }
@@ -346,7 +346,7 @@ function gfxEditor() {
   cl += `<div class="g2">${f('Accent', col('style.accent', S.accent))}${f('Accent bar width', num('style.accentW', S.accentW, 0, 120))}</div>`;
   if (['lower', 'text', 'clock', 'countdown'].includes(k)) cl += f('Accent bar on', sel('style.accentSide', [['left', 'Left'], ['right', 'Right'], ['top', 'Top'], ['bottom', 'Bottom'], ['under', 'Under the name (line)']], S.accentSide));
   cl += `<div class="g2">${f('Outline', num('style.border', S.border, 0, 40))}${f('Outline color', col('style.borderColor', S.borderColor))}</div>`;
-  cl += chk('style.glass', S.glass, 'Frosted glass (blurs what is behind)') + chk('style.boxShadow', S.boxShadow, 'Shadow under the box');
+  cl += chk('style.boxShadow', S.boxShadow, 'Shadow under the box');
   if (['lower', 'text'].includes(k)) cl += chk('style.brush', S.brush, 'Paint-stroke box (brush edges)');
   cl += gfxCorners(S);
   if (['lower', 'text', 'ticker'].includes(k)) cl += `<div class="g2">${f('Slanted edge', num('style.slant', S.slant, 0, 200))}${f('Slant on', sel('style.slantSide', [['right', 'Right'], ['left', 'Left'], ['both', 'Both']], S.slantSide))}</div>`;
@@ -525,7 +525,7 @@ function gfxTplPreview(t) {
 }
 // the same starting values the booth computer uses (kept in step with src/graphics.js defaults)
 function gfxTplBase(kind) {
-  const S = { font: 'Inter, Segoe UI, Roboto, Arial, sans-serif', size: 54, color: '#ffffff', size2: 32, color2: '#fac775', bold: true, italic: false, upper: false, spacing: 0, align: 'left', shadow: false, textFx: 'none', fxColor: '#000000', fxSize: 4, fitText: true, bg: '#0c0f16', bgAlpha: 0.88, bg2: '', gradAngle: 90, border: 0, borderColor: '#ef9f27', glass: false, boxShadow: false, accent: '#ef9f27', accentW: 10, accentSide: 'left', r: [0, 0, 0, 0], pad: 22, fill: false, fixed: false, valign: 'middle', slant: 0, slantSide: 'right', tab: '', tabBg: '#d8452f', tabColor: '#ffffff', tier2: 'none', tier2Bg: '#1b2a4a', logoTile: false, logoRound: false, logoSize: 0 };
+  const S = { font: 'Inter, Segoe UI, Roboto, Arial, sans-serif', size: 54, color: '#ffffff', size2: 32, color2: '#fac775', bold: true, italic: false, upper: false, spacing: 0, align: 'left', shadow: false, textFx: 'none', fxColor: '#000000', fxSize: 4, fitText: true, bg: '#0c0f16', bgAlpha: 0.88, bg2: '', gradAngle: 90, border: 0, borderColor: '#ef9f27', boxShadow: false, accent: '#ef9f27', accentW: 10, accentSide: 'left', r: [0, 0, 0, 0], pad: 22, fill: false, fixed: false, valign: 'middle', slant: 0, slantSide: 'right', tab: '', tabBg: '#d8452f', tabColor: '#ffffff', tier2: 'none', tier2Bg: '#1b2a4a', logoTile: false, logoRound: false, logoSize: 0 };
   const L = { kind, on: true, group: '', out: 'main', locked: false, hotkey: '', layout: '', x: 96, y: 96, w: 800, h: 160, rot: 0, flipX: false, flipY: false, opacity: 1, anim: 'none', animMs: 0, autoHide: 0, repeat: { every: 0, dur: 8 }, sched: { at: '', days: '0123456', act: 'show' }, style: S, text: { line1: 'Pastor John Smith', line2: 'Lead pastor' }, items: [], idx: 0, listMode: 'one', cycleSec: 6, image: '', fit: 'contain', bgImage: '', bgFit: 'cover', bgPlace: 'behind', bgSize: 220, bgX: 0, bgY: -60, bgFront: true, video: '', videoFit: 'cover', fx: [], shape3d: { t: 'none', speed: 8, tilt: 10, wraps: 1, back: '', faces: ['', '', '', ''] }, warp: { t: 'none', speed: 5, size: 5, pole: 'left', shade: 5 }, clock: { h24: false, seconds: false, date: false, layout: 'box' }, cd: { mode: 'down', seconds: 300, to: '10:30', running: false, endAt: 0, startAt: 0, left: 300000, total: 300000, label: '', zeroText: '', hideAtZero: true, hold: 2, layout: 'plain', final: true, finalColor: '#ff4d4d', zeroAt: 0 }, ticker: { speed: 120, label: 'NEWS', labelBg: '#d8452f', labelColor: '#ffffff', sep: '•', clock: false, temp: false }, shape: { t: 'rect', icon: 'star', emoji: '⭐' }, qr: { text: 'https://example.com', dark: '#000000', light: '#ffffff' }, poll: { question: 'What do you think?' }, score: { a: 'HOME', b: 'AWAY', sa: 0, sb: 0, ca: '#d8452f', cb: '#2f6fe0', period: '1st' }, sheet: { url: '', every: 60 } };
   const P = {
     lower: { x: 96, y: 800, w: 1100, h: 160 },

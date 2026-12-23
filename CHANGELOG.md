@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.5 (test build, Windows only)
+- **The box shadow follows the paint-stroke edges.** "Shadow under the box" used to draw the shadow of a plain rectangle, which showed as a straight line past the brushed edge.
+- **Frosted glass is gone.** The graphics page can't see the camera picture, so it could never blur it; on the switcher it only looked like a faded box. Graphics that used it keep their color and see-through setting. The Glass template is now called See-through.
+- Includes everything in 1.9.4.
+
 ## 1.9.4 (test build, Windows only)
 - **A picture behind the words follows the paint-stroke edges.** With "Paint-stroke box" on, the picture used to cover the brushed edges with a plain rectangle; now it is cut to the same brush shape.
 - Includes everything in 1.9.3.

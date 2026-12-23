@@ -317,8 +317,8 @@ ${'' /* fonts that come with the app */}
     function boxCss(S) {
       const parts = [S.brush ? `background:${brushBg(rgba(S.bg, S.bgAlpha))}` : `background:${boxBg(S)}`, `border-radius:${S.brush ? '0' : radii(S)}`];
       if (S.border) parts.push(`border:${S.border}px solid ${S.borderColor}`);
-      if (S.glass) parts.push('backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)');
-      if (S.boxShadow) parts.push('box-shadow:0 10px 30px rgba(0,0,0,.45)');
+      // paint-stroke box: a shadow of the brushed shape (box-shadow would draw the plain rectangle's)
+      if (S.boxShadow) parts.push(S.brush ? 'filter:drop-shadow(0 10px 15px rgba(0,0,0,.45))' : 'box-shadow:0 10px 30px rgba(0,0,0,.45)');
       if (S.slant) {
         const s = S.slant;
         const poly =
@@ -574,7 +574,7 @@ ${'' /* fonts that come with the app */}
           if (sh.t === 'emoji') return { html: `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:${Math.round(Math.min(L.w, L.h) * 0.82)}px;line-height:1;font-family:'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif">${esc(sh.emoji)}</div>` };
           if (sh.t === 'arrow') return { html: `<svg viewBox="0 0 100 40" preserveAspectRatio="none" width="100%" height="100%"><path d="M0 14h70V2l30 18-30 18V26H0z" fill="${fill}"/></svg>` };
           if (sh.t === 'line') return { html: `<div style="position:absolute;left:0;right:0;top:50%;height:${Math.max(1, S.border || 6)}px;transform:translateY(-50%);background:${fill};border-radius:99px"></div>` };
-          return { html: `<div style="position:absolute;inset:0;background:${boxBg(S)};border-radius:${sh.t === 'circle' ? '50%' : radii(S)};${S.border ? `border:${S.border}px solid ${S.borderColor};` : ''}${S.glass ? 'backdrop-filter:blur(16px);' : ''}${S.boxShadow ? 'box-shadow:0 10px 30px rgba(0,0,0,.45);' : ''}">${L.shimmer ? '<div class="gx-sh"></div>' : ''}</div>` };
+          return { html: `<div style="position:absolute;inset:0;background:${boxBg(S)};border-radius:${sh.t === 'circle' ? '50%' : radii(S)};${S.border ? `border:${S.border}px solid ${S.borderColor};` : ''}${S.boxShadow ? 'box-shadow:0 10px 30px rgba(0,0,0,.45);' : ''}">${L.shimmer ? '<div class="gx-sh"></div>' : ''}</div>` };
         }
         case 'qr': {
           const q = window.QR ? window.QR.svg(L.qr.text, L.qr.dark, L.qr.light) : '';
