@@ -520,10 +520,12 @@ ${'' /* fonts that come with the app */}
             // the live ProPresenter slide; while it fades out after a blank slide the last words stay in it
             const words = ppText() || ppLast || 'Your lyrics show here';
             const join = L.lyrics.lines === 'join';
-            const sc = L.lyrics.verse === false ? null : scripture(words);
+            const bible = scripture(words);
+            const sc = L.lyrics.verse === false ? null : bible;
+            const caps = L.style.upper || (!!L.lyrics.caps && !bible); // songs in capitals, Bible verses as written
             const shown = join ? words.replace(/\n+/g, ' ') : words;
             const html1 = sc ? scriptureHtml(sc, join) : '';
-            return { html: textBoxHtml({ ...L, items: [], style: { ...L.style, tier2: 'none' } }, shown, '', { html1 }), media: textBoxMedia(L, null), swap: 'ly' + shown, lyrics: true };
+            return { html: textBoxHtml({ ...L, items: [], style: { ...L.style, tier2: 'none', upper: caps } }, shown, '', { html1 }), media: textBoxMedia(L, null), swap: 'ly' + shown, lyrics: true };
           }
           const i = itemIdx(L);
           const it = i >= 0 ? L.items[i] : null;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.8 (test build, Windows only)
+- **Songs in CAPITALS:** a new choice for ProPresenter lyrics, under Content. Songs show in all capitals and Bible verses stay as written. (CAPITALS under Text still does everything.)
+- Includes everything in 1.9.7.
+
 ## 1.9.7 (test build, Windows only)
 - **Graphics can slide all the way on and off the screen.** Motion and effects, "Comes in and goes out": left side, right side or bottom, with no bounce and no fade. The older slides only move a little while they fade. With lyrics, a blank slide, a Clear or Off slides the whole bar away, and it slides back in on the next slide with words.
 - **Bible verses:** the verse number is smaller than the words, and the reference (Luke 2:40) is smaller and all the way to the right on its own line. Only slides with a reference line are changed; songs stay as they are. It can be turned off under Content.

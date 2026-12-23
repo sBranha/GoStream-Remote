@@ -1,4 +1,8 @@
-GoStream Remote 1.9.7 (test build)
+GoStream Remote 1.9.8 (test build)
+
+**What's new in 1.9.8**
+
+- **Songs in CAPITALS:** songs can show in all capitals while Bible verses stay normal.
 
 **What's new in 1.9.7**
 

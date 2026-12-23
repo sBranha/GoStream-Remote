@@ -115,7 +115,7 @@ function baseLayer(kind) {
     poll: { question: 'What do you think?' },
     score: { a: 'HOME', b: 'AWAY', sa: 0, sb: 0, ca: '#d8452f', cb: '#2f6fe0', period: '1st' },
     sheet: { url: '', every: 60 },
-    lyrics: { on: false, lines: 'keep', verse: true }, // the words come from the live ProPresenter slide
+    lyrics: { on: false, lines: 'keep', verse: true, caps: false }, // the words come from the live ProPresenter slide
   };
 }
 
@@ -366,6 +366,7 @@ function clean(layer, patch) {
   sub('lyrics', (q, o) => {
     if ('on' in q) o.on = !!q.on && (L.kind === 'lower' || L.kind === 'text');
     if ('verse' in q) o.verse = !!q.verse;
+    if ('caps' in q) o.caps = !!q.caps;
     if ('lines' in q) o.lines = pick(q.lines, ['keep', 'join'], o.lines);
   });
   return L;
