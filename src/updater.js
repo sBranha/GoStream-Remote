@@ -15,7 +15,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
-const { LATEST_URL, evaluate, compareVersions } = require('./update-check');
+const { LATEST_URL, evaluate, compareVersions, fileIsGood } = require('./update-check');
 
 const FIRST_CHECK_MS = 15 * 1000;
 const EVERY_MS = 6 * 60 * 60 * 1000;
@@ -56,7 +56,10 @@ function createUpdater({ onState, beforeInstall }) {
     });
     const part = to + '.part';
     await pipeline(body, fs.createWriteStream(part));
-    if (asset.size && fs.statSync(part).size !== asset.size) throw new Error('download was incomplete');
+    if (!(await fileIsGood(part, asset))) {
+      fs.rmSync(part, { force: true });
+      throw new Error('the download was damaged. It will try again');
+    }
     fs.renameSync(part, to);
   }
 
@@ -75,8 +78,7 @@ function createUpdater({ onState, beforeInstall }) {
       }
       found = info;
       const to = path.join(dir(), info.asset.name);
-      const have = fs.existsSync(to) && (!info.asset.size || fs.statSync(to).size === info.asset.size);
-      if (!have) {
+      if (!(await fileIsGood(to, info.asset))) {
         set({ state: 'downloading', version: info.version, percent: 0 });
         await download(info.asset, to, (p) => set({ state: 'downloading', version: info.version, percent: p }));
       }
@@ -108,7 +110,7 @@ function createUpdater({ onState, beforeInstall }) {
     }
     if (compareVersions(found.version, installed) <= 0) return;
     const to = path.join(dir(), found.streamdeck.name);
-    if (!fs.existsSync(to)) await download(found.streamdeck, to);
+    if (!(await fileIsGood(to, found.streamdeck))) await download(found.streamdeck, to);
     await shell.openPath(to); // the Stream Deck app installs it
   }
 
@@ -142,6 +144,14 @@ function createUpdater({ onState, beforeInstall }) {
 
   async function install() {
     if (state.state !== 'ready' || !file) return { ok: false };
+    // Look at the file once more: never close the app for an installer that can't run
+    if (found && !(await fileIsGood(file, found.asset))) {
+      fs.rmSync(file, { force: true });
+      file = null;
+      set({ state: 'error', error: 'the downloaded update was damaged. Getting a new copy', version: found.version });
+      setTimeout(() => check(false), 1000);
+      return { ok: false };
+    }
     try {
       await updatePlugin();
     } catch (e) {}

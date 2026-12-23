@@ -5,6 +5,9 @@
  * version number, so one release updates everything.
  */
 
+const fs = require('fs');
+const crypto = require('crypto');
+
 const REPO = 'sBranha/GoStream-Remote';
 const LATEST_URL = 'https://api.github.com/repos/' + REPO + '/releases/latest';
 
@@ -35,7 +38,7 @@ function pickAsset(release, platform) {
   const re = PATTERNS[platform];
   if (!re || !release || !Array.isArray(release.assets)) return null;
   const a = release.assets.find((x) => x && re.test(x.name) && (!x.state || x.state === 'uploaded'));
-  return a ? { name: a.name, url: a.browser_download_url, size: a.size || 0 } : null;
+  return a ? { name: a.name, url: a.browser_download_url, size: a.size || 0, sha256: (/^sha256:([0-9a-f]{64})$/i.exec(a.digest || '') || [])[1] || '' } : null;
 }
 
 /**
@@ -57,4 +60,17 @@ function evaluate(release, current, platform) {
   };
 }
 
-module.exports = { REPO, LATEST_URL, parseVersion, compareVersions, pickAsset, evaluate };
+/** Is this downloaded file exactly the one GitHub has? A copy can be the right size and still be damaged. */
+async function fileIsGood(file, asset) {
+  try {
+    if (asset.size && fs.statSync(file).size !== asset.size) return false;
+    if (!asset.sha256) return true;
+    const h = crypto.createHash('sha256');
+    for await (const c of fs.createReadStream(file)) h.update(c);
+    return h.digest('hex') === asset.sha256.toLowerCase();
+  } catch (e) {
+    return false;
+  }
+}
+
+module.exports = { fileIsGood, REPO, LATEST_URL, parseVersion, compareVersions, pickAsset, evaluate };

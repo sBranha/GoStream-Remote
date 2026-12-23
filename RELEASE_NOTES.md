@@ -1,4 +1,8 @@
-GoStream Remote 1.9.1
+GoStream Remote 1.9.2
+
+**What's new in 1.9.2**
+
+- **Fixed: "Installer integrity check has failed" when updating.** If an update got damaged while it was downloading, the app kept trying the same bad file. Now it checks the file first and gets a new copy by itself.
 
 **What's new in 1.9.1**
 

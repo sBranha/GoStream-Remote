@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.2
+- Updates are checked against GitHub's SHA-256 before they are used, and a damaged download is replaced instead of being opened again.
+
 ## 1.9.1
 - Fade to black fades the sound too unless you turn it off (the "FTB fades sound" button now starts out on).
 - A tip link at the bottom of Layout.
