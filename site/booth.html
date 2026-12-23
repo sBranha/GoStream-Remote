@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Booth list — Tech Booth Apps</title>
+<meta name="description" content="Private list.">
+<meta name="theme-color" content="#0F1216">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F1216'/%3E%3Crect x='6' y='9' width='8' height='6' rx='1.5' fill='%23C92A2F'/%3E%3Crect x='6' y='17' width='8' height='6' rx='1.5' fill='%232FB774'/%3E%3Crect x='18' y='9' width='8' height='14' rx='1.5' fill='%23F2A93B'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/site.css">
+<meta name="robots" content="noindex,nofollow">
+<style>
+[hidden]{display:none!important}
+.bl{max-width:760px}.bl h2{font-size:22px;margin:34px 0 10px;display:flex;align-items:baseline;gap:12px}.bl h2 small{font-size:14px;font-weight:600;color:var(--muted);letter-spacing:0}
+.bl ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.bl li{display:flex;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.bl li label{flex:1;min-width:0;display:flex;align-items:center;gap:14px;padding:13px 6px 13px 16px;cursor:pointer;overflow-wrap:anywhere}
+.bl li input[type=checkbox]{flex:none;width:24px;height:24px;margin:0;accent-color:var(--pvw);cursor:pointer}
+.bl li.done span{color:var(--muted);text-decoration:line-through}
+.bl .ib{flex:none;width:44px;height:44px;border:0;background:none;color:var(--muted);font-size:18px;border-radius:10px;cursor:pointer}.bl .ib:hover{color:var(--ink);background:#1F252D}
+.bl input[type=text],.bl input[type=password]{font:16px/1.4 Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;width:100%;min-width:0}
+.bl input[type=text]:focus,.bl input[type=password]:focus{outline:none;border-color:var(--amber)}
+.bl li input[type=text]{margin:6px 0 6px 8px}
+.bl :is(button,input[type=checkbox]):focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.bl .add{display:grid;grid-template-columns:1fr 210px auto;gap:10px}.bl .login{display:grid;gap:12px;max-width:380px}.bl .login label{font-weight:700;font-size:15px;display:grid;gap:6px}
+.bl .foot{margin-top:34px}.bl .formmsg{min-height:1.5em;margin:10px 0 0}
+@media (max-width:600px){.bl .add{grid-template-columns:1fr}.bl .add .btn{justify-content:center}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><span class="tally" aria-hidden="true"><i style="background:var(--pgm)"></i><i style="background:var(--pvw)"></i><i style="background:var(--amber)"></i></span>Tech Booth Apps</a>
+  <nav aria-label="Sections"><a href="/switchers">Switchers</a><a href="/lighting">Lighting</a><a href="/sound">Sound</a><a href="/photos">Photos</a><a href="/docs">Docs</a><a href="/contact">Contact</a></nav>
+  <a class="btn primary" href="/#apps" style="padding:9px 14px;font-size:14px">Download</a>
+</div></header>
+
+<main>
+<div class="pagehead"><div class="wrap">
+  <span class="eyebrow"><b></b> Private</span>
+  <h1>Booth list</h1>
+</div></div>
+<section style="border-top:0;padding-top:12px"><div class="wrap"><div class="bl">
+  <p id="wait">Loading…</p>
+  <form class="login" id="login" hidden>
+    <label>Password<input type="password" id="pw" autocomplete="current-password" autocapitalize="none" required></label>
+    <div><button class="btn primary" type="submit">Open the list</button></div>
+  </form>
+  <div id="app" hidden>
+    <form class="add" id="add">
+      <input type="text" id="text" placeholder="Add something to do" aria-label="Something to do" maxlength="500" autocomplete="off" required>
+      <input type="text" id="group" list="groups" placeholder="Which project?" aria-label="Project" maxlength="60" autocomplete="off">
+      <datalist id="groups"></datalist>
+      <button class="btn primary" type="submit">Add</button>
+    </form>
+    <div id="lists"></div>
+    <div class="foot"><button class="btn" id="out" type="button">Sign out</button></div>
+  </div>
+  <p class="formmsg err" id="msg" role="status"></p>
+</div></div></section>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, items = [], queue = Promise.resolve(), waiting = 0, editing = null;
+  function show(what) { $('wait').hidden = what !== 'wait'; $('login').hidden = what !== 'login'; $('app').hidden = what !== 'app'; }
+  function say(t) { $('msg').textContent = t || ''; }
+  function api(body) {
+    return fetch('/api/booth', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d.status = r.status; return d; }); });
+  }
+  // One change at a time, in order, so quick taps can't step on each other
+  function change(body) {
+    waiting++; say('');
+    var p = queue.then(function () { return api(body); }).then(function (d) {
+      waiting--;
+      if (d.status === 401) { show('login'); say('Please sign in again.'); return false; }
+      if (d.items && !waiting) { items = d.items; draw(); }
+      if (d.status !== 200) throw 0;
+      return true;
+    }).catch(function () { waiting = Math.max(0, waiting); say('That didn\'t save. Check the internet and try again.'); return reload().then(function () { return false; }); });
+    queue = p; return p;
+  }
+  function reload() { return api().then(function (d) { if (d.items && !waiting) { items = d.items; draw(); } }).catch(function () {}); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function button(sign, label, fn) { var b = el('button', 'ib', sign); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.onclick = fn; return b; }
+  function row(it) {
+    var li = el('li', it.done ? 'done' : '');
+    if (editing === it.id) {
+      var t = el('input'); t.type = 'text'; t.value = it.text; t.maxLength = 500; t.setAttribute('aria-label', 'Change the wording');
+      var keep = function () { var v = t.value.trim(); editing = null; if (v && v !== it.text) { it.text = v; change({ op: 'edit', id: it.id, text: v }); } draw(); };
+      t.onkeydown = function (e) { if (e.key === 'Enter') keep(); if (e.key === 'Escape') { editing = null; draw(); } };
+      li.append(t, button('✓', 'Save', keep), button('✕', 'Cancel', function () { editing = null; draw(); }));
+      setTimeout(function () { t.focus(); }); return li;
+    }
+    var l = el('label'), c = el('input'); c.type = 'checkbox'; c.checked = !!it.done;
+    c.onchange = function () { it.done = c.checked ? Date.now() : 0; draw(); change({ op: 'check', id: it.id, done: c.checked }); };
+    l.append(c, el('span', '', it.text));
+    li.append(l, button('✎', 'Change: ' + it.text, function () { editing = it.id; draw(); }), button('✕', 'Remove: ' + it.text, function () {
+      if (!li.dataset.sure) { li.dataset.sure = 1; this.textContent = 'Sure?'; this.style.width = '64px'; this.style.color = '#F08A8D'; return; }
+      items = items.filter(function (x) { return x.id !== it.id; }); draw(); change({ op: 'delete', id: it.id });
+    }));
+    return li;
+  }
+  function draw() {
+    var names = [], box = $('lists'); items.forEach(function (i) { if (names.indexOf(i.group) < 0) names.push(i.group); });
+    box.textContent = ''; $('groups').textContent = '';
+    names.forEach(function (n) {
+      var mine = items.filter(function (i) { return i.group === n; }), done = mine.filter(function (i) { return i.done; });
+      var h = el('h2', '', n); h.append(el('small', '', done.length + ' of ' + mine.length + ' done'));
+      var ul = el('ul'); mine.filter(function (i) { return !i.done; }).concat(done).forEach(function (i) { ul.append(row(i)); });
+      box.append(h, ul); var o = el('option'); o.value = n; $('groups').append(o);
+    });
+    if (!names.length) box.append(el('p', 'sub', 'Nothing on the list yet.'));
+    if (!$('group').value && names.length) $('group').value = names[0];
+  }
+  $('login').onsubmit = function (e) {
+    e.preventDefault(); say(''); var b = this.querySelector('button'); b.disabled = true;
+    api({ op: 'login', password: $('pw').value }).then(function (d) {
+      if (d.items) { $('pw').value = ''; items = d.items; draw(); show('app'); }
+      else say(d.status === 401 ? 'That\'s not the password.' : d.status === 429 ? 'Too many tries. Wait 15 minutes.' : 'Something went wrong. Try again in a minute.');
+    }).catch(function () { say('Couldn\'t reach the site. Check the internet.'); }).then(function () { b.disabled = false; });
+  };
+  $('add').onsubmit = function (e) {
+    e.preventDefault(); var t = $('text').value.trim(); if (!t) return;
+    $('text').value = ''; $('text').focus();
+    change({ op: 'add', text: t, group: $('group').value }).then(function (ok) { if (!ok && !$('text').value) $('text').value = t; });
+  };
+  $('out').onclick = function () { api({ op: 'logout' }).then(function () { items = []; $('lists').textContent = ''; show('login'); }).catch(function () { say('Couldn\'t sign out. Check the internet.'); }); };
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('app').hidden && !waiting && !editing) reload(); });
+  api().then(function (d) { if (d.items) { items = d.items; draw(); show('app'); } else { show('login'); if (d.status !== 401) say('Something went wrong. Try again in a minute.'); } })
+    .catch(function () { show('login'); say('Couldn\'t reach the site. Check the internet.'); });
+})();
+</script>
+</main>
+
+
+<footer><div class="wrap">
+  <span>Tech Booth Apps · free apps for live production and church tech booths</span>
+  <span><a href="/switchers">Switchers</a> · <a href="/lighting">Lighting</a> · <a href="/sound">Sound</a> · <a href="/photos">Photos</a> · <a href="/docs">Docs</a> · <a href="/contact">Contact</a> · <a href="/tip">Tip</a></span>
+</div></footer>
+
+</body>
+</html>
