@@ -1,30 +1,13 @@
-GoStream Remote 1.9.8 (test build)
+GoStream Remote 1.9.9
 
-**What's new in 1.9.8**
+**What's new in 1.9.9**
 
-- **Songs in CAPITALS:** songs can show in all capitals while Bible verses stay normal.
-
-**What's new in 1.9.7**
-
-- **Slide all the way off:** a graphic can slide fully on and off the screen (Motion and effects, "Comes in and goes out").
+- **ProPresenter lyrics on your stream:** song lyrics and Bible verses from the live ProPresenter slide show as a lower third, so whoever clicks slides for the room runs the stream's words too. Set it up once in Graphics, on the ProPresenter tab (ProPresenter 7.9 or newer). Only the words are sent, so there's no NDI. The steps are in the GoStream Remote guide on the website.
 - **Bible verses:** a small verse number, and the reference small on the right.
-
-**What's new in 1.9.6**
-
-- **Brushed gradients:** a two-color box works with the paint-stroke edges.
-
-**What's new in 1.9.5**
-
-- **Brushed shadow:** the shadow under the box follows the paint-stroke edges.
+- **Songs in CAPITALS:** songs can show in all capitals while Bible verses stay normal.
+- **Slide all the way on and off:** a new choice under Motion and effects.
+- **Paint-stroke boxes** now work with pictures, gradients and shadows.
 - **Frosted glass is gone:** it couldn't blur the camera, so it only looked like a faded box.
-
-**What's new in 1.9.4**
-
-- **Brushed pictures:** a picture behind the words now follows the paint-stroke edges.
-
-**What's new in 1.9.3**
-
-- **ProPresenter lyrics:** a lyrics lower third in Graphics that follows the live ProPresenter slide, clear or on a bar. Set it up under Graphics, ProPresenter.
 
 **What's new in 1.9.2**
 

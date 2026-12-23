@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.9
+- Public release of everything from the 1.9.3 to 1.9.8 test builds: ProPresenter lyrics and Bible verses in Graphics, paint-stroke boxes that work with pictures, gradients and shadows, and graphics that slide all the way on and off.
+
 ## 1.9.8 (test build, Windows only)
 - **Songs in CAPITALS:** a new choice for ProPresenter lyrics, under Content. Songs show in all capitals and Bible verses stay as written. (CAPITALS under Text still does everything.)
 - Includes everything in 1.9.7.

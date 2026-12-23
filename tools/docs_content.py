@@ -42,6 +42,39 @@ A.append(dict(key='gostream-remote',name='GoStream Remote',tag='Video switcher Â
   ('Press Graphics','On the booth computer.'),('Press Set it up the first time','It asks for your colors, font and logo. Templates use them from then on.'),('Pick a template or add a graphic','Type your words and drag things where you want them on the preview.'),
   ('Press Send to switcher','Then set the key on the switcher: Type <b>Luma</b>, Fill source <b>MP2</b>, Key source <b>MP2K</b>. The app shows these settings too.'),('Show and hide it','Press Show on a graphic. <b>Hide all</b> takes everything off.')],parts=[
   ('Quick-fire panel','A window of big buttons, just for showing and hiding graphics.'),('Host view','A page for the person on stage that shows what\'s up.'),('Sequence','Runs steps in order, like show a name, wait 6 seconds, hide it.'),('Rundown','Your show in order. Next takes off what\'s up and brings on the next part.'),('Shows','Save everything as Sunday or Wednesday and switch between them.')]),
+ S('propresenter','ProPresenter lyrics and Bible verses','Whoever clicks slides in ProPresenter also runs the words on your live stream. Song lyrics and Bible verses show up as a lower third over your camera, and nobody has to do it twice.','gs-ppverse',parts=[
+  ('How it works','GoStream Remote asks ProPresenter for the words on the live slide and draws them on its own graphics page. It\'s only words, not video, so there\'s no NDI and nothing heavy on the network.'),
+  ('Songs','The lyrics change with every slide.'),('Bible verses','The verse number is small, and the reference, like John 3:16, sits small on the right.'),
+  ('Pictures and blank slides','A slide with no typed words takes the lower third off. It comes back on the next slide with words.'),
+  ('Clear','Clearing the slide in ProPresenter takes it off too.'),
+  ('What it doesn\'t bring','ProPresenter\'s backgrounds, videos and fonts. You pick the look in GoStream Remote.')],
+  note='Any slide with typed words shows. If your sermon slides have typed words and you don\'t want them on the stream, press <b>Stop</b> during the sermon.'),
+ S('propresenter-setup','Set up ProPresenter','You do this once. You need ProPresenter 7.9 or newer, GoStream Remote 1.9.9 or newer, and both computers on the same network.','gs-ppset',steps=[
+  ('Turn on Network in ProPresenter','On the ProPresenter computer, open Settings, then Network, and turn on Network. Write down the address and the port it shows.'),
+  ('Open Graphics on the booth computer','In GoStream Remote, press <b>Graphics</b>. This part only works on the booth computer itself.'),
+  ('Press the ProPresenter tab','It\'s in the row of buttons at the bottom of the window. Press <b>Set up ProPresenter</b>.'),
+  ('Type the address and port, then press Connect','It doesn\'t need a password. The ProPresenter bar near the top turns green when it\'s connected.'),
+  ('Press Add lyrics lower third','It\'s in the ProPresenter bar near the top.'),
+  ('Send the graphics page to the switcher','Skip this if you already use Graphics. Press <b>Send to switcher</b>, then set the key on the switcher: Type <b>Luma</b>, Fill source <b>MP2</b>, Key source <b>MP2K</b>. Turn that key on.'),
+  ('Press Run, then click a slide in ProPresenter','The words come up over your camera. <b>Stop</b> takes them off.')],
+  note='The address in the switcher never changes. You can switch between lyrics, names and other graphics without touching it.'),
+ S('propresenter-look','Change how the lyrics look','Click your lyrics lower third in the list on the left. Everything you can change is on the right.','gs-ppsong',parts=[
+  ('Songs in CAPITALS','Under Content. Songs show in all capitals and Bible verses stay normal. Use it if your songs come through in small letters.'),
+  ('Bible verses','Under Content. Turn it off if you don\'t want the small verse number and the reference on the right.'),
+  ('Lines','Under Content. Keep the lines the way they are on the slide, or run them together.'),
+  ('Box and Gradient','Under Colors and box. Pick one color or two. <b>Box see-through</b> goes from no box at all to solid.'),
+  ('Paint-stroke box','Under Colors and box. Gives the box rough, brushed edges.'),
+  ('Shadow under the box','Under Colors and box. It follows the brushed edges.'),
+  ('Font, size and color','Under Text. The font is the one you pick here, not the one in ProPresenter.'),
+  ('A picture behind the words','Under Pictures, use <b>Extra picture</b> and leave it on Behind the box. Wide, short pictures work best.'),
+  ('Slide on and off','Under Motion and effects. Set Build to Off, then pick <b>Slide all the way on / off</b> from the left, right or bottom. The speed is right below it.'),
+  ('Size and place','Drag it on the preview. Drag the blue dot to resize it. Long verses get smaller letters so they always fit.')]),
+ S('propresenter-fix','If the lyrics don\'t show','Look at the ProPresenter bar at the top of Graphics. It says what\'s live or what\'s wrong.','gs-ppwin',parts=[
+  ('Can\'t reach the ProPresenter computer','Check the address, and that ProPresenter is open. Both computers have to be able to reach each other on the network.'),
+  ('ProPresenter did not answer','Check the port, and that Network is on in ProPresenter\'s settings.'),
+  ('It worked last week','The ProPresenter computer may have a new address. Press <b>Change the ProPresenter address</b> on the ProPresenter tab. Your network person can give that computer an address that never changes.'),
+  ('It says Live, but nothing is on the stream','Check that the graphics page is loaded on the switcher and its key is on.'),
+  ('You see the words twice','Your program is probably showing the ProPresenter screen itself. Cut to a camera.')]),
  S('ptz','PTZ cameras','Moves PTZOptics cameras, and most others that use VISCA over the network.','gs-ptz',steps=[
   ('Press Edit cameras','Type a name and the camera\'s IP address. PTZOptics cameras normally use UDP 1259.'),('Move the camera','Hold an arrow. Use Zoom + and Zoom â€“ to frame the shot.'),('Hold a preset button for one second','That saves the shot. A star shows it\'s saved.'),('Tap the preset to go back to it','Every screen gets the same presets.')],parts=[
   ('Home','Sends the camera to its middle position.'),('Arrow keys','Turn it on to move the camera with your keyboard. Page Up and Page Down zoom.'),('Focus: Auto','The camera keeps focusing by itself.'),('Focus: Manual','Hold Near or Far until it looks sharp. It stays there when people walk in front.'),('Focus once','Focuses one time, then holds.'),('Move, zoom and focus speed','How fast the camera reacts.'),('Camera\'s own tracking','The built-in tracking on PTZOptics Move cameras.')]),
