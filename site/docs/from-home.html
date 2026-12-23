@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Use it from home — Tech Booth Apps</title>
+<meta name="description" content="Run the booth from somewhere else, safely, over a private network.">
+<meta name="theme-color" content="#0F1216">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F1216'/%3E%3Crect x='6' y='9' width='8' height='6' rx='1.5' fill='%23C92A2F'/%3E%3Crect x='6' y='17' width='8' height='6' rx='1.5' fill='%232FB774'/%3E%3Crect x='18' y='9' width='8' height='14' rx='1.5' fill='%23F2A93B'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/site.css">
+<link rel="canonical" href="https://techboothapps.com/docs/from-home">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tech Booth Apps">
+<meta property="og:url" content="https://techboothapps.com/docs/from-home">
+<meta property="og:title" content="Use it from home">
+<meta property="og:description" content="Run the booth from somewhere else, safely, over a private network.">
+<meta property="og:image" content="https://techboothapps.com/og/index.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/docs.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><span class="tally" aria-hidden="true"><i style="background:var(--pgm)"></i><i style="background:var(--pvw)"></i><i style="background:var(--amber)"></i></span>Tech Booth Apps</a>
+  <nav aria-label="Sections"><a href="/switchers">Switchers</a><a href="/lighting">Lighting</a><a href="/sound">Sound</a><a href="/photos">Photos</a><a href="/docs" aria-current="page">Docs</a><a href="/contact">Contact</a></nav>
+  <a class="btn primary" href="/#apps" style="padding:9px 14px;font-size:14px">Download</a>
+</div></header>
+
+<main>
+<div class="wrap docwrap">
+<a class="crumb" href="/docs">← All guides</a>
+<div class="dochead"><div><span class="eyebrow">For every app · Private network</span><h1>Use it from home</h1></div></div>
+<p class="lead">Run the booth from somewhere else, safely, over a private network.</p>
+<div class="docbtns"><button class="btn primary" type="button" onclick="document.querySelectorAll('.doc img').forEach(function(i){i.loading='eager'});setTimeout(function(){print()},300)">Print or save as PDF</button></div>
+<div class="docgrid"><nav class="toc" aria-label="On this page"><b>On this page</b><ol><li><a href="#what">What a private network does</a></li><li><a href="#tailscale">Tailscale: works with any internet router</a></li><li><a href="#teleport">UniFi Teleport: if you have a UniFi gateway</a></li><li><a href="#tips">Tips</a></li></ol></nav>
+<div class="docs"><section class="doc" id="what"><h2>What a private network does</h2>
+<p class="what">It makes your phone or laptop act like it's on the Wi-Fi in the building, no matter where you are. Only devices you let in can connect.</p>
+<p class="tip">Never open the switcher, the sound board, the light console or the booth computer straight to the internet. Anybody could find it.</p></section>
+<section class="doc" id="tailscale"><h2>Tailscale: works with any internet router</h2>
+<p class="what"><a href="https://tailscale.com/download" target="_blank" rel="noopener">Tailscale</a> is a private network app. Personal use is free (a church or business can check its plans), and you don't need a special router.</p>
+<ol><li><b>Install it on the booth computer</b><span>Get it at <a href="https://tailscale.com/download" target="_blank" rel="noopener">tailscale.com/download</a> and sign in.</span></li><li><b>Install it on your phone or laptop</b><span>Sign in with the same account.</span></li><li><b>Copy the booth computer's Tailscale address</b><span>Open Tailscale on the booth computer. The address starts with 100.</span></li><li><b>Open the app and type that address</b><span>In GoStream Remote or V-8HD Controller, choose <b>Control the switcher from another room</b>. For Hog Remote or WING Easy Mode, type it in your browser with the port below.</span></li></ol>
+<h3>What each part does</h3><dl><div><dt>GoStream Remote</dt><dd>Port 8733</dd></div><div><dt>V-8HD Controller</dt><dd>Port 8723</dd></div><div><dt>Hog Remote</dt><dd>Port 8744, like http://100.1.2.3:8744</dd></div><div><dt>WING Easy Mode</dt><dd>Port 8734, like http://100.1.2.3:8734</dd></div></dl>
+<p class="tip">GoStream Switch, and the Hog Remote and WING Easy Mode Android apps, talk straight to the equipment, not to the booth computer. For those, Tailscale needs a <a href="https://tailscale.com/kb/1019/subnets" target="_blank" rel="noopener">subnet router</a> in the building.</p></section>
+<section class="doc" id="teleport"><h2>UniFi Teleport: if you have a UniFi gateway</h2>
+<p class="what">Teleport is the VPN built into many UniFi gateways.</p>
+<ol><li><b>Make an invite in the UniFi app</b><span>Whoever looks after your network does this. Each link is for one device, and it is good for 24 hours.</span></li><li><b>Open the link on your phone</b><span>It uses the WiFiman app.</span></li><li><b>Turn Teleport on</b><span>Then use the apps just like you're in the building, with the same addresses.</span></li></ol></section>
+<section class="doc" id="tips"><h2>Tips</h2>
+<dl><div><dt>Set a PIN</dt><dd>Always do this if you control things from outside.</dd></div><div><dt>Leave the booth computer on</dt><dd>With the app open and sleep turned off.</dd></div><div><dt>Watching the multiview from home?</dt><dd>Set its quality to Low.</dd></div><div><dt>Take people off when they leave the team</dt><dd>Remove their device in Tailscale or UniFi.</dd></div></dl></section></div></div></div>
+</main>
+
+<footer><div class="wrap">
+  <span>Tech Booth Apps · free apps for live production and church tech booths</span>
+  <span><a href="/switchers">Switchers</a> · <a href="/lighting">Lighting</a> · <a href="/sound">Sound</a> · <a href="/photos">Photos</a> · <a href="/docs">Docs</a> · <a href="/contact">Contact</a> · <a href="/tip">Tip</a></span>
+</div></footer>
+
+<dialog id="guide" aria-labelledby="g-title">
+  <div class="g-head"><img id="g-ico" src="" alt=""><div><div class="for" id="g-for"></div><h2 id="g-title"></h2></div><button class="g-close" id="g-close" aria-label="Close the setup guide">×</button></div>
+  <div class="g-tabs" id="g-tabs" role="tablist" aria-label="Guide sections"></div>
+  <div class="g-body" id="g-body" role="tabpanel"></div>
+  <div class="g-foot"><button class="btn" id="g-prev" style="padding:9px 14px;font-size:14px">← Back</button><button class="btn primary" id="g-next" style="padding:9px 14px;font-size:14px">Next →</button></div>
+</dialog>
+<script src="/guides.js"></script>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<script src="/dl.js"></script>
+<script src="/whatsnew.js"></script>
+</body>
+</html>

@@ -157,3 +157,4 @@ dialog#sd-looks::backdrop{background:rgba(5,7,10,.72)}
 #sd-dmx table{width:100%;border-collapse:collapse;margin:0}#sd-dmx th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;padding:6px;border:0;border-bottom:1px solid var(--line);background:none}#sd-dmx td{padding:5px 6px;border:0;border-bottom:1px solid var(--line);color:inherit}#sd-dmx tr.bad input{border-color:#FF9B8F}#sd-dmx-say{font-weight:600;margin:14px 0 6px}.sd-viewing #sd-dmx-b{display:none!important}
 .sheet.plot .dmx td:nth-child(3){font-weight:700}.sheet.plot .dmx td:nth-child(6){white-space:nowrap}.sheet.plot .dmx td:nth-child(7){white-space:normal!important}.sheet.list .dmx th,.sheet.list .dmx td{width:auto!important}
 @media (max-width:600px){#sd-dmx{padding:14px}#sd-dmx input{width:66px}#sd-dmx th,#sd-dmx td{padding:5px 3px;font-size:13px}}
+.sd-howto{align-self:center}

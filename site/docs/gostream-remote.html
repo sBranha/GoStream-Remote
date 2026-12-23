@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to use GoStream Remote — Tech Booth Apps</title>
+<meta name="description" content="Runs an OSEE GoStream switcher and your PTZ cameras from a computer, tablet or phone.">
+<meta name="theme-color" content="#0F1216">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F1216'/%3E%3Crect x='6' y='9' width='8' height='6' rx='1.5' fill='%23C92A2F'/%3E%3Crect x='6' y='17' width='8' height='6' rx='1.5' fill='%232FB774'/%3E%3Crect x='18' y='9' width='8' height='14' rx='1.5' fill='%23F2A93B'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/site.css">
+<link rel="canonical" href="https://techboothapps.com/docs/gostream-remote">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tech Booth Apps">
+<meta property="og:url" content="https://techboothapps.com/docs/gostream-remote">
+<meta property="og:title" content="How to use GoStream Remote">
+<meta property="og:description" content="Runs an OSEE GoStream switcher and your PTZ cameras from a computer, tablet or phone.">
+<meta property="og:image" content="https://techboothapps.com/og/gostream-remote.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/docs.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><span class="tally" aria-hidden="true"><i style="background:var(--pgm)"></i><i style="background:var(--pvw)"></i><i style="background:var(--amber)"></i></span>Tech Booth Apps</a>
+  <nav aria-label="Sections"><a href="/switchers">Switchers</a><a href="/lighting">Lighting</a><a href="/sound">Sound</a><a href="/photos">Photos</a><a href="/docs" aria-current="page">Docs</a><a href="/contact">Contact</a></nav>
+  <a class="btn primary" href="/#apps" style="padding:9px 14px;font-size:14px">Download</a>
+</div></header>
+
+<main>
+<div class="wrap docwrap">
+<a class="crumb" href="/docs">← All guides</a>
+<div class="dochead"><img src="https://cdn.jsdelivr.net/gh/sBranha/GoStream-Remote@5ed956d72481613d977063ad45fef7ace935f820/website/img/icon-gostream.png" alt=""><div><span class="eyebrow">Video switcher · OSEE GoStream</span><h1>How to use GoStream Remote</h1></div></div>
+<p class="lead">Runs an OSEE GoStream switcher and your PTZ cameras from a computer, tablet or phone.</p>
+<div class="docbtns"><button class="btn primary" type="button" onclick="document.querySelectorAll('.doc img').forEach(function(i){i.loading='eager'});setTimeout(function(){print()},300)">Print or save as PDF</button><a class="btn" href="/gostream-remote">Back to GoStream Remote</a></div>
+<div class="docgrid"><nav class="toc" aria-label="On this page"><b>On this page</b><ol><li><a href="#start">Get started</a></li><li><a href="#screens">Add phones and other computers</a></li><li><a href="#switch">Switch cameras</a></li><li><a href="#ftb">Fade to black</a></li><li><a href="#keys">Overlays: keys and DSKs</a></li><li><a href="#rec">Record and go live</a></li><li><a href="#files">Get your recordings off the switcher</a></li><li><a href="#scenes">Scenes: several things with one button</a></li><li><a href="#web">Lower thirds from a web page</a></li><li><a href="#gfx">Graphics: make your own lower thirds</a></li><li><a href="#ptz">PTZ cameras</a></li><li><a href="#follow">Follow a person</a></li><li><a href="#audio">Audio</a></li><li><a href="#multi">Multi Source: boxes on the screen</a></li><li><a href="#mon">Monitor multiview</a></li><li><a href="#mvv">See the multiview on phones</a></li><li><a href="#stills">Stills</a></li><li><a href="#menu">Switcher menu</a></li><li><a href="#layout">Set up your screen</a></li><li><a href="#deck">Stream Deck</a></li><li><a href="#update">Updates</a></li><li><a href="#fix">If something isn't working</a></li></ol></nav>
+<div class="docs"><section class="doc" id="start"><h2>Get started</h2>
+<p class="what">One computer in the booth talks to the switcher. Everything else connects to that computer.</p>
+<ol><li><b>Install it on the booth computer</b><span>Get it from the <a href="/gostream-remote#download">download section</a>. The computer has to be on the same network as the switcher.</span></li><li><b>Open it the first time</b><span>Windows may say it protected your PC: click <b>More info</b>, then <b>Run anyway</b>. On a Mac, drag it to Applications, then right-click it and choose <b>Open</b>, then <b>Open</b> again.</span></li><li><b>Choose "This is the booth computer"</b><span>Give it a name, like Tech Booth. Add a PIN if you want to keep other people on the Wi-Fi out.</span></li><li><b>Click Connect on your switcher</b><span>The app finds GoStreams by itself. If yours isn't there, type its IP address. You can read it on the switcher under Settings, then Network.</span></li><li><b>Turn off sleep on that computer</b><span>It has to stay awake for phones and other computers to work.</span></li></ol>
+<p class="tip">Want to look around first? Press <b>Try the demo</b>. It uses pretend switchers, so nothing real changes.</p></section>
+<section class="doc" id="screens"><h2>Add phones and other computers</h2>
+<p class="what">Every screen shows the same thing. Press CUT on one and they all change.</p>
+<ol><li><b>Install the same app</b><span>Windows, Mac or Android.</span></li><li><b>Choose "Control the switcher from another room"</b><span>Tap the booth computer when it shows up. Type the PIN if you set one.</span></li><li><b>iPad or iPhone?</b><span>Open the booth computer's address in Safari. The booth computer shows the address under <b>Switchers</b>.</span></li></ol>
+<p class="tip">Not in the building? See <a href="/docs/from-home">Use it from home</a>.</p></section>
+<section class="doc" id="switch"><h2>Switch cameras</h2>
+<p class="what">Red is on the air now. Green is up next.</p>
+<figure><img src="/docs/img/gs-main.jpg" width="1500" height="1000" loading="lazy" alt="GoStream Remote: Switch cameras"></figure>
+<ol><li><b>Tap the next camera in the Preview column</b><span>It turns green.</span></li><li><b>Press CUT or AUTO</b><span>CUT changes right away. AUTO mixes to it over the time you set.</span></li></ol>
+<h3>What each part does</h3><dl><div><dt>Program</dt><dd>Puts that input on the air right now, with no preview.</dd></div><div><dt>Preview</dt><dd>Picks what goes on next.</dd></div><div><dt>CUT</dt><dd>Swaps preview onto the air instantly.</dd></div><div><dt>AUTO</dt><dd>Does the same with a transition.</dd></div><div><dt>Mix, Dip, Wipe</dt><dd>The kind of transition AUTO uses.</dd></div><div><dt>Rate</dt><dd>How long the transition takes.</dd></div><div><dt>T-bar</dt><dd>Drag it to mix by hand. It stays where you leave it.</dd></div><div><dt>Rename</dt><dd>Type your own names, like Pulpit cam.</dd></div><div><dt>Horizontal / Vertical</dt><dd>Shows the buttons across or down.</dd></div></dl>
+<p class="tip">On a keyboard: <b>1 to 9</b> picks the preview, <b>Space</b> is CUT and <b>Enter</b> is AUTO.</p></section>
+<section class="doc" id="ftb"><h2>Fade to black</h2>
+<p class="what">Takes the picture and the sound out together, like at the end of a service.</p>
+<figure class=tall><img src="/docs/img/gs-trans.jpg" width="477" height="1160" loading="lazy" alt="GoStream Remote: Fade to black"></figure>
+<ol><li><b>Press Fade to black</b><span>The program picture fades to black and the sound slides down with it.</span></li><li><b>Press it again</b><span>The picture comes back and the sound returns to where it was.</span></li></ol>
+<h3>What each part does</h3><dl><div><dt>FTB fades sound</dt><dd>On means the sound goes down too. Tap it to turn that off if you only want the picture to fade.</dd></div></dl></section>
+<section class="doc" id="keys"><h2>Overlays: keys and DSKs</h2>
+<p class="what">Things that sit on top of the picture, like a logo or a lower third.</p>
+<dl><div><dt>Key 1 to 4</dt><dd>Overlays that sit on the picture. How many you have depends on your switcher.</dd></div><div><dt>DSK 1 and 2</dt><dd>Overlays that sit on top of everything.</dd></div></dl>
+<p class="tip">Tap one to put it on, tap again to take it off. Red means it's on the air. Set up what each one shows in <b>Switcher menu</b>.</p></section>
+<section class="doc" id="rec"><h2>Record and go live</h2>
+<p class="what">Starts and stops the switcher's own recording and streaming.</p>
+<dl><div><dt>Go live</dt><dd>Starts the stream you set up on the switcher. It shows LIVE and a clock.</dd></div><div><dt>Program recording</dt><dd>Records what's on the air.</dd></div><div><dt>ISO recording</dt><dd>Records every input as its own file, plus program. Only on ISO models.</dd></div><div><dt>ISO channels</dt><dd>Picks which inputs ISO recording saves. Green means it will be recorded.</dd></div><div><dt>Stop</dt><dd>Ends the recording.</dd></div></dl></section>
+<section class="doc" id="files"><h2>Get your recordings off the switcher</h2>
+<p class="what">Copies files from the switcher's drive to the booth computer. Nothing on the switcher is changed or deleted.</p>
+<ol><li><b>Press Recordings</b><span>On the booth computer. The switcher's drive opens like a folder.</span></li><li><b>Tick what you want</b><span>Single files or whole folders. Click a folder name to look inside.</span></li><li><b>Pick where to save</b><span>Press <b>Choose folder</b>.</span></li><li><b>Press Download selected</b><span>If the switcher is still recording, copying waits until it stops.</span></li></ol></section>
+<section class="doc" id="scenes"><h2>Scenes: several things with one button</h2>
+<p class="what">For example, a Sermon button that picks the camera, moves it, puts up the lower third and takes it.</p>
+<figure><img src="/docs/img/gs-scene.jpg" width="698" height="722" loading="lazy" alt="GoStream Remote: Scenes: several things with one button"></figure>
+<ol><li><b>Press New scene</b><span>In the Scenes panel.</span></li><li><b>Give it a name</b><span>Like Sermon or Worship.</span></li><li><b>Choose what it does</b><span>Leave anything you don't need on "no change".</span></li><li><b>Pick what happens at the end</b><span>Stay on Preview, CUT, or AUTO.</span></li><li><b>Press Save scene</b><span>Tap the button to run it. Right-click it to change or delete it.</span></li></ol>
+<h3>What each part does</h3><dl><div><dt>Multi Source layout</dt><dd>Which box layout to load.</dd></div><div><dt>Preview source</dt><dd>Which input to line up.</dd></div><div><dt>Camera and Camera preset</dt><dd>Which PTZ camera to move, and where.</dd></div><div><dt>Follow</dt><dd>Turns auto-tracking on or off.</dd></div><div><dt>Lower-third page</dt><dd>Which saved page to load.</dd></div><div><dt>DSK</dt><dd>Puts an overlay on or takes it off.</dd></div></dl></section>
+<section class="doc" id="web"><h2>Lower thirds from a web page</h2>
+<p class="what">Shows a web page over your video, like a name or a song title.</p>
+<figure><img src="/docs/img/gs-web.jpg" width="699" height="687" loading="lazy" alt="GoStream Remote: Lower thirds from a web page"></figure>
+<ol><li><b>Paste the page's address</b><span>The full address, starting with http.</span></li><li><b>Press Send to switcher</b><span>It loads in the switcher's web input.</span></li><li><b>Type a name and press Save this page</b><span>Now it's one tap next time.</span></li><li><b>Choose the media player that shows it</b><span>Player 1 or Player 2.</span></li><li><b>Press the DSK button</b><span>That puts it on the air. Press again to take it off.</span></li></ol></section>
+<section class="doc" id="gfx"><h2>Graphics: make your own lower thirds</h2>
+<p class="what">A designer for names, titles, clocks, countdowns, logos and full pages. It opens in its own window so it can sit on another monitor.</p>
+<ol><li><b>Press Graphics</b><span>On the booth computer.</span></li><li><b>Press Set it up the first time</b><span>It asks for your colors, font and logo. Templates use them from then on.</span></li><li><b>Pick a template or add a graphic</b><span>Type your words and drag things where you want them on the preview.</span></li><li><b>Press Send to switcher</b><span>Then set the key on the switcher: Type <b>Luma</b>, Fill source <b>MP2</b>, Key source <b>MP2K</b>. The app shows these settings too.</span></li><li><b>Show and hide it</b><span>Press Show on a graphic. <b>Hide all</b> takes everything off.</span></li></ol>
+<h3>What each part does</h3><dl><div><dt>Quick-fire panel</dt><dd>A window of big buttons, just for showing and hiding graphics.</dd></div><div><dt>Host view</dt><dd>A page for the person on stage that shows what's up.</dd></div><div><dt>Sequence</dt><dd>Runs steps in order, like show a name, wait 6 seconds, hide it.</dd></div><div><dt>Rundown</dt><dd>Your show in order. Next takes off what's up and brings on the next part.</dd></div><div><dt>Shows</dt><dd>Save everything as Sunday or Wednesday and switch between them.</dd></div></dl></section>
+<section class="doc" id="ptz"><h2>PTZ cameras</h2>
+<p class="what">Moves PTZOptics cameras, and most others that use VISCA over the network.</p>
+<figure class=tall><img src="/docs/img/gs-ptz.jpg" width="698" height="1597" loading="lazy" alt="GoStream Remote: PTZ cameras"></figure>
+<ol><li><b>Press Edit cameras</b><span>Type a name and the camera's IP address. PTZOptics cameras normally use UDP 1259.</span></li><li><b>Move the camera</b><span>Hold an arrow. Use Zoom + and Zoom – to frame the shot.</span></li><li><b>Hold a preset button for one second</b><span>That saves the shot. A star shows it's saved.</span></li><li><b>Tap the preset to go back to it</b><span>Every screen gets the same presets.</span></li></ol>
+<h3>What each part does</h3><dl><div><dt>Home</dt><dd>Sends the camera to its middle position.</dd></div><div><dt>Arrow keys</dt><dd>Turn it on to move the camera with your keyboard. Page Up and Page Down zoom.</dd></div><div><dt>Focus: Auto</dt><dd>The camera keeps focusing by itself.</dd></div><div><dt>Focus: Manual</dt><dd>Hold Near or Far until it looks sharp. It stays there when people walk in front.</dd></div><div><dt>Focus once</dt><dd>Focuses one time, then holds.</dd></div><div><dt>Move, zoom and focus speed</dt><dd>How fast the camera reacts.</dd></div><div><dt>Camera's own tracking</dt><dd>The built-in tracking on PTZOptics Move cameras.</dd></div></dl></section>
+<section class="doc" id="follow"><h2>Follow a person</h2>
+<p class="what">The camera keeps the person you pick in the middle of the shot.</p>
+<ol><li><b>Press Follow a person</b><span>In the PTZ panel. A window opens with the camera's live picture and outlines around the people it finds.</span></li><li><b>Tap the person</b><span>The camera starts following.</span></li><li><b>Set the zoom yourself</b><span>Following never changes the zoom.</span></li><li><b>Stop it</b><span>Press <b>Following – tap to stop</b>, or just move the camera by hand.</span></li></ol>
+<h3>What each part does</h3><dl><div><dt>Pick someone else</dt><dd>Changes who it follows.</dd></div><div><dt>Also follow them on</dt><dd>Has your other cameras follow the same person.</dd></div><div><dt>Slowest speed that moves this camera</dt><dd>For older cameras that sit still at low speeds. Use the Test buttons to find it.</dd></div></dl>
+<p class="tip">If two people cross and it can't tell who's who, it holds the shot instead of guessing. Keep the screen open while it follows.</p></section>
+<section class="doc" id="audio"><h2>Audio</h2>
+<p class="what">The switcher's sound levels.</p>
+<dl><div><dt>Fader</dt><dd>Slide it to set the level. The bar beside it shows the sound coming in.</dd></div><div><dt>Mute</dt><dd>Turns that input's sound off.</dd></div><div><dt>AFV</dt><dd>Audio follows video. You only hear it when that input is on the air.</dd></div><div><dt>Bigger / Smaller</dt><dd>Changes the size of the faders.</dd></div></dl></section>
+<section class="doc" id="multi"><h2>Multi Source: boxes on the screen</h2>
+<p class="what">Puts two to four pictures on the air at once, like a speaker beside slides.</p>
+<figure><img src="/docs/img/gs-ms.jpg" width="1500" height="1089" loading="lazy" alt="GoStream Remote: Multi Source: boxes on the screen"></figure>
+<ol><li><b>Tap a layout</b><span>Side by side, quad, large with a small corner, and more.</span></li><li><b>Tap a window, then a source</b><span>That picks what goes in each box.</span></li><li><b>Move and size it</b><span>Drag a window to move it. Drag the orange corner to size it. Double-click to center it.</span></li><li><b>Put Multi Source on Program</b><span>Pick it like any camera.</span></li><li><b>Press Save as new</b><span>Your layout joins the top row.</span></li></ol>
+<h3>What each part does</h3><dl><div><dt>Undo and Redo</dt><dd>Also Ctrl+Z and Ctrl+Y.</dd></div><div><dt>Lock</dt><dd>Stops a window from being moved by accident.</dd></div><div><dt>Crop</dt><dd>Trims the edges of a window.</dd></div><div><dt>Shape</dt><dd>Rounded corners, circles, pills, and a border.</dd></div><div><dt>Background</dt><dd>What shows behind the windows.</dd></div><div><dt>Live picture</dt><dd>Shows the real picture behind the boxes, if you have a capture device.</dd></div></dl></section>
+<section class="doc" id="mon"><h2>Monitor multiview</h2>
+<p class="what">Changes what each box on the multiview monitor shows. It never changes what's on the air.</p>
+<figure><img src="/docs/img/gs-mon.jpg" width="1500" height="685" loading="lazy" alt="GoStream Remote: Monitor multiview"></figure>
+<ol><li><b>Open the Monitor multiview tab</b><span>Beside Multi Source.</span></li><li><b>Tap a box, then a source</b><span>The monitor changes right away.</span></li></ol>
+<h3>What each part does</h3><dl><div><dt>Standard order</dt><dd>Puts preview and program in the big boxes, then the inputs in order.</dd></div><div><dt>Save as my default</dt><dd>Remembers it the way it is now.</dd></div><div><dt>Restore my default</dt><dd>Puts it back after somebody moves things.</dd></div><div><dt>Audio meter</dt><dd>Shows sound levels on that box.</dd></div><div><dt>Safe-area marker</dt><dd>Shows the edges to stay inside.</dd></div></dl></section>
+<section class="doc" id="mvv"><h2>See the multiview on phones</h2>
+<p class="what">Shows the switcher's multiview picture on every screen that's connected.</p>
+<ol><li><b>Connect a USB capture device</b><span>Run HDMI from the switcher's multiview output into it, and plug it into the booth computer.</span></li><li><b>Pick it in the Multiview panel</b><span>On the booth computer. It remembers it.</span></li><li><b>Choose the quality</b><span>Medium for the building's Wi-Fi. Low when someone is watching from home.</span></li><li><b>Leave "Send to phones &amp; computers" on</b><span>Phones see the picture by themselves. Tap Full screen to make it big.</span></li></ol></section>
+<section class="doc" id="stills"><h2>Stills</h2>
+<p class="what">The pictures stored inside the switcher.</p>
+<ol><li><b>Press Stills</b><span>You see what's in each slot.</span></li><li><b>Press Add picture or Replace</b><span>It fits your picture to the screen. Replace asks first.</span></li><li><b>Press Player 1 or Player 2 on a still</b><span>That media player shows it. Then switch to that player like a camera.</span></li></ol></section>
+<section class="doc" id="menu"><h2>Switcher menu</h2>
+<p class="what">All of the switcher's own settings, on your screen: inputs, outputs, transitions, keys, colors, audio, streaming and network.</p>
+<p class="tip">Changes go to the switcher right away. Be careful with network settings, since changing them can disconnect the app.</p></section>
+<section class="doc" id="layout"><h2>Set up your screen</h2>
+<p class="what">Each screen keeps its own layout, so a phone and the booth can look different.</p>
+<figure><img src="/docs/img/gs-layout.jpg" width="1500" height="1000" loading="lazy" alt="GoStream Remote: Set up your screen"></figure>
+<dl><div><dt>Top row</dt><dd>Picks which three panels sit across the top.</dd></div><div><dt>Panels</dt><dd>Type a number to move one, or press Shown to hide it. You can also drag a panel by its dots.</dd></div><div><dt>Pop out</dt><dd>Opens a panel in its own window for another monitor.</dd></div><div><dt>Fit to screen</dt><dd>Makes everything bigger or smaller.</dd></div><div><dt>Button size</dt><dd>Normal, Large or Huge.</dd></div><div><dt>Buttons per row</dt><dd>How many inputs show across.</dd></div><div><dt>Add person</dt><dd>Saves a layout under someone's name, so each operator gets their own.</dd></div><div><dt>Reset this layout</dt><dd>Puts it back to how it came.</dd></div></dl></section>
+<section class="doc" id="deck"><h2>Stream Deck</h2>
+<p class="what">Puts the same controls on an Elgato Stream Deck.</p>
+<ol><li><b>Download the Stream Deck plugin</b><span>From the <a href="/gostream-remote#download">download section</a>.</span></li><li><b>Double-click it</b><span>The Stream Deck app adds the keys.</span></li><li><b>Drag keys onto your Stream Deck</b><span>Cameras, CUT, AUTO, scenes, presets, recording and more. They light up red and green.</span></li></ol>
+<p class="tip">There's a ready-made layout for the 32-key Stream Deck XL.</p></section>
+<section class="doc" id="update"><h2>Updates</h2>
+<p class="what">New versions download by themselves. A green bar says when one is ready. Nothing restarts until you press <b>Restart and update</b>, so it can't interrupt a service.</p></section>
+<section class="doc" id="fix"><h2>If something isn't working</h2>
+<dl><div><dt>It can't find the switcher</dt><dd>Check that it's on and on the same network, then type its IP address.</dd></div><div><dt>A phone can't find the booth computer</dt><dd>Check that it's on the same Wi-Fi, not the guest Wi-Fi, and that the app is open on the booth computer.</dd></div><div><dt>"Installer integrity check has failed"</dt><dd>The download got damaged. Download it again from the site.</dd></div></dl></section></div></div></div>
+</main>
+
+<footer><div class="wrap">
+  <span>Tech Booth Apps · free apps for live production and church tech booths</span>
+  <span><a href="/switchers">Switchers</a> · <a href="/lighting">Lighting</a> · <a href="/sound">Sound</a> · <a href="/photos">Photos</a> · <a href="/docs">Docs</a> · <a href="/contact">Contact</a> · <a href="/tip">Tip</a></span>
+</div></footer>
+
+<dialog id="guide" aria-labelledby="g-title">
+  <div class="g-head"><img id="g-ico" src="" alt=""><div><div class="for" id="g-for"></div><h2 id="g-title"></h2></div><button class="g-close" id="g-close" aria-label="Close the setup guide">×</button></div>
+  <div class="g-tabs" id="g-tabs" role="tablist" aria-label="Guide sections"></div>
+  <div class="g-body" id="g-body" role="tabpanel"></div>
+  <div class="g-foot"><button class="btn" id="g-prev" style="padding:9px 14px;font-size:14px">← Back</button><button class="btn primary" id="g-next" style="padding:9px 14px;font-size:14px">Next →</button></div>
+</dialog>
+<script src="/guides.js"></script>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<script src="/dl.js"></script>
+<script src="/whatsnew.js"></script>
+</body>
+</html>
