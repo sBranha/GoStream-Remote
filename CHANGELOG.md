@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.4 (test build, Windows only)
+- **A picture behind the words follows the paint-stroke edges.** With "Paint-stroke box" on, the picture used to cover the brushed edges with a plain rectangle; now it is cut to the same brush shape.
+- Includes everything in 1.9.3.
+
 ## 1.9.3 (test build, Windows only)
 - **ProPresenter lyrics in Graphics.** A lyrics lower third shows the words on the live ProPresenter slide, on the same graphics page the switcher already uses, so whoever clicks slides for the room runs the stream's lyrics too.
   - Set up once on the booth computer: Graphics, **ProPresenter** tab, type the ProPresenter computer's address and port (ProPresenter: Settings, Network). Needs ProPresenter 7.9 or newer. It only reads the words; no NDI, no video, no password.

@@ -1,4 +1,8 @@
-GoStream Remote 1.9.3 (test build)
+GoStream Remote 1.9.4 (test build)
+
+**What's new in 1.9.4**
+
+- **Brushed pictures:** a picture behind the words now follows the paint-stroke edges.
 
 **What's new in 1.9.3**
 
