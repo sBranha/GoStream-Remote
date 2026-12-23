@@ -16,7 +16,7 @@ const crypto = require('crypto');
 const { createProPresenter, okHost, okPort } = require('./propresenter');
 
 const KINDS = ['lower', 'text', 'clock', 'countdown', 'image', 'full', 'ticker', 'shape', 'qr', 'poll', 'score', 'weather'];
-const ANIMS = ['fade', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'wipe', 'pop', 'blur', 'type', 'none'];
+const ANIMS = ['off-left', 'off-right', 'off-down', 'fade', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'wipe', 'pop', 'blur', 'type', 'none'];
 // "Build": each part (box, lines, picture, name, title, extras) comes in on its own, one after another
 const BUILDS = ['', 'wipe', 'slide', 'pop', 'rise', 'drop', 'draw', 'type', 'blur', 'flip'];
 const BUILD_OUTS = ['reverse', 'fade', 'slide', 'wipe', 'pop', 'drop', 'cut'];
@@ -115,7 +115,7 @@ function baseLayer(kind) {
     poll: { question: 'What do you think?' },
     score: { a: 'HOME', b: 'AWAY', sa: 0, sb: 0, ca: '#d8452f', cb: '#2f6fe0', period: '1st' },
     sheet: { url: '', every: 60 },
-    lyrics: { on: false, lines: 'keep' }, // the words come from the live ProPresenter slide
+    lyrics: { on: false, lines: 'keep', verse: true }, // the words come from the live ProPresenter slide
   };
 }
 
@@ -365,6 +365,7 @@ function clean(layer, patch) {
   });
   sub('lyrics', (q, o) => {
     if ('on' in q) o.on = !!q.on && (L.kind === 'lower' || L.kind === 'text');
+    if ('verse' in q) o.verse = !!q.verse;
     if ('lines' in q) o.lines = pick(q.lines, ['keep', 'join'], o.lines);
   });
   return L;

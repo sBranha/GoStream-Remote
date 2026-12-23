@@ -58,6 +58,8 @@ ${'' /* fonts that come with the app */}
 .gx.gx-on{opacity:1;transform:none;filter:none;visibility:visible;transition-delay:0s}
 .gx-ghost .gx{visibility:visible}
 .gx.gx-sleep,.gx.gx-sleep *{animation-play-state:paused!important}
+.gx.a-off-left,.gx.a-off-right,.gx.a-off-down{opacity:1;transform:translate(var(--ox,0px),var(--oy,0px));transition:transform var(--t) cubic-bezier(.45,0,.25,1),visibility 0s linear var(--t)}
+.gx.a-off-left.gx-on,.gx.a-off-right.gx-on,.gx.a-off-down.gx-on{transform:none;transition-delay:0s}
 .gx.a-slide-left{transform:translateX(-80px)}.gx.a-slide-right{transform:translateX(80px)}.gx.a-slide-up{transform:translateY(60px)}.gx.a-slide-down{transform:translateY(-60px)}
 .gx.a-pop{transform:scale(.6)}.gx.a-blur{filter:blur(18px)}
 .gx.a-wipe{opacity:1;clip-path:inset(0 100% 0 0)}.gx.a-wipe.gx-on{clip-path:inset(0 0 0 0)}
@@ -106,6 +108,10 @@ ${'' /* fonts that come with the app */}
 .gx .gx-txt{display:flex;flex-direction:column;justify-content:center;min-width:0;position:relative;z-index:1}
 .gx .gx-l1,.gx .gx-l2,.gx .gx-li{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.15}
 .gx .gx-nowrap{white-space:pre;overflow:hidden}
+.gx .gx-l1.gx-sc{align-self:stretch}
+.gx .gx-vn{font-size:.65em;vertical-align:.3em;line-height:0;margin-right:.25em}
+.gx .gx-ref{display:block;text-align:right;font-size:.65em;margin-top:.15em}
+.gx .gx-scb .gx-ref{margin-right:1.2em}
 .gx .gx-l2:empty,.gx .gx-l1:empty{display:none}
 .gx .gx-tab{position:absolute;left:0;bottom:100%;font-weight:800;letter-spacing:.06em;padding:.18em .6em;z-index:2;white-space:nowrap}
 .gx .gx-t2{box-sizing:border-box;display:flex;align-items:center;flex:none}
@@ -198,6 +204,37 @@ ${'' /* fonts that come with the app */}
     }
     return `M0,40 L${top.join(' L')} L1000,26 L994,70 L1000,120 L990,180 L${bot.join(' L')} L0,170 L8,120 L2,80 Z`;
   })();
+  /**
+   * A Bible slide: one line that is only a reference ("Luke 2:40", "1 John 3:16-18 (NKJV)") plus the verse.
+   * Gives { ref, body: [text or { n: verse number }] }, or null when the slide is not scripture (songs stay as they are).
+   */
+  const REF = /^(?!.*(?:day|Service|Doors|Time|Starts?|[AaPp]\.?[Mm]\.?) ?\d|.*\d ?[AaPp]\.?[Mm]\b)((?:[1-3]|I{1,3})\s?)?[A-Z][A-Za-z.]*(?: (?:of )?[A-Z][A-Za-z.]*)* (\d{1,3}):(\d{1,3})(?:\s?[-–—,]\s?(?:\d{1,3}:)?\d{1,3})*(?:\s*[([]?[A-Z][A-Za-z]{1,6}\d{0,4}[)\]]?)?$/;
+  function scripture(text) {
+    const lines = String(text || '').split('\n');
+    if (lines.length < 2) return null;
+    const at = REF.test(lines[lines.length - 1]) ? lines.length - 1 : REF.test(lines[0]) ? 0 : -1;
+    if (at < 0) return null;
+    const ref = lines[at];
+    const m = /:(\d{1,3})(?:\s?[-–—]\s?(\d{1,3})(?!:|\d))?/.exec(ref);
+    const from = +m[1];
+    const to = Math.max(from, +(m[2] || 0));
+    const txt = lines.filter((_, i) => i !== at).join('\n');
+    const body = [];
+    let last = 0;
+    // a verse number is stuck to its first word (40And), or stands before it at the start of the verse (40 And)
+    txt.replace(/(^|\s)(\d{1,3})(\s?)(?=["'“‘([]*[A-Za-z])/g, (all, pre, n, gap, i) => {
+      const before = txt.slice(0, i).trim();
+      const inRange = +n >= from && +n <= to;
+      if (gap ? !(inRange && (!before || /[.!?;:,"'”’)]$/.test(before))) : /^(?:st|nd|rd|th)\b/.test(txt.slice(i + all.length))) return all;
+      body.push(txt.slice(last, i) + pre, { n });
+      last = i + all.length;
+      return all;
+    });
+    body.push(txt.slice(last));
+    return { ref, body };
+  }
+  const scriptureHtml = (sc, join) =>
+    sc.body.map((x) => (x.n ? `<span class="gx-vn">${x.n}</span>` : esc(join ? x.replace(/\n+/g, ' ') : x))).join('') + `<span class="gx-ref">${esc(sc.ref)}</span>`;
   // the box's gradient inside the paint stroke, turned the same way as a CSS gradient (90 = left to right)
   const brushGrad = (a, b, angle) => {
     const t = ((angle || 90) * Math.PI) / 180;
@@ -378,7 +415,7 @@ ${'' /* fonts that come with the app */}
       const barsOn2 = D.bars && !S.tab && !!line2;
       const nowrap = S.fitText && L.kind !== 'text' ? ' gx-nowrap' : '';
       const under = S.accentSide === 'under' && S.accentW ? `<div class="gx-under gx-p" data-r="line" style="background:${S.accent};width:${Math.max(40, S.accentW * 8)}px;height:${Math.max(2, Math.round(S.accentW / 2.5))}px"></div>` : '';
-      const l1 = `<div class="gx-l1${nowrap} gx-p" data-r="text" style="${textCss(L, true)}">${dot}${barsOn1 ? bars : ''}${esc(line1)}${check}</div>`;
+      const l1 = `<div class="gx-l1${nowrap}${o.html1 ? (S.brush ? ' gx-sc gx-scb' : ' gx-sc') : ''} gx-p" data-r="text" style="${textCss(L, true)}">${dot}${barsOn1 ? bars : ''}${o.html1 || esc(line1)}${check}</div>`;
       const l2txt = `<div class="gx-l2${nowrap} gx-p" data-r="text2" style="${textCss(L, false, true)};margin-top:${o.labelFirst ? 0 : Math.round(S.size2 * 0.12)}px;margin-bottom:${o.labelFirst ? Math.round(S.size2 * 0.1) : 0}px">${barsOn2 ? bars : ''}${esc(line2)}</div>`;
       const tier = S.tier2 !== 'none' && line2;
       const inner = o.labelFirst ? l2txt + l1 + under : l1 + under + (tier ? '' : l2txt);
@@ -462,11 +499,11 @@ ${'' /* fonts that come with the app */}
           if (el._L) paint(el._L, el);
         });
       }
-      const key = [c.dataset.h, L.w, L.h].join('|');
+      const key = [c.dataset.h, L.w, L.h, L.style.brush].join('|');
       if (c.dataset.fit === key) return;
       c.dataset.fit = key;
       const cs = getComputedStyle(box);
-      const room = L.h - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 2 * (L.style.border || 0);
+      const room = L.h - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 2 * (L.style.border || 0) - (L.style.brush ? L.h * 0.16 : 0); // keep clear of the rough paint edges
       let fs = L.style.size;
       t.style.fontSize = fs + 'px';
       while (fs > 14 && t.offsetHeight > room) {
@@ -482,8 +519,11 @@ ${'' /* fonts that come with the app */}
           if (isLyr(L)) {
             // the live ProPresenter slide; while it fades out after a blank slide the last words stay in it
             const words = ppText() || ppLast || 'Your lyrics show here';
-            const shown = L.lyrics.lines === 'join' ? words.replace(/\n+/g, ' ') : words;
-            return { html: textBoxHtml({ ...L, items: [], style: { ...L.style, tier2: 'none' } }, shown, ''), media: textBoxMedia(L, null), swap: 'ly' + shown, lyrics: true };
+            const join = L.lyrics.lines === 'join';
+            const sc = L.lyrics.verse === false ? null : scripture(words);
+            const shown = join ? words.replace(/\n+/g, ' ') : words;
+            const html1 = sc ? scriptureHtml(sc, join) : '';
+            return { html: textBoxHtml({ ...L, items: [], style: { ...L.style, tier2: 'none' } }, shown, '', { html1 }), media: textBoxMedia(L, null), swap: 'ly' + shown, lyrics: true };
           }
           const i = itemIdx(L);
           const it = i >= 0 ? L.items[i] : null;
@@ -880,6 +920,9 @@ ${'' /* fonts that come with the app */}
       const moCls = build && el._mo === 'in' ? ' gx-enter' : build && el._mo === 'out' ? ' gx-leave' : '';
       el.className = 'gx k-' + L.kind + (build ? ' a-build' + moCls : ' a-' + L.anim) + (isOn ? ' gx-on' : '') + (L.id === sel ? ' gx-sel' : '') + (msel.has(L.id) ? ' gx-msel' : '') + (L.kind === 'full' ? ' gx-full' : '') + (L.locked ? ' gx-lock' : '');
       el.style.setProperty('--t', (L.animMs || 0) + 'ms');
+      // "all the way off": how far this graphic has to go to be fully off the screen (with room for its shadow)
+      el.style.setProperty('--ox', (L.anim === 'off-left' ? -Math.max(0, L.x + L.w + 80) : L.anim === 'off-right' ? Math.max(0, W - L.x + 80) : 0) + 'px');
+      el.style.setProperty('--oy', (L.anim === 'off-down' ? Math.max(0, H - L.y + 80) : 0) + 'px');
       // off and faded out: stop its animations and videos so it costs nothing (the designer shows the picked one)
       const awake = isOn || (opts.ghosts && (L.id === sel || msel.has(L.id) || !stage.classList.contains('gx-only')));
       clearTimeout(el._sleep);
@@ -1074,5 +1117,5 @@ ${'' /* fonts that come with the app */}
       serverNow,
     };
   }
-  window.GFX = { mount, W, H, ICONS, fmtLeft, fmtUp };
+  window.GFX = { scripture, mount, W, H, ICONS, fmtLeft, fmtUp };
 })();

@@ -1,4 +1,9 @@
-GoStream Remote 1.9.6 (test build)
+GoStream Remote 1.9.7 (test build)
+
+**What's new in 1.9.7**
+
+- **Slide all the way off:** a graphic can slide fully on and off the screen (Motion and effects, "Comes in and goes out").
+- **Bible verses:** a small verse number, and the reference small on the right.
 
 **What's new in 1.9.6**
 

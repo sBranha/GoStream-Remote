@@ -41,7 +41,7 @@ test('ProPresenter: the words follow the live slide; blank, Clear and a lost con
   const g = createGraphics({ file: path.join(d, 'g.json'), dir: path.join(d, 'img'), proOpts: { fast: 20, slow: 40, hold: 300 } });
   try {
     const id = g.command({ op: 'add', kind: 'text', patch: { lyrics: { on: true, lines: 'nope' } } }).id;
-    assert.deepStrictEqual(g.view().layers[0].lyrics, { on: true, lines: 'keep' });
+    assert.deepStrictEqual(g.view().layers[0].lyrics, { on: true, lines: 'keep', verse: true });
     assert.strictEqual(g.command({ op: 'ppSet', host: 'bad host/', port: 1 }).ok, false);
     assert.strictEqual(g.command({ op: 'ppSet', host: '127.0.0.1', port: 0 }).ok, false);
     assert.strictEqual(g.command({ op: 'ppSet', host: '127.0.0.1', port: P.port }).ok, true);

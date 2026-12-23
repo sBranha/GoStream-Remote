@@ -13,7 +13,7 @@ try { gfxOffAir = localStorage.getItem('gsr-gfx-offair') === '1'; gfxShowAll = l
 const GFX_KINDS = [['lower', 'Lower third', 'ti-id-badge-2'], ['text', 'Text', 'ti-typography'], ['clock', 'Clock', 'ti-clock'], ['countdown', 'Countdown', 'ti-hourglass'], ['image', 'Picture / logo', 'ti-photo'], ['full', 'Full screen', 'ti-rectangle'], ['ticker', 'Ticker', 'ti-news'], ['shape', 'Shape / icon', 'ti-star'], ['qr', 'QR code', 'ti-qrcode'], ['poll', 'Poll', 'ti-chart-bar'], ['score', 'Scoreboard', 'ti-scoreboard'], ['weather', 'Weather', 'ti-cloud']];
 const GFX_BUILDS = [['', 'Off (whole graphic moves together)'], ['wipe', 'Wipe open'], ['slide', 'Slide and settle'], ['pop', 'Pop with bounce'], ['rise', 'Lines rise up'], ['drop', 'Drop in'], ['draw', 'Draw on (line, then opens)'], ['type', 'Typing'], ['blur', 'Blur into focus'], ['flip', 'Flip down']];
 const GFX_BUILD_OUTS = [['reverse', 'Same way back (reverse)'], ['fade', 'Fade'], ['slide', 'Slide away'], ['wipe', 'Wipe closed'], ['pop', 'Shrink away'], ['drop', 'Drop up'], ['cut', 'Cut (instantly)']];
-const GFX_ANIMS = [['slide-left', 'Slide in from left'], ['slide-right', 'Slide in from right'], ['slide-up', 'Slide up'], ['slide-down', 'Slide down'], ['fade', 'Fade'], ['wipe', 'Wipe'], ['pop', 'Pop (scale up)'], ['blur', 'Blur in'], ['type', 'Type in'], ['none', 'Cut (no animation)']];
+const GFX_ANIMS = [['off-left', 'Slide all the way on / off, left side'], ['off-right', 'Slide all the way on / off, right side'], ['off-down', 'Slide all the way on / off, bottom'], ['slide-left', 'Slide in from left'], ['slide-right', 'Slide in from right'], ['slide-up', 'Slide up'], ['slide-down', 'Slide down'], ['fade', 'Fade'], ['wipe', 'Wipe'], ['pop', 'Pop (scale up)'], ['blur', 'Blur in'], ['type', 'Type in'], ['none', 'Cut (no animation)']];
 const GFX_FX = [['spin', 'Spin'], ['pulse', 'Pulse'], ['bounce', 'Bounce'], ['float', 'Float'], ['wiggle', 'Wiggle'], ['shimmer', 'Shimmer'], ['glow', 'Glow'], ['breathe', 'Breathe'], ['path', 'Fly across the screen']];
 const GFX_ICONS = ['star', 'heart', 'cross', 'hands', 'mic', 'play', 'video', 'photo', 'music', 'chat', 'globe', 'mail', 'at', 'phone', 'bell', 'check', 'thumb', 'fire', 'gift', 'live', 'arrow', 'pin', 'calendar'];
 const GFX_EMOJI = ['⭐', '🌟', '✨', '❤️', '🔥', '🙏', '✝️', '🎉', '🎵', '🎤', '📢', '👍', '👏', '😂', '😍', '🙌', '🏆', '⚽', '🏀', '🏈', '⚾', '🎮', '📺', '🎙️', '💡', '🇺🇸'];
@@ -323,7 +323,7 @@ function gfxEditor() {
   const textKinds = ['lower', 'text', 'full'];
   const ly = !!(L.lyrics && L.lyrics.on);
   if (k === 'text' || k === 'lower') c += chk('lyrics.on', ly, 'Show the live ProPresenter slide');
-  if (ly) c += f('Lines', sel('lyrics.lines', [['keep', 'Same lines as the slide'], ['join', 'Run the lines together']], L.lyrics.lines)) + `<p class="hint" style="margin:0">The words follow whoever clicks slides in ProPresenter. A blank slide takes them down. For something behind the words, use <b>Colors and box</b>, or <b>Pictures → Extra picture</b>.</p>`;
+  if (ly) c += f('Lines', sel('lyrics.lines', [['keep', 'Same lines as the slide'], ['join', 'Run the lines together']], L.lyrics.lines)) + chk('lyrics.verse', L.lyrics.verse !== false, 'Bible verses: small verse number, reference on the right') + `<p class="hint" style="margin:0">The words follow whoever clicks slides in ProPresenter. A blank slide takes them down. For something behind the words, use <b>Colors and box</b>, or <b>Pictures → Extra picture</b>.</p>`;
   if (!ly && textKinds.includes(k) && !(L.items.length && (L.listMode !== 'cycle' || k === 'lower'))) c += f(k === 'lower' ? 'Name / top line' : 'Top line', area('text.line1', L.text.line1)) + f(k === 'lower' ? 'Title / second line' : 'Second line', area('text.line2', L.text.line2));
   if (k === 'lower' || k === 'text') c += gfxLayoutPick(L);
   if (k === 'clock') c += f('Layout', sel('clock.layout', [['box', 'Time in a box'], ['date', 'Time with date under it'], ['analog', 'Analog dial']], L.clock.layout)) + chk('clock.h24', L.clock.h24, '24-hour') + chk('clock.seconds', L.clock.seconds, 'Seconds') + chk('clock.date', L.clock.date, 'Date under the time');
@@ -400,7 +400,7 @@ function gfxEditor() {
   if (L.build) {
     mo += f('Goes out', sel('buildOut', GFX_BUILD_OUTS, L.buildOut || 'reverse'));
     mo += rng('animMs', L.animMs, 150, 3000, 50, 'Speed of each part (ms)') + rng('stagger', L.stagger == null ? 90 : L.stagger, 0, 400, 10, 'Gap between parts (ms)') + rng('energy', L.energy == null ? 1 : L.energy, 0, 3, 0.1, 'Bounce');
-  } else mo += f('Comes in', sel('anim', GFX_ANIMS, L.anim)) + rng('animMs', L.animMs, 0, 3000, 50, 'In / out speed (ms)');
+  } else mo += f('Comes in and goes out', sel('anim', GFX_ANIMS, L.anim)) + rng('animMs', L.animMs, 0, 3000, 50, 'In / out speed (ms)');
   if (['lower', 'text'].includes(k)) {
     mo += `<div class="gsub">Live extras</div><div class="gdays">${chk('deco.bars', D.bars, 'Sound bars')}${chk('deco.dot', D.dot, 'Pulsing dot')}${chk('deco.check', D.check, 'Check badge')}${L.style.logoRound ? chk('deco.ring', D.ring, 'Spinning ring on photo') : ''}</div>`;
   }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.7 (test build, Windows only)
+- **Graphics can slide all the way on and off the screen.** Motion and effects, "Comes in and goes out": left side, right side or bottom, with no bounce and no fade. The older slides only move a little while they fade. With lyrics, a blank slide, a Clear or Off slides the whole bar away, and it slides back in on the next slide with words.
+- **Bible verses:** the verse number is smaller than the words, and the reference (Luke 2:40) is smaller and all the way to the right on its own line. Only slides with a reference line are changed; songs stay as they are. It can be turned off under Content.
+- Includes everything in 1.9.6.
+
 ## 1.9.6 (test build, Windows only)
 - **Gradients work with the paint-stroke box.** It used to show only the first color.
 - Includes everything in 1.9.5.
