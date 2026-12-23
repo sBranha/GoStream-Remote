@@ -435,11 +435,45 @@ ${'' /* fonts that come with the app */}
       if (c.mode !== 'up' && left <= 0 && c.zeroText) return c.zeroText;
       return c.mode === 'up' ? fmtUp(left) : fmtLeft(left);
     }
+    const isLyr = (L) => !!(L.lyrics && L.lyrics.on);
+    const ppText = () => (state && state.pp && state.pp.text) || '';
+    let ppLast = '';
+    // a slide with more words than fit gets smaller letters, so it never runs out of its frame
+    function fitLyrics(L, el, c) {
+      const box = c.querySelector('.gx-txt');
+      const t = c.querySelector('.gx-l1');
+      if (!box || !t || !t.clientWidth) return;
+      if (document.fonts && document.fonts.status === 'loading' && !el._fontWait) {
+        el._fontWait = true;
+        document.fonts.ready.then(() => {
+          el._fontWait = false;
+          c.dataset.fit = '';
+          if (el._L) paint(el._L, el);
+        });
+      }
+      const key = [c.dataset.h, L.w, L.h].join('|');
+      if (c.dataset.fit === key) return;
+      c.dataset.fit = key;
+      const cs = getComputedStyle(box);
+      const room = L.h - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 2 * (L.style.border || 0);
+      let fs = L.style.size;
+      t.style.fontSize = fs + 'px';
+      while (fs > 14 && t.offsetHeight > room) {
+        fs = Math.max(14, fs * 0.95);
+        t.style.fontSize = fs.toFixed(1) + 'px';
+      }
+    }
     function piece(L) {
       const S = L.style;
       switch (L.kind) {
         case 'lower':
         case 'text': {
+          if (isLyr(L)) {
+            // the live ProPresenter slide; while it fades out after a blank slide the last words stay in it
+            const words = ppText() || ppLast || 'Your lyrics show here';
+            const shown = L.lyrics.lines === 'join' ? words.replace(/\n+/g, ' ') : words;
+            return { html: textBoxHtml({ ...L, items: [], style: { ...L.style, tier2: 'none' } }, shown, ''), media: textBoxMedia(L, null), swap: 'ly' + shown, lyrics: true };
+          }
           const i = itemIdx(L);
           const it = i >= 0 ? L.items[i] : null;
           if (L.kind === 'text' && L.items.length && L.listMode === 'build') {
@@ -815,7 +849,8 @@ ${'' /* fonts that come with the app */}
       }
       el.style.display = '';
       // its time to leave has passed: take it down here too, even if the booth computer can't be reached
-      const isOn = L.on && !(L.offAt && serverNow() > L.offAt + 1000);
+      // lyrics: a blank or cleared slide takes the whole graphic down until there are words again
+      const isOn = L.on && !(L.offAt && serverNow() > L.offAt + 1000) && (!isLyr(L) || !!opts.still || !!ppText());
       const build = L.build && !opts.still ? L.build : '';
       el._L = L;
       if (build) {
@@ -886,7 +921,11 @@ ${'' /* fonts that come with the app */}
             if (pr && pr.catch) pr.catch((e) => playFail(m, m.dataset.vid || 'video', e));
           }
         });
-        if (swapNow) c.firstElementChild && c.firstElementChild.classList.add('gx-swap');
+        if (swapNow) {
+          // lyrics: only the words change, the box or picture behind them stays still
+          const sw = p.lyrics ? c.querySelector('.gx-l1') : c.firstElementChild;
+          if (sw) sw.classList.add('gx-swap');
+        }
         if (build) {
           el._n = markParts(L, c);
           c.style.setProperty('--n', String(el._n));
@@ -906,8 +945,9 @@ ${'' /* fonts that come with the app */}
           const strip = c.querySelector('.gx-strip');
           if (strip) strip.dataset.w = String(strip.scrollWidth / 2);
         }
-        if (S.fitText) fitText(c);
+        if (S.fitText && !p.lyrics) fitText(c);
       }
+      if (p.lyrics && S.fitText) fitLyrics(L, el, c);
       c.querySelectorAll('video').forEach((v) => {
         if (el._awake) {
           if (v.paused) {
@@ -946,6 +986,7 @@ ${'' /* fonts that come with the app */}
     function update(s, force) {
       if (s && s.layers) s = { ...s, layers: s.layers.map(noVideo) };
       state = s;
+      if (ppText()) ppLast = ppText();
       offset = s.now - Date.now();
       vers = new Map((s.links || []).filter((l) => l.v).map((l) => [l.id, l.v]));
       fonts();

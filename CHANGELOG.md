@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.3 (test build, Windows only)
+- **ProPresenter lyrics in Graphics.** A lyrics lower third shows the words on the live ProPresenter slide, on the same graphics page the switcher already uses, so whoever clicks slides for the room runs the stream's lyrics too.
+  - Set up once on the booth computer: Graphics, **ProPresenter** tab, type the ProPresenter computer's address and port (ProPresenter: Settings, Network). Needs ProPresenter 7.9 or newer. It only reads the words; no NDI, no video, no password.
+  - Two ready-made looks: clear (nothing behind the words) and on a bar. Color, font, place and a picture behind the words are changed like any other graphic.
+  - A blank slide or a Clear in ProPresenter takes the words down. Slides with a lot of words get smaller letters to fit. Only one lyrics graphic is on at a time.
+  - If the connection drops, the last words stay up to 10 seconds, then leave; it reconnects by itself.
+  - The ProPresenter computer's address is never sent to phones, other screens or exports.
+
 ## 1.9.2
 - Updates are checked against GitHub's SHA-256 before they are used, and a damaged download is replaced instead of being opened again.
 

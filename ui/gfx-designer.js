@@ -8,6 +8,7 @@ const apiCmd = (c) => (window.GSR ? window.GSR.api(c) : Promise.resolve({ ok: fa
 let gfxState = null, gfxOpen = false, gfxSel = null, gfxMsel = new Set(), gfxView = null, gfxLiveView = null, gfxDrag = null, gfxSendT = {}, gfxMsg = '';
 let gfxTab = '', gfxTplCat = 'lower', gfxOffAir = false, gfxDrafts = {}, gfxMissing = new Set(), gfxStyleClip = null, gfxSecs = new Set(['content', 'colors']), gfxWizard = false, gfxSeqEdit = null, gfxGName = null;
 let gfxShowAll = false;
+let gfxProForm = null; // the ProPresenter address being typed
 try { gfxOffAir = localStorage.getItem('gsr-gfx-offair') === '1'; gfxShowAll = localStorage.getItem('gsr-gfx-all') === '1'; } catch (e) {}
 const GFX_KINDS = [['lower', 'Lower third', 'ti-id-badge-2'], ['text', 'Text', 'ti-typography'], ['clock', 'Clock', 'ti-clock'], ['countdown', 'Countdown', 'ti-hourglass'], ['image', 'Picture / logo', 'ti-photo'], ['full', 'Full screen', 'ti-rectangle'], ['ticker', 'Ticker', 'ti-news'], ['shape', 'Shape / icon', 'ti-star'], ['qr', 'QR code', 'ti-qrcode'], ['poll', 'Poll', 'ti-chart-bar'], ['score', 'Scoreboard', 'ti-scoreboard'], ['weather', 'Weather', 'ti-cloud']];
 const GFX_BUILDS = [['', 'Off (whole graphic moves together)'], ['wipe', 'Wipe open'], ['slide', 'Slide and settle'], ['pop', 'Pop with bounce'], ['rise', 'Lines rise up'], ['drop', 'Drop in'], ['draw', 'Draw on (line, then opens)'], ['type', 'Typing'], ['blur', 'Blur into focus'], ['flip', 'Flip down']];
@@ -320,7 +321,10 @@ function gfxEditor() {
   // ----- content -----
   let c = '';
   const textKinds = ['lower', 'text', 'full'];
-  if (textKinds.includes(k) && !(L.items.length && (L.listMode !== 'cycle' || k === 'lower'))) c += f(k === 'lower' ? 'Name / top line' : 'Top line', area('text.line1', L.text.line1)) + f(k === 'lower' ? 'Title / second line' : 'Second line', area('text.line2', L.text.line2));
+  const ly = !!(L.lyrics && L.lyrics.on);
+  if (k === 'text' || k === 'lower') c += chk('lyrics.on', ly, 'Show the live ProPresenter slide');
+  if (ly) c += f('Lines', sel('lyrics.lines', [['keep', 'Same lines as the slide'], ['join', 'Run the lines together']], L.lyrics.lines)) + `<p class="hint" style="margin:0">The words follow whoever clicks slides in ProPresenter. A blank slide takes them down. For something behind the words, use <b>Colors and box</b>, or <b>Pictures → Extra picture</b>.</p>`;
+  if (!ly && textKinds.includes(k) && !(L.items.length && (L.listMode !== 'cycle' || k === 'lower'))) c += f(k === 'lower' ? 'Name / top line' : 'Top line', area('text.line1', L.text.line1)) + f(k === 'lower' ? 'Title / second line' : 'Second line', area('text.line2', L.text.line2));
   if (k === 'lower' || k === 'text') c += gfxLayoutPick(L);
   if (k === 'clock') c += f('Layout', sel('clock.layout', [['box', 'Time in a box'], ['date', 'Time with date under it'], ['analog', 'Analog dial']], L.clock.layout)) + chk('clock.h24', L.clock.h24, '24-hour') + chk('clock.seconds', L.clock.seconds, 'Seconds') + chk('clock.date', L.clock.date, 'Date under the time');
   if (k === 'countdown' || k === 'score') c += gfxCdEditor(L, f, sel, chk, txt, col, num);
@@ -330,7 +334,7 @@ function gfxEditor() {
   if (k === 'poll') c += f('Question', txt('poll.question', L.poll.question));
   if (k === 'score') c += `<div class="g2">${f('Team 1', txt('score.a', L.score.a))}${f('Color', col('score.ca', L.score.ca))}${f('Team 2', txt('score.b', L.score.b))}${f('Color', col('score.cb', L.score.cb))}</div><div class="rrow gscore"><b>${esc(L.score.a)} ${L.score.sa}</b><button data-a="score" data-t="a" data-v="1">+1</button><button data-a="score" data-t="a" data-v="-1">−1</button><b>${esc(L.score.b)} ${L.score.sb}</b><button data-a="score" data-t="b" data-v="1">+1</button><button data-a="score" data-t="b" data-v="-1">−1</button></div>` + f('Period', txt('score.period', L.score.period, '1st'));
   if (k === 'weather') c += `<p class="hint" style="margin:0">Shows the temperature for the town set under <b>More → Weather</b>.</p>` + f('Second line (empty = town name, - = none)', txt('text.line2', L.text.line2));
-  if (['lower', 'text', 'image', 'ticker', 'poll'].includes(k)) c += gfxListEditor(L, f, sel, num);
+  if (!ly && ['lower', 'text', 'image', 'ticker', 'poll'].includes(k)) c += gfxListEditor(L, f, sel, num);
   h += gfxSec('content', 'Content', c);
 
   // ----- colours and box -----
@@ -485,7 +489,7 @@ function gfxLiveInfo() {
 setInterval(() => { if (gfxOpen) gfxLiveInfo(); }, 250);
 
 /* ---------- templates row under the preview ---------- */
-const GFX_TPL_CATS = [['lower', 'Lower thirds'], ['pod', 'Podcast & creator'], ['clock', 'Clocks'], ['cd', 'Countdowns'], ['text', 'Text & screens'], ['extra', 'Extras'], ['pkg', 'Show packages']];
+const GFX_TPL_CATS = [['lower', 'Lower thirds'], ['pro', 'ProPresenter lyrics'], ['pod', 'Podcast & creator'], ['clock', 'Clocks'], ['cd', 'Countdowns'], ['text', 'Text & screens'], ['extra', 'Extras'], ['pkg', 'Show packages']];
 function gfxTemplates() {
   const row = $('gfxtpl');
   if (!row || !window.GFXT) return;
@@ -514,7 +518,7 @@ function gfxTplPreview(t) {
   const b = gfxBrand();
   const brand = { ...b, logo: b.logo || '' };
   const L = { ...gfxTplBase(t.kind), ...window.GFXT.fill(t.patch, brand), id: 'tpl-' + t.id, on: true, anim: 'none' };
-  ['style', 'cd', 'clock', 'ticker', 'shape', 'qr', 'poll', 'score', 'shape3d', 'warp', 'text', 'repeat', 'sched', 'sheet'].forEach((k) => { L[k] = { ...gfxTplBase(t.kind)[k], ...((window.GFXT.fill(t.patch, brand) || {})[k] || {}) }; });
+  ['style', 'cd', 'clock', 'ticker', 'shape', 'qr', 'poll', 'score', 'shape3d', 'warp', 'text', 'repeat', 'sched', 'sheet', 'lyrics'].forEach((k) => { L[k] = { ...gfxTplBase(t.kind)[k], ...((window.GFXT.fill(t.patch, brand) || {})[k] || {}) }; });
   if (t.kind === 'countdown' && L.cd.mode !== 'up') { L.cd.left = L.cd.mode === 'to' ? 25 * 60000 : 298000; L.cd.total = 300000; }
   if (t.kind === 'image' && !L.image && !L.items.length) { L.kind = 'shape'; L.shape = { t: 'icon', icon: t.id === 'x-flag' ? 'globe' : 'star' }; L.style = { ...L.style, bg: b.primary, bgAlpha: 1 }; }
   return L;
@@ -571,7 +575,7 @@ function gfxApplyLook(id) {
 }
 
 /* ---------- the "More" tabs: brand and looks, show files, sequences, rundown, comments, switcher, weather ---------- */
-const GFX_TABS = [['brand', 'Brand & looks'], ['shows', 'Show files'], ['seq', 'Sequences'], ['rundown', 'Rundown'], ['comments', 'Comments'], ['switcher', 'Switcher'], ['weather', 'Weather'], ['keys', 'Keys']];
+const GFX_TABS = [['pro', 'ProPresenter'], ['brand', 'Brand & looks'], ['shows', 'Show files'], ['seq', 'Sequences'], ['rundown', 'Rundown'], ['comments', 'Comments'], ['switcher', 'Switcher'], ['weather', 'Weather'], ['keys', 'Keys']];
 function gfxMore() {
   const box = $('gfxmore');
   if (!box || !gfxState) return;
@@ -581,7 +585,11 @@ function gfxMore() {
   const P = gfxState.page;
   const layers = gfxState.layers;
   const groups = [...new Set(layers.map((x) => x.group).filter(Boolean))];
-  if (gfxTab === 'brand') {
+  if (gfxTab === 'pro') {
+    h = `<p class="hint">The words on the live ProPresenter slide, on the stream. Whoever clicks slides for the room runs these too. It only brings the words, not ProPresenter's moving backgrounds.</p>
+      <div class="hint">On the ProPresenter computer: open Settings, Network, and turn on Network. The address and port are shown there. Needs ProPresenter 7.9 or newer.</div>
+      ${gfxProForm ? `<div class="rrow"><input type="text" id="gfxpphost" placeholder="Address, like 192.168.1.50" value="${esc(gfxProForm.host)}" style="max-width:240px"><input type="text" id="gfxppport" inputmode="numeric" placeholder="Port" value="${esc(gfxProForm.port)}" style="max-width:110px"><button class="on-green" data-a="ppsave">Connect</button><button data-a="ppcancel">Cancel</button></div>` : `<div class="rrow"><button data-a="ppedit">${gfxState.pp && gfxState.pp.set ? 'Change the ProPresenter address' : 'Set up ProPresenter'}</button></div>`}`;
+  } else if (gfxTab === 'brand') {
     const b = P.brand;
     const fonts = (gfxState.fontsList || []).map((x) => [x, x.split(',')[0]]);
     h = `<div class="gmore2"><div><div class="gsub">Brand kit</div><p class="hint">Set your colors, font and logo once: templates use them, and changing one here changes every graphic that uses it.</p>
@@ -650,7 +658,18 @@ function gfxWizardGo() {
 }
 
 /* ---------- the window ---------- */
+// the ProPresenter row: is it connected, what is live, and the lyrics buttons
+function gfxProRow() {
+  const el = $('gfxpro');
+  if (!el || !gfxState) return;
+  const pp = gfxState.pp || {};
+  const ls = gfxState.layers.filter((l) => l.lyrics && l.lyrics.on);
+  if (!pp.set && !ls.length) { el.innerHTML = ''; return; }
+  const say = pp.state === 'ok' ? (pp.text ? 'Live: ' + pp.text.replace(/\n/g, ' / ').slice(0, 90) : 'Connected. No words on the live slide.') : pp.state === 'error' ? pp.error : pp.state === 'connecting' ? 'Connecting…' : 'Not set up yet.';
+  el.innerHTML = `<b>ProPresenter</b>${ls.map((l) => `<button class="${l.on ? 'on-red' : 'on-green'}" data-gtog="${l.id}">${l.on ? 'Stop' : 'Run'}: ${esc(l.name)}</button>`).join('')}${ls.length ? '' : '<button class="on-green" data-a="tpl" data-v="ly-clear">Add lyrics lower third</button>'}<span class="gconn ${pp.state === 'ok' ? 'ok' : ''}">${esc(say)}</span>${pp.set ? '' : '<button class="gsm" data-a="tab" data-v="pro">Set up</button>'}`;
+}
 function gfxHead() {
+  gfxProRow();
   const m = $('gfxmsg');
   if (m) m.textContent = gfxMsg;
   const c = $('gfxconn');
@@ -702,6 +721,7 @@ function gfxRender() {
     d.innerHTML = `<div class="rbox"><div class="rrow"><h2 style="flex:1">Graphics</h2><span id="gfxmsg" class="hint"></span><button data-a="undo" title="Undo the last design change">Undo</button><button data-a="retake" title="Bring back what you just took off">Bring back</button><button data-gall="1">Hide all</button><button class="on-red" data-a="clearall" title="Takes every graphic off and pauses sequences, repeats and schedules until you press Resume">CLEAR ALL</button><button data-a="quick">Quick-fire panel</button><button data-a="hostview">Host view</button><button data-gclose="1">Close</button></div>
      <div id="gfxalert"></div>
      <div class="rrow" id="gfxout"></div>
+     <div class="rrow" id="gfxpro"></div>
      <div class="gfxgrid"><div class="gfxleft"><div class="gadd">${GFX_KINDS.map(([k, l, ic]) => `<button data-gadd="${k}"><i class="ti ${ic}" aria-hidden="true"></i> ${l}</button>`).join('')}</div><div id="gfxlist"></div></div>
      <div class="gfxmid"><div id="gfxprev"><div id="gfxstage"></div><div id="gfxguide"></div><div id="gfxrs" title="Drag to resize"></div><div id="gfxrs2" title="Drag to make the picture bigger or smaller"></div></div>
       <div class="rrow" id="gfxtools"></div>
@@ -740,6 +760,7 @@ function gfxInput(e) {
   const t = e.target;
   const L = gfxCur();
   if (t.id === 'gfxgname') { gfxGName = t.value; return; }
+  if (t.id === 'gfxpphost' || t.id === 'gfxppport') { if (gfxProForm) gfxProForm[t.id === 'gfxpphost' ? 'host' : 'port'] = t.value; return; }
   if (t.dataset.gpage) { if (e.type === 'input') return; gfxCmd({ op: 'page', page: { [t.dataset.gpage]: t.value } }); return; }
   if (t.dataset.brand) { if (e.type === 'input' && t.tagName === 'SELECT') return; if (e.type === 'input' && t.type === 'color') return; gfxCmd({ op: 'brand', brand: { [t.dataset.brand]: t.value } }); return; }
   if (t.dataset.page) { if (e.type === 'input') return; if (t.dataset.page === 'wunit') gfxCmd({ op: 'page', page: { weather: { unit: t.value } } }); else gfxCmd({ op: 'page', page: { [t.dataset.page]: t.checked } }); return; }
@@ -976,6 +997,9 @@ function gfxClick(e) {
     case 'anadd': { const first = gfxState.layers.find((l) => l.kind === 'lower' || l.kind === 'text'); if (!first) { gfxMsg = 'Add a lower third first.'; gfxHead(); break; } gfxCmd({ op: 'page', page: { autoNames: [...gfxState.page.autoNames, { input: 0, id: first.id, once: true }] } }); break; }
     case 'andel': gfxCmd({ op: 'page', page: { autoNames: gfxState.page.autoNames.filter((x, i) => i !== +v) } }); break;
     case 'anreset': apiCmd({ type: 'gfx', op: 'autoNamesReset' }).then(() => { gfxMsg = 'Next time each camera goes live counts as the first time.'; gfxHead(); }); break;
+    case 'ppedit': apiCmd({ type: 'gfx', op: 'ppGet' }).then((x) => { if (x && x.ok) gfxProForm = { host: x.host, port: x.port }; else gfxMsg = (x && x.error) || 'Could not open that.'; gfxRender(); }); return;
+    case 'ppcancel': gfxProForm = null; gfxMore(); return;
+    case 'ppsave': gfxProForm = { host: $('gfxpphost').value.trim(), port: $('gfxppport').value.trim() }; gfxMsg = ''; gfxCmd({ op: 'ppSet', ...gfxProForm }).then((x) => { if (x && x.ok) { gfxProForm = null; gfxRender(); } }); return;
     case 'geo': { const q = (($('gfxwq') || {}).value || '').trim(); apiCmd({ type: 'gfx', op: 'geocode', q }).then((r) => { const box = $('gfxgeo'); if (!box) return; box.innerHTML = r && r.ok ? (r.places.length ? r.places.map((p) => `<button data-a="geopick" data-lat="${p.lat}" data-lon="${p.lon}" data-name="${esc(p.name)}">${esc(p.name)}</button>`).join(' ') : '<p class="hint">Nothing found.</p>') : `<p class="hint">${esc((r && r.error) || 'Could not look that up.')}</p>`; }); break; }
     case 'geopick': gfxCmd({ op: 'page', page: { weather: { place: ds.name, lat: +ds.lat, lon: +ds.lon } } }); break;
   }
@@ -1059,6 +1083,7 @@ document.addEventListener('keydown', (e) => {
 .gscore{gap:6px;align-items:center;flex-wrap:wrap}.gscore button{min-height:34px;padding:4px 10px}
 .gdraftbar{border:1px solid #f5b942;border-radius:10px;padding:8px;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .hint.warn{color:#f5b942}
+#gfxpro{flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:12px}#gfxpro:empty{display:none}
 #gfxalert{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}#gfxalert:empty{display:none}.galert{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid #f5b942;background:rgba(245,185,66,.08);border-radius:10px;padding:8px 12px;font-size:14px}.galert.red{border-color:#e24b4a;background:rgba(226,75,74,.12)}.galert span{flex:1;min-width:200px}
 #gfxmore{margin-top:12px}.gmorebody{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto}
 .gmore2{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media (max-width:900px){.gmore2{grid-template-columns:1fr}}

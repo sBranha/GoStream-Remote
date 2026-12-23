@@ -433,6 +433,8 @@ function createHost(opts) {
           return { ok: false, error: 'Could not look that up (is this computer on the internet?).' };
         }
       }
+      // the ProPresenter computer's address is seen and changed only on the booth computer, like the other addresses
+      if ((cmd.op === 'ppGet' || cmd.op === 'ppSet') && !local) return { ok: false, error: 'Set up ProPresenter on the booth computer itself.' };
       if (cmd.op === 'missing') return { ok: true, ids: graphics.missing() };
       if (cmd.op === 'pickLocal') {
         // only the booth computer's own screen can browse its files

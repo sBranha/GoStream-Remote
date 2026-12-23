@@ -1,4 +1,8 @@
-GoStream Remote 1.9.2
+GoStream Remote 1.9.3 (test build)
+
+**What's new in 1.9.3**
+
+- **ProPresenter lyrics:** a lyrics lower third in Graphics that follows the live ProPresenter slide, clear or on a bar. Set it up under Graphics, ProPresenter.
 
 **What's new in 1.9.2**
 

@@ -13,6 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { createProPresenter, okHost, okPort } = require('./propresenter');
 
 const KINDS = ['lower', 'text', 'clock', 'countdown', 'image', 'full', 'ticker', 'shape', 'qr', 'poll', 'score', 'weather'];
 const ANIMS = ['fade', 'slide-left', 'slide-right', 'slide-up', 'slide-down', 'wipe', 'pop', 'blur', 'type', 'none'];
@@ -114,6 +115,7 @@ function baseLayer(kind) {
     poll: { question: 'What do you think?' },
     score: { a: 'HOME', b: 'AWAY', sa: 0, sb: 0, ca: '#d8452f', cb: '#2f6fe0', period: '1st' },
     sheet: { url: '', every: 60 },
+    lyrics: { on: false, lines: 'keep' }, // the words come from the live ProPresenter slide
   };
 }
 
@@ -183,7 +185,7 @@ function defaults(kind) {
 function upgrade(L) {
   const base = defaults(pick(L.kind, KINDS, 'text'));
   const out = { ...base, ...L };
-  for (const k of ['deco', 'style', 'repeat', 'sched', 'shape3d', 'warp', 'clock', 'cd', 'ticker', 'shape', 'qr', 'poll', 'score', 'sheet', 'text']) out[k] = { ...base[k], ...(L[k] || {}) };
+  for (const k of ['deco', 'style', 'repeat', 'sched', 'shape3d', 'warp', 'clock', 'cd', 'ticker', 'shape', 'qr', 'poll', 'score', 'sheet', 'text', 'lyrics']) out[k] = { ...base[k], ...(L[k] || {}) };
   const S = out.style;
   const had = L.style && Array.isArray(L.style.r) && L.style.r.length === 4;
   if (!had && L.style && ('radius' in L.style || 'corners' in L.style)) {
@@ -361,6 +363,10 @@ function clean(layer, patch) {
     if ('url' in q) o.url = /^(https:\/\/[^\s]{1,500})?$/.test(String(q.url)) ? String(q.url) : o.url;
     if ('every' in q) o.every = num(q.every, 15, 3600, o.every);
   });
+  sub('lyrics', (q, o) => {
+    if ('on' in q) o.on = !!q.on && (L.kind === 'lower' || L.kind === 'text');
+    if ('lines' in q) o.lines = pick(q.lines, ['keep', 'join'], o.lines);
+  });
   return L;
 }
 
@@ -373,7 +379,8 @@ function nextAt(hm, fromMs) {
   return d.getTime();
 }
 
-function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetchText = null, clients = () => ({}), linkEvery = 3000 } = {}) {
+function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetchText = null, clients = () => ({}), linkEvery = 3000, proOpts = {} } = {}) {
+  let stopped = false;
   let data = {
     page: { bg: 'transparent', key: '#00b140', hideOnFtb: false, autoNames: [], brand: { primary: '#ef9f27', secondary: '#d8452f', dark: '#0c0f16', light: '#ffffff', font: FONTS[0], logo: '' }, weather: { place: '', lat: null, lon: null, unit: 'F' }, showTimer: { startAt: 0, running: false, left: 0, wrap: 0 }, groupKeys: {}, paused: false, pausedWhy: '' },
     layers: [],
@@ -385,6 +392,7 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     shows: {},
     comments: [],
     weatherNow: null,
+    pp: { host: '', port: 0 }, // the ProPresenter computer (its address is only ever shown on the booth computer)
   };
   try {
     const j = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -398,6 +406,7 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
   for (const k of ['images', 'fonts', 'links', 'seqs', 'comments']) if (!Array.isArray(data[k])) data[k] = [];
   if (!data.rundown || !Array.isArray(data.rundown.items)) data.rundown = { items: [], cur: -1 };
   if (!data.shows || typeof data.shows !== 'object') data.shows = {};
+  if (!data.pp || !okHost(data.pp.host) || !okPort(data.pp.port)) data.pp = { host: '', port: 0 };
   if (dir) fs.mkdirSync(dir, { recursive: true });
   // starting up: a graphic that was on and leaves by itself gets its full time again (older files kept no time)
   data.layers.forEach((L) => {
@@ -443,6 +452,7 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     fontsList: FONTS,
     clients: clients(),
     seqRun: seqStatus(),
+    pp: { ...pro.status(), set: !!data.pp.host },
     problems: { save: saveError, reports: reports.slice(-8) },
   });
   // what a graphics page gets (no PIN): only what it needs to draw
@@ -450,6 +460,7 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     layers: data.layers.map(({ sheet: _s, sched: _c, repeat: _r, hotkey: _h, ...L }) => L),
     page: { bg: data.page.bg, key: data.page.key, weather: { place: data.page.weather.place } },
     weatherNow: data.weatherNow,
+    pp: { text: pro.status().text },
     fonts: data.fonts.map((f) => ({ id: f.id, family: f.family })),
     links: data.links.map((f) => ({ id: f.id, kind: f.kind, family: f.family, v: f.v })),
     now: now(),
@@ -461,6 +472,13 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     if (!quiet) broadcast('gfx', view());
   };
   const find = (id) => data.layers.find((l) => l.id === id);
+  // ProPresenter's live slide. A new slide only goes out to the screens; there is nothing to save.
+  const pro = createProPresenter({
+    onChange: () => broadcast('gfx', view()),
+    wanted: () => data.layers.some((l) => l.on && l.lyrics.on),
+    ...proOpts,
+  });
+  if (data.pp.host) setImmediate(() => !stopped && pro.connect(data.pp.host, data.pp.port));
   const newId = () => crypto.randomBytes(5).toString('hex');
 
   // ---------- undo (design changes) and "bring back what I just took off" ----------
@@ -542,6 +560,16 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     if (L.on === on) return;
     L.on = on;
     if (on) {
+      if (L.lyrics.on) {
+        // one set of lyrics at a time on a page: the new look takes over from the other
+        data.layers.forEach((x) => {
+          if (x !== L && x.on && x.lyrics.on && (x.out === L.out || x.out === 'both' || L.out === 'both')) {
+            x.on = false;
+            x.offAt = 0;
+          }
+        });
+        pro.wake();
+      }
       if ((L.kind === 'countdown' || L.kind === 'score') && !L.cd.running && opts.start && L.cd.mode !== 'up') cdAction(L, 'start');
       if (L.kind === 'countdown' && !L.cd.running && opts.start && L.cd.mode === 'up') cdAction(L, 'start');
       // when it goes off by itself is kept with the graphic, so it still happens after a restart
@@ -782,6 +810,19 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
         repeatNext.clear(); // repeats start counting again from now
         changed();
         return { ok: true };
+      case 'ppGet':
+        return { ok: true, host: data.pp.host, port: data.pp.port || '' };
+      case 'ppSet': {
+        // empty address = stop using ProPresenter
+        const h = String(cmd.host || '').trim();
+        const p = Number(cmd.port);
+        if (h && !okHost(h)) return { ok: false, error: 'That address does not look right.' };
+        if (h && !okPort(p)) return { ok: false, error: 'Type the port shown in ProPresenter under Settings, Network.' };
+        data.pp = h ? { host: h, port: p } : { host: '', port: 0 };
+        pro.connect(data.pp.host, data.pp.port);
+        changed();
+        return { ok: true };
+      }
       case 'seqStop':
         if (cmd.id) running.delete(cmd.id);
         else stopAll();
@@ -1308,6 +1349,8 @@ function createGraphics({ file, dir, broadcast = () => {}, now = Date.now, fetch
     namedOnce.clear();
   }
   function stop() {
+    stopped = true;
+    pro.stop();
     // write anything still waiting, so a change made just before the app closes is kept
     if (savePending) { clearTimeout(saveTimer); writeNow(); }
     clearInterval(tick);
