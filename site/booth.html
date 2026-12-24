@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Booth list — Tech Booth Apps</title>
-<meta name="description" content="Private list.">
+<title>Private — Tech Booth Apps</title>
+<meta name="description" content="Private.">
 <meta name="theme-color" content="#0F1216">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F1216'/%3E%3Crect x='6' y='9' width='8' height='6' rx='1.5' fill='%23C92A2F'/%3E%3Crect x='6' y='17' width='8' height='6' rx='1.5' fill='%232FB774'/%3E%3Crect x='18' y='9' width='8' height='14' rx='1.5' fill='%23F2A93B'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/site.css">
@@ -24,6 +24,7 @@
 .bl :is(button,input[type=checkbox]):focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 .bl .add{display:grid;grid-template-columns:1fr 210px auto;gap:10px}.bl .login{display:grid;gap:12px;max-width:380px}.bl .login label{font-weight:700;font-size:15px;display:grid;gap:6px}
 .bl .foot{margin-top:34px}.bl .formmsg{min-height:1.5em;margin:10px 0 0}
+.bl .crumb{background:none;border:0;padding:0;font:inherit;font-size:15px;font-weight:600;cursor:pointer;min-height:44px}.cat .li{width:56px;height:56px;border-radius:14px;background:#1F252D;display:grid;place-items:center}.cat .li svg{width:28px;height:28px}
 @media (max-width:600px){.bl .add{grid-template-columns:1fr}.bl .add .btn{justify-content:center}}
 </style>
 </head>
@@ -37,15 +38,19 @@
 <main>
 <div class="pagehead"><div class="wrap">
   <span class="eyebrow"><b></b> Private</span>
-  <h1>Booth list</h1>
+  <h1 id="h1">Private</h1>
+  <p class="lead" id="lead" style="margin-bottom:0" hidden>What you're working on. Nobody sees any of this without the password.</p>
 </div></div>
-<section style="border-top:0;padding-top:12px"><div class="wrap"><div class="bl">
+<section style="border-top:0;padding-top:12px"><div class="wrap">
+  <div class="cats" id="tiles" hidden></div>
+<div class="bl">
   <p id="wait">Loading…</p>
   <form class="login" id="login" hidden>
     <label>Password<input type="password" id="pw" autocomplete="current-password" autocapitalize="none" required></label>
-    <div><button class="btn primary" type="submit">Open the list</button></div>
+    <div><button class="btn primary" type="submit">Sign in</button></div>
   </form>
   <div id="app" hidden>
+    <button class="crumb" id="back" type="button">← Everything private</button>
     <form class="add" id="add">
       <input type="text" id="text" placeholder="Add something to do" aria-label="Something to do" maxlength="500" autocomplete="off" required>
       <input type="text" id="group" list="groups" placeholder="Which project?" aria-label="Project" maxlength="60" autocomplete="off">
@@ -53,14 +58,14 @@
       <button class="btn primary" type="submit">Add</button>
     </form>
     <div id="lists"></div>
-    <div class="foot"><button class="btn" id="out" type="button">Sign out</button></div>
   </div>
+  <div class="foot" id="foot" hidden><button class="btn" id="out" type="button">Sign out</button></div>
   <p class="formmsg err" id="msg" role="status"></p>
 </div></div></section>
 <script>
 (function () {
-  var $ = function (i) { return document.getElementById(i); }, items = [], queue = Promise.resolve(), waiting = 0, editing = null;
-  function show(what) { $('wait').hidden = what !== 'wait'; $('login').hidden = what !== 'login'; $('app').hidden = what !== 'app'; }
+  var $ = function (i) { return document.getElementById(i); }, items = [], pages = [], open = null, queue = Promise.resolve(), waiting = 0, editing = null;
+  function show(what) { $('wait').hidden = what !== 'wait'; $('login').hidden = what !== 'login'; $('app').hidden = what !== 'app' || open === null; $('tiles').hidden = $('lead').hidden = what !== 'app' || open !== null; $('foot').hidden = what !== 'app'; $('h1').textContent = what === 'app' && open !== null ? open || 'New list' : 'Private'; }
   function say(t) { $('msg').textContent = t || ''; }
   function api(body) {
     return fetch('/api/booth', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' })
@@ -99,33 +104,48 @@
     }));
     return li;
   }
-  function draw() {
-    var names = [], box = $('lists'); items.forEach(function (i) { if (names.indexOf(i.group) < 0) names.push(i.group); });
-    box.textContent = ''; $('groups').textContent = '';
-    names.forEach(function (n) {
-      var mine = items.filter(function (i) { return i.group === n; }), done = mine.filter(function (i) { return i.done; });
-      var h = el('h2', '', n); h.append(el('small', '', done.length + ' of ' + mine.length + ' done'));
-      var ul = el('ul'); mine.filter(function (i) { return !i.done; }).concat(done).forEach(function (i) { ul.append(row(i)); });
-      box.append(h, ul); var o = el('option'); o.value = n; $('groups').append(o);
-    });
-    if (!names.length) box.append(el('p', 'sub', 'Nothing on the list yet.'));
-    if (!$('group').value && names.length) $('group').value = names[0];
+  function groups() { var n = []; items.forEach(function (i) { if (n.indexOf(i.group) < 0) n.push(i.group); }); return n; }
+  function tile(o) {   // looks like the ones on the front page
+    var a = el('a', 'cat'); a.href = o.href; if (o.go) a.onclick = function (e) { e.preventDefault(); go(o.go()); };
+    var ic = el('div', 'icos'); if (o.ico) { var im = el('img'); im.src = o.ico; im.alt = ''; ic.append(im); } else { var l = el('div', 'li'); l.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#F2A93B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (o.plus ? 'M12 5v14M5 12h14' : 'M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M12 6.5h8M12 13.5h8M4.5 20h.01M12 20h8') + '"/></svg>'; ic.append(l); }
+    var t = el('div'); t.append(el('div', 'eyebrow', o.tag), el('h3', '', o.title)); a.append(ic, t, el('p', '', o.text));
+    var c = el('div', 'apps-in'); (o.chips || []).forEach(function (x) { c.append(el('span', '', x)); }); a.append(c, el('em', '', o.more + ' →')); return a;
   }
+  function go(name) { location.hash = name === null ? '' : 'list=' + encodeURIComponent(name); }
+  function where() { var m = /^#list=(.*)$/.exec(location.hash), n = null; if (m) try { n = decodeURIComponent(m[1]); } catch (e) {} open = n; }
+  function draw() {
+    var names = groups(), box = $('lists'), T = $('tiles'); box.textContent = ''; $('groups').textContent = ''; T.textContent = '';
+    names.forEach(function (n) { var o = el('option'); o.value = n; $('groups').append(o); });
+    pages.forEach(function (p) { T.append(tile({ href: p.url, ico: p.ico, tag: p.tag, title: p.title, text: p.text, chips: p.chips, more: 'Open it' })); });
+    names.forEach(function (n) {
+      var mine = items.filter(function (i) { return i.group === n; }), left = mine.filter(function (i) { return !i.done; }).length;
+      T.append(tile({ href: '#list=' + encodeURIComponent(n), go: function () { return n; }, tag: 'To-do list', title: n, text: left ? left + ' left to do, ' + (mine.length - left) + ' done.' : 'All done.', more: 'Open the list' }));
+    });
+    T.append(tile({ href: '#list=', go: function () { return ''; }, plus: true, tag: 'To-do list', title: 'New list', text: 'Start a list for another project.', more: 'Start one' }));
+    if (open !== null) {
+      var mine = items.filter(function (i) { return i.group === open; }), done = mine.filter(function (i) { return i.done; });
+      if (mine.length) { var h = el('h2'); h.append(el('small', '', done.length + ' of ' + mine.length + ' done')); var ul = el('ul'); mine.filter(function (i) { return !i.done; }).concat(done).forEach(function (i) { ul.append(row(i)); }); box.append(h, ul); }
+      else box.append(el('p', 'sub', open ? 'Nothing on this list yet.' : 'Type the first thing to do and the name of the project.'));
+    }
+  }
+  function home() { where(); editing = null; $('group').value = open || ''; draw(); show('app'); window.scrollTo(0, 0); }
+  window.addEventListener('hashchange', function () { if (!$('foot').hidden) home(); });
+  $('back').onclick = function () { go(null); };
   $('login').onsubmit = function (e) {
     e.preventDefault(); say(''); var b = this.querySelector('button'); b.disabled = true;
     api({ op: 'login', password: $('pw').value }).then(function (d) {
-      if (d.items) { $('pw').value = ''; items = d.items; draw(); show('app'); }
+      if (d.items) { $('pw').value = ''; items = d.items; pages = d.pages || []; home(); }
       else say(d.status === 401 ? 'That\'s not the password.' : d.status === 429 ? 'Too many tries. Wait 15 minutes.' : 'Something went wrong. Try again in a minute.');
     }).catch(function () { say('Couldn\'t reach the site. Check the internet.'); }).then(function () { b.disabled = false; });
   };
   $('add').onsubmit = function (e) {
     e.preventDefault(); var t = $('text').value.trim(); if (!t) return;
     $('text').value = ''; $('text').focus();
-    change({ op: 'add', text: t, group: $('group').value }).then(function (ok) { if (!ok && !$('text').value) $('text').value = t; });
+    var g = $('group').value.replace(/\s+/g, ' ').trim() || 'To do'; change({ op: 'add', text: t, group: g }).then(function (ok) { if (!ok) { if (!$('text').value) $('text').value = t; } else if (open !== g) go(g); });
   };
-  $('out').onclick = function () { api({ op: 'logout' }).then(function () { items = []; $('lists').textContent = ''; show('login'); }).catch(function () { say('Couldn\'t sign out. Check the internet.'); }); };
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('app').hidden && !waiting && !editing) reload(); });
-  api().then(function (d) { if (d.items) { items = d.items; draw(); show('app'); } else { show('login'); if (d.status !== 401) say('Something went wrong. Try again in a minute.'); } })
+  $('out').onclick = function () { api({ op: 'logout' }).then(function () { items = []; pages = []; $('lists').textContent = $('tiles').textContent = ''; show('login'); }).catch(function () { say('Couldn\'t sign out. Check the internet.'); }); };
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('foot').hidden && !waiting && !editing) reload(); });
+  api().then(function (d) { if (d.items) { items = d.items; pages = d.pages || []; home(); } else { show('login'); if (d.status !== 401) say('Something went wrong. Try again in a minute.'); } })
     .catch(function () { show('login'); say('Couldn\'t reach the site. Check the internet.'); });
 })();
 </script>

@@ -25,6 +25,15 @@ function signedIn(req) {
   const m = /(?:^|;\s*)booth=(\d{10,16})\.([A-Za-z0-9_-]{43})(?:;|$)/.exec(req.headers.cookie || '');
   return !!m && +m[1] > Date.now() && same(Buffer.from(m[2], 'base64url'), sign(m[1]));
 }
+// Pages that aren't public yet (booth/[page].js serves them)
+let opened;
+function preview() {
+  if (opened) return opened;
+  const b = Buffer.from(require('./_preview.js'), 'base64'), d = crypto.createDecipheriv('aes-256-gcm', Buffer.from(process.env.PREVIEW_KEY || '', 'hex'), b.subarray(0, 12));
+  d.setAuthTag(b.subarray(12, 28));
+  return (opened = JSON.parse(require('zlib').gunzipSync(Buffer.concat([d.update(b.subarray(28)), d.final()])).toString('utf8')));
+}
+const pages = () => { try { return preview().pages; } catch (e) { console.error(e); return []; } };   // the list still works without them
 const newId = () => crypto.randomBytes(6).toString('hex');
 async function files() { return (await list({ prefix: PRE, limit: 1000 })).blobs.sort((a, b) => (a.pathname < b.pathname ? 1 : -1)); }
 async function load() {
@@ -63,7 +72,7 @@ module.exports = async (req, res) => {
     if (!process.env.BOOTH_KEY || !process.env.BOOTH_PASS) return res.status(503).json({ error: 'not set up' });
     if (req.method === 'GET') {
       if (!signedIn(req)) return res.status(401).json({ error: 'sign in' });
-      return res.status(200).json({ items: (await load()).items });
+      return res.status(200).json({ items: (await load()).items, pages: pages() });
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'no' });
     if (!/^application\/json/i.test(req.headers['content-type'] || '')) return res.status(415).json({ error: 'no' });
@@ -81,7 +90,7 @@ module.exports = async (req, res) => {
       }
       fails.delete(ip);
       const t = String(now + DAYS * 864e5); cookie(t + '.' + sign(t).toString('base64url'), DAYS * 86400);
-      return res.status(200).json({ items: (await load()).items });
+      return res.status(200).json({ items: (await load()).items, pages: pages() });
     }
     if (b.op === 'logout') { cookie('', 0); return res.status(200).json({ ok: true }); }
     if (!signedIn(req)) return res.status(401).json({ error: 'sign in' });
@@ -91,3 +100,5 @@ module.exports = async (req, res) => {
     return res.status(200).json({ items: next });
   } catch (e) { console.error(e); return res.status(500).json({ error: 'server' }); }
 };
+module.exports.signedIn = signedIn;
+module.exports.preview = preview;
