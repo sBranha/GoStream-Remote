@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.12
+- **Fixed: typing in a Graphics text box could change what was on the air.** In the boxes that hold more than one line, the space bar did a CUT, Enter did an AUTO and the number keys changed preview, and the space never got typed. Now those keys only type. The switcher shortcuts also stay off whenever Graphics is open.
+- **Fixed: you couldn't see what you typed in light mode.** Those same boxes used white letters on a light background.
+
 ## 1.9.11
 - **HDMI output, built in.** In Graphics, the app can show your graphics (or any web page, like overlays.uno) full screen on a second screen, so this computer's HDMI goes into a switcher input and is keyed there. For the Deck, Duet and Omni 12 ISO, which have no web browser built in; it works on a Duet 8 ISO too. Black for a Luma key or green for a Chroma key, "See it in a window" to look first, and it comes back by itself after a restart or an unplugged cable.
 - **Each demo switcher matches the real one.** The Deck and Duet demos used the Duet 8 ISO's menu. They now have their own: In 1 to 4, Aux, Still 1 and Still 2 (with keys), one DSK, two Multi Source windows, and no web browser, ISO recording, SRT or RTMP inputs. The Omni 12 ISO's menu no longer offers a web browser. The real switchers' menus are fixed the same way.

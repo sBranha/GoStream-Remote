@@ -1,4 +1,9 @@
-GoStream Remote 1.9.11
+GoStream Remote 1.9.12
+
+**What's new in 1.9.12**
+
+- **Fixed: typing in a Graphics text box could change what was on the air.** In the boxes that hold more than one line, the space bar did a CUT, Enter did an AUTO and the number keys changed preview, and the space never got typed. Now those keys only type. The switcher shortcuts also stay off whenever Graphics is open.
+- **Fixed: you couldn't see what you typed in light mode.** Those same boxes used white letters on a light background.
 
 **What's new in 1.9.11**
 

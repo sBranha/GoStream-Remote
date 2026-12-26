@@ -1132,8 +1132,8 @@ document.addEventListener('keydown', (e) => {
 .gfxright{display:flex;flex-direction:column;gap:8px;max-height:80vh;overflow:auto;padding-right:4px}
 .gfxright .gf{display:flex;flex-direction:column;gap:3px;font-size:13px}.gfxright .gf>*{flex:none}.gfxright .gf input,.gfxright .gf select{flex:none!important;height:36px;min-height:36px}.gfxright .gf>span{color:var(--muted,#9aa3ae)}
 .gfxright input[type=text],.gfxright input[type=number],.gfxright input[type=url],.gfxright input[type=time],.gfxright select,.gfxright textarea{min-height:36px;width:100%;box-sizing:border-box}
-.gfxright textarea{background:var(--btn,#1f242d);color:var(--text,#e8eaed);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit;resize:vertical}
-.gfxright input[type=number],.gfxright input[type=url],.gfxright input[type=time]{background:var(--btn,#1f242d);color:var(--text,#e8eaed);border:1px solid var(--line);border-radius:8px;padding:0 10px}
+.gfxright textarea{background:var(--btn,#1f242d);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit;resize:vertical}
+.gfxright input[type=number],.gfxright input[type=url],.gfxright input[type=time]{background:var(--btn,#1f242d);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:0 10px}
 .gfxright input[type=color]{width:100%;height:36px;padding:2px}.gfxright .g2,.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .gfxright .gchk,.gchk{display:flex;align-items:center;gap:8px;font-size:14px}.gfxright .gbig{flex:1;min-height:44px;font-size:16px}
 .gchks{display:flex;flex-wrap:wrap;gap:4px 14px}.gdays{display:flex;flex-wrap:wrap;gap:4px 10px}.gdays .gchk{font-size:13px}

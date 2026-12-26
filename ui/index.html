@@ -2289,7 +2289,8 @@ document.addEventListener('pointerdown',e=>{const w=e.target.closest('.float');i
  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);keep()};addEventListener('pointermove',mv);addEventListener('pointerup',up)});
 addEventListener('pointerup',()=>{if(!sw)return;document.querySelectorAll('.float').forEach(el=>{const f=L.float[el.dataset.float];if(f&&(Math.abs(el.offsetWidth-f.w)>2||Math.abs(el.offsetHeight-(f.h||0))>2)){f.w=el.offsetWidth;f.h=el.offsetHeight;keep()}})});
 let rsT=null;addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(sw)render()},120)});
-addEventListener('keydown',e=>{if(!sw||menuOpen||recOpen||stillsOpen||e.target.matches('input,select,button'))return;
+/* Space = CUT, Enter = AUTO, 1-9 = preview. Never while typing (any kind of box), never with Graphics open, and not if a graphic already used that key. */
+addEventListener('keydown',e=>{if(!sw||menuOpen||recOpen||stillsOpen||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||PANEL_ONLY==='gfx'||$('gfxdlg')||!camKeysTarget(e)||(e.target.closest&&e.target.closest('button,a,summary')))return;
  if(e.key===' '){e.preventDefault();sw.send('cutTransition','set',[])}else if(e.key==='Enter')sw.send('autoTransition','set',[]);
  else if(/^[1-9]$/.test(e.key)&&+e.key<=sw.m.src.length)sw.send('pvwIndex','set',[+e.key-1])});
 
