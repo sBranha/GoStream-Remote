@@ -37,7 +37,7 @@ jobs:
           # only what is still missing, so a run that lost one computer can be finished by the next
           HAVE=$(gh release view "$TAG" --json assets -q '.assets[].name'); L=
           echo "$HAVE" | grep -q '\.exe$' || L='{"os":"windows-latest","target":"--win","files":"dist/*.exe"}'
-          echo "$HAVE" | grep -q '\.dmg$' || L="$L${L:+,}"'{"os":"macos-15-intel","target":"--mac","files":"dist/*.dmg"}'
+          echo "$HAVE" | grep -q '\.dmg$' || L="$L${L:+,}"'{"os":"macos-latest","target":"--mac","files":"dist/*.dmg"}'
           echo "todo=[$L]" >> "$GITHUB_OUTPUT"
 
   build:
