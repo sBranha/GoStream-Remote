@@ -6,7 +6,7 @@ R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','site')+'/';U='ht
 esc=lambda s:html.escape(s,quote=True);plain=lambda s:html.unescape(re.sub(r'<[^>]+>','',s))
 ic=open(R+'gostream-remote.html').read();GS=re.search(r'apphead"><img[^>]*src="([^"]+)"',ic).group(1);V8=re.search(r'apphead"><img[^>]*src="([^"]+)"',open(R+'v8hd-controller.html').read()).group(1)
 ICO={'/img/gostream.svg':GS,'/img/v8hd.svg':V8}
-# the menu and footer of every page
+# the menu and footer of every page (Kids goes straight to /pickup-caller, the only app there)
 for f in glob.glob(R+'*.html'):
     s=open(f).read()
     if '/docs"' not in s:
@@ -52,7 +52,7 @@ for a in D.A:
         else:s=re.sub(r'(<div class="apphead">.*?</div></div>\s*<p class="sub"[^>]*>.*?</p>)',lambda m:m.group(1)+'\n  <p class="howrow">'+b+'</p>',s,count=1,flags=re.S)
         open(p,'w').write(s);print(k,'button',f'href="{url}"' in s)
 cats=[];[cats.append(a['cat']) for a in D.A if a['cat'] not in cats]
-cards=''.join(f'<h2 class="dcat">{ {"More":"From outside the building"}.get(c,c)}</h2><div class="dlist">'+''.join(f'<a class="dcard" href="/docs/{a["key"]}">'+(f'<img src="{ICO.get(a["ico"],a["ico"])}" alt="">' if a['ico'] else '')+f'<div><b>{a["name"]}</b><span>{a["lead"]}</span></div></a>' for a in D.A if a['cat']==c)+'</div>' for c in cats)
+cards=''.join(f'<h2 class="dcat">{ {"More":"From outside the building","Kids":"Kids pickup"}.get(c,c)}</h2><div class="dlist">'+''.join(f'<a class="dcard" href="/docs/{a["key"]}">'+(f'<img src="{ICO.get(a["ico"],a["ico"])}" alt="">' if a['ico'] else '')+f'<div><b>{a["name"]}</b><span>{a["lead"]}</span></div></a>' for a in D.A if a['cat']==c)+'</div>' for c in cats)
 page('docs.html','/docs','Docs: how to use every app','What each Tech Booth app does and how to do it, step by step.',f'''<div class="pagehead"><div class="wrap"><span class="eyebrow"><b></b> Docs</span><h1>How to use everything</h1><p class="lead">What each app does, what every part is for, and how to do it step by step. Every guide can be printed.</p></div></div>
 <section style="border-top:0;padding-top:8px"><div class="wrap">{cards}</div></section>''','index')
 open(R+'docs.css','w').write('''.howrow{margin:14px 0 0}

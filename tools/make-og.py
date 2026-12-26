@@ -1,13 +1,13 @@
 # Facebook and text-message preview pictures (1200x630) and their tags, for every page of the site.
-import re,base64,html,cv2,subprocess,os
+import re,base64,html,cv2,subprocess,os,sys
 from playwright.sync_api import sync_playwright
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','site')+'/';U='https://techboothapps.com'
 def b64(p):return 'data:image/jpeg;base64,'+base64.b64encode(open(p,'rb').read()).decode()
 def shot(n,bar=92):   # the clip's picture without its caption strip
     a=cv2.imread(R+'clips/'+n+'.jpg');cv2.imwrite('/tmp/og_'+n+'.jpg',a[:-bar],[1,92]);return b64('/tmp/og_'+n+'.jpg')
-W,H,V,G,S=[shot(n) for n in('wing-easy-mode','hog-remote','v8hd-controller','gostream-remote','stage-designer')];CP=shot('capturepace');P=shot('gostream-switch',76)
+W,H,V,G,S=[shot(n) for n in('wing-easy-mode','hog-remote','v8hd-controller','gostream-remote','stage-designer')];CP=shot('capturepace');P=shot('gostream-switch',76);K=b64(R+'img/pickup-call.jpg');KI=b64(R+'img/pickup-ipad.jpg')
 P_={'index':('Run your tech booth from anywhere in the building','Free apps for live production and church tech booths',[G,S,W]),'switchers':('Run your video switcher from anywhere','GoStream Remote, GoStream Switch and V-8HD Controller',[G,V]),'lighting':('Plan the lights. Then run them with one tap.','Stage Designer and Hog Remote',[S,H]),'sound':('Sound for people who don\'t run sound','For the Behringer WING and X32',[W]),
-'gostream-remote':('GoStream Remote','Run an OSEE GoStream from a computer, tablet or phone',[G]),'gostream-switch':('GoStream Switch','Switch a GoStream straight from your phone',[P]),'v8hd-controller':('V-8HD Controller','The whole Roland V-8HD, on a screen',[V]),'hog-remote':('Hog Remote','One-tap lighting for a Hog 4 console',[H]),'wing-easy-mode':('WING Easy Mode','One tap for a mic. Done puts the board back.',[W]),'stage-designer':('Stage Designer','Plan your lighting on a photo of your own stage',[S]),'photos':('From card to folder in one click','CapturePace for Windows and Mac',[CP]),'capturepace':('CapturePace','From card to folder in one click',[CP]),'contact':('Contact','Questions, ideas, or something not working?',[G,S,W]),'tip':("If you'd like to leave a tip",'Free apps for live production and church tech booths',[S])}
+'gostream-remote':('GoStream Remote','Run an OSEE GoStream from a computer, tablet or phone',[G]),'gostream-switch':('GoStream Switch','Switch a GoStream straight from your phone',[P]),'v8hd-controller':('V-8HD Controller','The whole Roland V-8HD, on a screen',[V]),'hog-remote':('Hog Remote','One-tap lighting for a Hog 4 console',[H]),'wing-easy-mode':('WING Easy Mode','One tap for a mic. Done puts the board back.',[W]),'stage-designer':('Stage Designer','Plan your lighting on a photo of your own stage',[S]),'photos':('From card to folder in one click','CapturePace for Windows and Mac',[CP]),'capturepace':('CapturePace','From card to folder in one click',[CP]),'pickup-caller':('Pickup Caller','Call a parent on your ProPresenter screens',[K,KI]),'contact':('Contact','Questions, ideas, or something not working?',[G,S,W]),'tip':("If you'd like to leave a tip",'Free apps for live production and church tech booths',[S])}
 CSS='''*{box-sizing:border-box;margin:0}body{width:1200px;height:630px;overflow:hidden;background:#0F1216;color:#E8EAED;font-family:Inter,Arial,sans-serif;position:relative}
 .t{position:absolute;left:56px;right:56px;top:44px}.b{display:flex;gap:14px;align-items:center;font-weight:700;font-size:26px;color:#C3C9D1}.b i{display:block;width:9px;height:26px;border-radius:3px}
 h1{font-size:62px;line-height:1.06;letter-spacing:-.025em;font-weight:800;margin-top:20px}p{font-size:29px;color:#F2A93B;font-weight:600;margin-top:12px}
@@ -15,6 +15,7 @@ h1{font-size:62px;line-height:1.06;letter-spacing:-.025em;font-weight:800;margin
 with sync_playwright() as p:
     g=p.chromium.launch(executable_path='/usr/bin/google-chrome').new_page(viewport={'width':1200,'height':630})
     for n,(t,d,im) in P_.items():
+        if sys.argv[1:] and n not in sys.argv[1:]:continue   # make-og.py <page> does just that one
         top=300 if len(t)>30 else 235;hh=660-top;k=len(im);tag=''.join(f'<img src="{i}" style="width:{(1088-18*(k-1))//k}px;height:{hh}px">' for i in im)
         if n=='gostream-switch':tag=f'<img src="{im[0]}" style="width:360px;height:{hh}px">'
         g.set_content(f'<style>{CSS}</style><div class="t"><div class="b"><span style="display:flex;gap:4px"><i style="background:#C92A2F"></i><i style="background:#2FB774"></i><i style="background:#F2A93B"></i></span>Tech Booth Apps</div><h1>{html.escape(t)}</h1><p>{html.escape(d)}</p></div><div class="s">{tag}</div>');g.wait_for_timeout(150);g.screenshot(path=R+f'og/{n}.jpg',type='jpeg',quality=86)

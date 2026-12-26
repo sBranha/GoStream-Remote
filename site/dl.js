@@ -105,6 +105,17 @@
     document.getElementById('ver-sdl').textContent = 'Desktop version ' + rel.tag_name.replace('stage-designer-v', '');
   }).catch(function () {});
 
+  // Pickup Caller: its own releases in the GoStream-Remote repo, tagged pickup-caller-v<version>
+  if (document.getElementById('ver-pu')) {
+    var puMine = os && document.getElementById('pu-' + os); if (puMine) puMine.classList.add('mine');
+    fetch('https://api.github.com/repos/sBranha/GoStream-Remote/releases?per_page=100').then(function (r) { return r.ok ? r.json() : []; }).then(function (l) {
+      var rel = l.filter(function (x) { return /^pickup-caller-v\d/.test(x.tag_name || '') && !x.draft && !x.prerelease; })[0]; if (!rel) return;
+      [['pu-win', /\.exe$/], ['pu-mac', /\.dmg$/]].forEach(function (q) { var f = rel.assets.find(function (x) { return q[1].test(x.name); }), e = document.getElementById(q[0]); if (f) e.href = own(f.browser_download_url); else { e.classList.add('soon'); e.removeAttribute('href'); e.querySelector('em').textContent = 'Coming soon'; } });
+      document.getElementById('ver-pu').textContent = 'Version ' + rel.tag_name.replace('pickup-caller-v', '');
+      var n = document.getElementById('news-pu'); if (n && rel.body) { n.querySelector('div').innerHTML = md(rel.body); n.hidden = false; }
+    }).catch(function () {});
+  }
+
   // CapturePace: releases in the Software-Updates repo, tagged capturepace-v<version>
   if (document.getElementById('ver-cp') || document.getElementById('ver-cpb')) {
     var cpMine = os && document.getElementById('cp-' + os); if (cpMine) cpMine.classList.add('mine');
