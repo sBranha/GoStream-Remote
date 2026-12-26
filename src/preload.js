@@ -17,6 +17,11 @@ const api = {
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
   onUpdate: (cb) => ipcRenderer.on('update:state', (e, st) => cb(st)),
+  // graphics full screen on a second screen (HDMI into the switcher)
+  getHdmi: () => ipcRenderer.invoke('hdmi:get'),
+  setHdmi: (p) => ipcRenderer.invoke('hdmi:set', p),
+  previewHdmi: () => ipcRenderer.invoke('hdmi:preview'),
+  onHdmi: (cb) => ipcRenderer.on('hdmi:state', (e, st) => cb(st)),
   // video capture: { platform, access, compat }, compatibility mode (restarts the app), OS camera privacy page
   captureInfo: () => ipcRenderer.invoke('capture:info'),
   setCaptureCompat: (on) => ipcRenderer.invoke('capture:setCompat', !!on),

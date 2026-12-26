@@ -7,6 +7,7 @@
  *   remote - another computer that controls the switcher through the host.
  */
 const { app, BrowserWindow, ipcMain, dialog, powerSaveBlocker, shell, screen, session, systemPreferences, net } = require('electron');
+const { createHdmiOut } = require('./hdmiout');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -28,6 +29,7 @@ let quitting = false;
 let activePort = DEFAULT_PORT;
 const panelWins = new Map(); // panel id -> BrowserWindow
 let panelsRestored = false;
+let hdmiOut = null; // graphics full screen on a second screen (see hdmiout.js)
 const PANEL_TITLES = {
   scenes: 'Scenes',
   switch: 'Program / Preview',
@@ -189,6 +191,7 @@ function restorePanels() {
   if (panelsRestored) return;
   panelsRestored = true;
   settings.panels.open.slice().forEach((id) => openPanel(id));
+  getHdmiOut().sync();
 }
 
 function createWindow() {
@@ -476,6 +479,31 @@ ipcMain.on('panel:open', (e, id) => {
 ipcMain.on('panel:dock', (e, id) => {
   if (fromPanelOrigin(e)) closePanel(String(id));
 });
+
+// ---------- HDMI output (graphics full screen on a second screen) ----------
+function getHdmiOut() {
+  if (!hdmiOut)
+    hdmiOut = createHdmiOut({
+      BrowserWindow,
+      screen,
+      session,
+      getOrigin: panelOrigin,
+      getMain: () => win,
+      load: () => settings.hdmiOut,
+      save: (c) => {
+        settings.hdmiOut = c;
+        saveSettings();
+      },
+      onState: (st) => {
+        for (const w of [win, ...panelWins.values()]) if (w && !w.isDestroyed()) w.webContents.send('hdmi:state', st);
+      },
+    });
+  return hdmiOut;
+}
+ipcMain.handle('hdmi:get', (e) => (fromPanelOrigin(e) ? getHdmiOut().state() : null));
+ipcMain.handle('hdmi:set', (e, p) => (fromPanelOrigin(e) ? getHdmiOut().set(p) : { ok: false }));
+ipcMain.handle('hdmi:preview', (e) => (fromPanelOrigin(e) ? getHdmiOut().preview() : { ok: false }));
+
 ipcMain.handle('panel:list', (e) => (fromPanelOrigin(e) ? Array.from(panelWins.keys()) : []));
 
 
@@ -596,6 +624,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('before-quit', () => {
     quitting = true;
+    if (hdmiOut) hdmiOut.close();
     if (updater) updater.stop();
     if (announcer) announcer.stop();
     if (hostBrowser) hostBrowser.stop();

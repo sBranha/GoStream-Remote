@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.11 (test build, Windows only)
+- **HDMI output, built in.** In Graphics, the app can show your graphics (or any web page, like overlays.uno) full screen on a second screen, so this computer's HDMI goes into a switcher input and is keyed there. For the Deck, Duet and Omni 12 ISO, which have no web browser built in; it works on a Duet 8 ISO too. Black for a Luma key or green for a Chroma key, "See it in a window" to look first, and it comes back by itself after a restart or an unplugged cable.
+
 ## 1.9.10
 - **Graphics says what works on your switcher.** Send to switcher, ProPresenter lyrics and web page lower thirds use the web browser built into the Duet 8 ISO (MP2 and MP2K). On a Deck, Duet or Omni 12 ISO the app now says so, hides Send to switcher, and shows the steps for using a computer on an HDMI input instead. Nothing changes on a Duet 8 ISO.
 

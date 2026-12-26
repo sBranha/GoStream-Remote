@@ -29,9 +29,11 @@ function gfxVideoOk() { return false; }
 const gfxWeb = () => (window.GSR && GSR.webInput) || 'yes';
 function gfxKeyHelp(bg) {
   const w = gfxWeb();
+  if (w === 'overlay' && gfxHdmiApi()) return 'The Omni 12 ISO has no web browser built in. Run this computer’s HDMI into an open input and use HDMI output, below. (Not tested on an Omni yet.)';
   if (w === 'overlay') return 'The Omni 12 ISO has no web browser built in. Run OSEE’s GoStream Overlay program on a computer plugged into HDMI In 8, choose Web Browser, type the address above, and turn on the DSK. Leave this on Transparent. (Not tested on an Omni yet.)';
   if (w === 'hdmi') {
     const p = 'The Deck and Duet have no web browser built in, so there is no MP2 or MP2K. Open this page full screen on a computer and run its HDMI into an open input. ';
+    if (gfxHdmiApi()) return 'The Deck and Duet have no web browser built in, so there is no MP2 or MP2K. Run this computer’s HDMI into an open input and use HDMI output, below.';
     if (bg === 'black') return p + 'On the switcher (Key): Type Luma · Fill source and Key source = that input · Shaped Key off · start with Clip 1, Gain 99. Very dark parts get cut out too.';
     if (bg === 'transparent') return p + 'Then set Behind the graphics to Black here.';
     return p + 'On the switcher (Key): Type Chroma · Fill source = that input · pick this color as the key color.';
@@ -722,6 +724,55 @@ function gfxTools() {
    ${n > 1 ? `<span class="gsep"></span><span class="hint">Line up ${n}:</span>${[['left', '⇤'], ['hcenter', '↔'], ['right', '⇥'], ['top', '⤒'], ['vcenter', '↕'], ['bottom', '⤓']].map(([v, l]) => `<button class="gsm" data-a="align" data-v="${v}" title="Line up: ${v}">${l}</button>`).join('')}` : ''}`;
   gfxHead();
 }
+/* ---------- HDMI output: the graphics full screen on a second screen, into a switcher input (desktop app only) ---------- */
+let gfxHdmi = null, gfxHdmiErr = '', gfxHdmiSig = '';
+const gfxHdmiApi = () => (window.gsapp && window.gsapp.getHdmi ? window.gsapp : null);
+if (gfxHdmiApi()) {
+  gfxHdmiApi().onHdmi((s) => { gfxHdmi = s; gfxHdmiRow(); });
+  gfxHdmiApi().getHdmi().then((s) => { gfxHdmi = s; gfxHdmiRow(); }).catch(() => {});
+}
+function gfxHdmiSet(p) { gfxHdmiErr = ''; return gfxHdmiApi().setHdmi(p).then((r) => { gfxHdmiErr = r && r.ok === false ? r.error || 'That didn’t work.' : ''; gfxHdmiRow(); return r; }); }
+function gfxHdmiHelp(H) {
+  const w = gfxWeb();
+  return (H.bg === 'green' ? 'On the switcher (Key): Type Chroma · Fill source = the HDMI input · pick the green.' : 'On the switcher (Key): Type Luma · Fill source and Key source = the HDMI input · Shaped Key off · start with Clip 1, Gain 99. Very dark parts get cut out; if your boxes are dark, use Green.')
+    + (w === 'yes' ? ' On a Duet 8 ISO, Send to switcher needs no cable and keeps the see-through parts.' : '');
+}
+function gfxHdmiRow() {
+  const el = $('gfxhdmi'), H = gfxHdmi;
+  if (!el) return;
+  if (!H || !gfxHdmiApi()) { el.innerHTML = ''; el.style.display = 'none'; gfxHdmiSig = ''; return; }
+  const sig = JSON.stringify([H, gfxHdmiErr, gfxWeb()]);
+  if (sig === gfxHdmiSig && el.innerHTML) return;
+  if (el.contains(document.activeElement) && document.activeElement.id === 'gfxhurl' && !gfxHdmiErr && el.innerHTML) return; // don't wipe what's being typed
+  gfxHdmiSig = sig; el.style.display = '';
+  const others = H.screens.filter((s) => !s.here), cur = H.display && H.screens.find((s) => s.id === H.display.id);
+  const st = H.showing ? 'On: ' + (cur ? cur.label : '') : H.waiting ? 'Waiting for the HDMI screen to be plugged in' : 'Off';
+  el.innerHTML = `<b>HDMI output</b><select data-ghdmi="src" aria-label="What to show">${gfxOpt([['gfx', 'My graphics'], ['web', 'Web page']], H.src)}</select>
+   ${H.src === 'web' ? `<input type="text" id="gfxhurl" data-ghdmi="url" value="${esc(H.url)}" placeholder="https://… web page address" style="flex:1 1 220px;max-width:420px" aria-label="Web page address">` : ''}
+   ${H.screens.length > 1 ? `<select data-ghdmi="screen" aria-label="Which screen is the switcher"><option value="">Which screen is the switcher?</option>${H.screens.map((s) => `<option value="${s.id}" ${H.display && H.display.id === s.id ? 'selected' : ''}>${esc(s.label)} · ${s.width} x ${s.height}${s.here ? ' (this screen)' : ''}</option>`).join('')}</select>` : '<span class="hint">Only one screen found. Plug this computer’s HDMI into the switcher and set it to Extend.</span>'}
+   <select data-ghdmi="bg" aria-label="Color behind the graphics">${gfxOpt([['black', 'Black (Luma key)'], ['green', 'Green (Chroma key)']], H.bg)}</select>
+   <button data-ghd="${H.on ? 'stop' : 'start'}" class="${H.on ? 'on-red' : 'on-green'}" ${!H.on && !others.length ? 'disabled' : ''}>${H.on ? 'Stop HDMI output' : 'Start HDMI output'}</button><button data-ghd="preview">See it in a window</button><span class="hint">${esc(st)}</span>
+   ${gfxHdmiErr || H.problem ? `<div class="gkeyhelp" style="text-align:left;opacity:1;color:var(--pgm)">${esc(gfxHdmiErr || H.problem)}</div>` : ''}<div class="gkeyhelp" style="text-align:left">${esc(gfxHdmiHelp(H))}</div>`;
+}
+document.addEventListener('change', (e) => {
+  const k = e.target && e.target.dataset && e.target.dataset.ghdmi;
+  if (!k) return;
+  if (k === 'screen' && !e.target.value) return;
+  if (k === 'screen' && gfxHdmi && gfxHdmi.on && ((gfxHdmi.screens.find((s) => String(s.id) === e.target.value) || {}).here) && !confirm('That’s the screen you’re looking at. The graphics would cover it. Use it anyway?')) { gfxHdmiSig = ''; gfxHdmiRow(); return; }
+  gfxHdmiSet({ [k]: e.target.value });
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-ghd]');
+  if (!b || !gfxHdmiApi() || !gfxHdmi) return;
+  if (b.dataset.ghd === 'preview') { gfxHdmiErr = ''; gfxHdmiApi().previewHdmi().then((r) => { gfxHdmiErr = r && r.ok === false ? r.error : ''; gfxHdmiRow(); }); return; }
+  if (b.dataset.ghd === 'stop') { gfxHdmiSet({ on: false }); return; }
+  const on = { on: true }, u = $('gfxhurl');
+  if (u) on.url = u.value.trim();
+  const s = gfxHdmi.display && gfxHdmi.screens.find((x) => x.id === gfxHdmi.display.id), others = gfxHdmi.screens.filter((x) => !x.here);
+  if (!s && others.length === 1) on.screen = others[0].id; // only one it could be
+  if (s && s.here && !confirm('That’s the screen you’re looking at. The graphics would cover it. Use it anyway?')) return;
+  gfxHdmiSet(on);
+});
 function gfxRender() {
   let d = $('gfxdlg');
   if (!gfxOpen) { if (d) d.remove(); gfxView = null; gfxLiveView = null; return; }
@@ -732,6 +783,7 @@ function gfxRender() {
     d.innerHTML = `<div class="rbox"><div class="rrow"><h2 style="flex:1">Graphics</h2><span id="gfxmsg" class="hint"></span><button data-a="undo" title="Undo the last design change">Undo</button><button data-a="retake" title="Bring back what you just took off">Bring back</button><button data-gall="1">Hide all</button><button class="on-red" data-a="clearall" title="Takes every graphic off and pauses sequences, repeats and schedules until you press Resume">CLEAR ALL</button><button data-a="quick">Quick-fire panel</button><button data-a="hostview">Host view</button><button data-gclose="1">Close</button></div>
      <div id="gfxalert"></div>
      <div class="rrow" id="gfxout"></div>
+     <div class="rrow" id="gfxhdmi"></div>
      <div class="rrow" id="gfxpro"></div>
      <div class="gfxgrid"><div class="gfxleft"><div class="gadd">${GFX_KINDS.map(([k, l, ic]) => `<button data-gadd="${k}"><i class="ti ${ic}" aria-hidden="true"></i> ${l}</button>`).join('')}</div><div id="gfxlist"></div></div>
      <div class="gfxmid"><div id="gfxprev"><div id="gfxstage"></div><div id="gfxguide"></div><div id="gfxrs" title="Drag to resize"></div><div id="gfxrs2" title="Drag to make the picture bigger or smaller"></div></div>
@@ -762,7 +814,7 @@ function gfxRender() {
     [...gfxMsel].forEach((id) => { if (!gfxFind(id)) gfxMsel.delete(id); });
     gfxView.select(gfxSel, gfxMsel);
   }
-  gfxList(); gfxEditor(); gfxTools(); gfxMore(); gfxFit();
+  gfxList(); gfxEditor(); gfxTools(); gfxMore(); gfxFit(); gfxHdmiRow();
   $('gfxwiz').innerHTML = gfxWizard && window.GFXT ? gfxWizardHtml() : '';
   setTimeout(gfxHandle, 200);
 }
