@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Pickup Caller</title><link rel="icon" href="/mark.svg"><link rel="apple-touch-icon" href="/icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Pickup Caller"><meta name="theme-color" content="#161A20"><link rel="manifest" href="/call.webmanifest"><link rel="stylesheet" href="/style.css"></head><body>
+<header><img src="/mark.svg" alt=""><b>Pickup Caller</b><span class="muted small" id="ver"></span><span class="sp"></span><button id="toset" hidden>Settings</button><button id="tocall" hidden>Back to calling</button></header>
+<p class="lost" id="lost" hidden role="alert">Lost the connection. Trying again…</p>
+<main id="gate" hidden></main>
+<main id="call" hidden>
+ <section class="card"><div class="lights" id="lights"></div>
+  <form class="call" id="cf" autocomplete="off"><input id="code" type="text" placeholder="Type the pickup code" aria-label="Pickup code" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="send"><button class="go">Call</button></form>
+  <p class="err" id="cerr" role="alert"></p></section>
+ <section class="card"><div class="head"><h2>Being called now</h2><button id="clearall" class="stop" hidden>Clear all</button></div><div id="list"></div></section>
+</main>
+<main id="set" hidden></main>
+<dialog id="ask"><div class="in"><h2 id="askh"></h2><p id="askp" class="muted"></p><div class="btns"><button id="askyes" class="stop"></button><button id="askno">Keep it</button></div></div></dialog>
+<script src="/qr.js"></script><script src="/caller.js"></script></body></html>

@@ -1,0 +1,70 @@
+{
+  "name": "pickup-caller",
+  "productName": "Pickup Caller",
+  "version": "2.1.0",
+  "description": "Call a child's pickup code from the kids' area to the screens and an iPad.",
+  "main": "src/main.js",
+  "author": "sBranha",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "electron": "~32.3.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "publish": null,
+    "appId": "com.sbranha.pickupcaller",
+    "productName": "Pickup Caller",
+    "files": [
+      "src/**/*",
+      "ui/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "artifactName": "Pickup-Caller-Setup-${version}.exe"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.utilities",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "minimumSystemVersion": "10.15",
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "Pickup Caller sends codes to ProPresenter and to the iPad on your network."
+      }
+    },
+    "dmg": {
+      "artifactName": "Pickup-Caller-${version}.dmg"
+    }
+  },
+  "repository": "github:sBranha/GoStream-Remote"
+}

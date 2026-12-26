@@ -1,0 +1,1 @@
+{"name": "Pickup", "short_name": "Pickup", "id": "/display", "start_url": "/display", "scope": "/display", "display": "standalone", "background_color": "#0F1216", "theme_color": "#161A20", "icons": [{"src": "/icon.png", "sizes": "512x512", "type": "image/png"}]}
