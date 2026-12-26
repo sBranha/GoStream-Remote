@@ -1,7 +1,8 @@
-The first public version of Pickup Caller.
+You decide which phones and computers can call codes.
 
-- Type a child's pickup code, press Call, and it goes up on your ProPresenter screens and on an iPad in the booth
-- Call from a phone or another computer in the building with the staff PIN
-- Codes clear by themselves and are never saved
-- An optional screen lock keeps the check-in computer on Pickup Caller
-- Tells you in Settings when a new version is ready
+- A new phone or computer waits for your OK in Settings, even with the staff PIN. It can't see any codes while it waits
+- Ban one, and it's cut off right away. It stays out until you take it off the banned list
+- Settings shows which ones are connected and when the others were last on
+- The Settings button tells you when somebody's waiting
+- Phones and computers you already use stay signed in
+- After you change the staff PIN, the ones you allowed only have to type the new PIN

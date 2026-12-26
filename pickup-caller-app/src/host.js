@@ -47,9 +47,20 @@ function createHost({ store, version = '', onSettings = () => {}, onScreen = () 
 
   // ---------- who is who ----------
   const device = (key, kind) => { const h = sha(key || ''); return S().devices.find((d) => d.hash === h && (!kind || d.kind === kind)); };
-  const isStaff = (key) => !!key && (key === localKey || !!device(key, 'caller'));
+  // a phone or computer is 'wait' until somebody in Settings allows it, then 'ok'. 'ban' stays until it's taken off the list.
+  // (Ones from before 2.2.0 have no state and were already let in.) 'out' means the staff PIN changed since it signed in.
+  const state = (d) => d.state || 'ok';
+  const isStaff = (key) => { if (!key) return false; if (key === localKey) return true; const d = device(key, 'caller'); return !!d && state(d) === 'ok' && !d.out; };
+  const seen = new Map();   // when each one was last here; written down only when it leaves
+  const touch = (d) => seen.set(d.id, now());
+  const here = (d) => [...feeds].some((f) => f.hash === d.hash) || (state(d) === 'wait' && now() - (seen.get(d.id) || 0) < 12e3);
+  const waiting = () => S().devices.filter((d) => state(d) === 'wait').length;
+  function cut(hash) { for (const f of [...feeds]) if (f.hash === hash && !f.local) { if (f.kind === 'caller') try { f.res.write('data: {"out":true}\n\n'); } catch (e) {} f.res.end(); feeds.delete(f); } }
+  const edit = (id, more) => store.save({ devices: S().devices.map((d) => (d.id === id ? { ...d, ...more } : d)) });
+  const find = (id, kind) => { const d = S().devices.find((x) => x.id === id && (!kind || x.kind === kind)); if (!d) throw bad('That one isn’t on the list any more.'); return d; };
   function isAdmin(t, quiet) { const e = admins.get(t); if (!e || e < now()) { admins.delete(t); return false; } if (!quiet) admins.set(t, now() + 15 * 60e3); return true; }
-  const addDevice = (kind, name) => { const key = rnd(); store.save({ devices: [...S().devices, { id: rnd(6), kind, name: String(name || '').replace(/[^\w .'-]/g, '').slice(0, 40) || (kind === 'display' ? 'Display' : 'Computer'), hash: sha(key), added: now() }].slice(-60) }); return key; };
+  const tidy = (name) => String(name || '').replace(/[^\p{L}\p{N}_ .'’-]/gu, '').trim().slice(0, 40);
+  const addDevice = (kind, name, st = 'ok', old = null) => { const key = rnd(); store.save({ devices: [...S().devices.filter((d) => d !== old), { id: rnd(6), kind, name: tidy(name) || 'Display', hash: sha(key), added: now(), seen: now(), state: st }] }); touch(S().devices.at(-1)); return key; };
   // five wrong tries from one place, or forty from everywhere, and it waits a minute
   function guard(ip) { for (const k of [ip, '*']) { const w = wrong.get(k); if (w && w.until > now()) throw bad('Too many wrong tries. Wait a minute.', 429); } }
   function miss(ip) { for (const [k, max] of [[ip, 5], ['*', 40]]) { const w = wrong.get(k) || { n: 0, until: 0, at: now() }; if (now() - w.at > 10 * 60e3) w.n = 0; w.n++; w.at = now(); if (w.n >= max) { w.until = now() + 60e3; w.n = 0; } wrong.set(k, w); } if (wrong.size > 500) wrong.delete(wrong.keys().next().value); }
@@ -61,15 +72,15 @@ function createHost({ store, version = '', onSettings = () => {}, onScreen = () 
   const locked = () => !!S().lock && !!S().adminPin && !free;
   const screen = (what) => { onScreen(what || (locked() ? 'lock' : 'unlock')); tell(); };
   const forDisplay = () => ({ calls: calls.map(({ id, code, seq }) => ({ id, code, seq })), look: look(), test: testing, version });
-  const push = (f) => { try { f.res.write('data: ' + JSON.stringify(f.kind === 'display' ? forDisplay() : { ...forCaller(), ...(f.local ? { locked: locked(), update: !!update } : {}) }) + '\n\n'); } catch (e) {} };
+  const push = (f) => { try { f.res.write('data: ' + JSON.stringify(f.kind === 'display' ? forDisplay() : { ...forCaller(), ...(f.local ? { locked: locked(), update: !!update, waiting: waiting() } : {}) }) + '\n\n'); } catch (e) {} };
   let queued = false;
   function tell() { if (queued) return; queued = true; setImmediate(() => { queued = false; feeds.forEach(push); }); }
   const addresses = () => Object.values(os.networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4' && !a.internal).map((a) => a.address + ':' + port);
-  const adminView = () => ({ settings: { pp: S().pp, clearAfter: S().clearAfter, maxLen: S().maxLen, ...look(), startup: S().startup, lock: S().lock }, addresses: addresses(), pro: pro.get(), pair: pair && pair.until > now() ? { code: pair.code, left: Math.round((pair.until - now()) / 1000) } : null, update, devices: S().devices.map(({ id, kind, name, added, hash }) => ({ id, kind, name, added, online: [...feeds].some((f) => f.hash === hash) })) });
+  const adminView = () => ({ settings: { pp: S().pp, clearAfter: S().clearAfter, maxLen: S().maxLen, ...look(), startup: S().startup, lock: S().lock }, addresses: addresses(), pro: pro.get(), pair: pair && pair.until > now() ? { code: pair.code, left: Math.round((pair.until - now()) / 1000) } : null, update, devices: S().devices.map((d) => ({ id: d.id, kind: d.kind, name: d.name, state: state(d), out: !!d.out, online: here(d), ago: Math.max(0, Math.round((now() - (seen.get(d.id) || d.seen || d.added)) / 1000)) })) });
 
   // ---------- the buttons ----------
   const OPS = {
-    hello: ({ key }) => ({ ready: !!S().staffPin, local: key === localKey, staff: isStaff(key), version }),
+    hello: ({ key }) => { const d = key && device(key, 'caller'), s = d && state(d); if (s === 'wait') touch(d); return { ready: !!S().staffPin, local: key === localKey, staff: isStaff(key), waiting: s === 'wait', banned: s === 'ban', version }; },
     setup: ({ key, staffPin, adminPin }) => {
       if (key !== localKey) throw bad('Do this on the computer Pickup Caller is installed on.', 403);
       if (S().staffPin) throw bad('It’s already set up.');
@@ -77,7 +88,12 @@ function createHost({ store, version = '', onSettings = () => {}, onScreen = () 
       if (staffPin === adminPin) throw bad('Make the two PINs different.');
       store.save({ staffPin: hashPin(staffPin), adminPin: hashPin(adminPin) }); return {};
     },
-    signin: ({ pin, name, ip }) => { if (!S().staffPin) throw bad('Finish setting up on the church computer first.'); guard(ip); if (!pinIs(S().staffPin, pin)) { miss(ip); throw bad('That’s not the PIN.', 401); } wrong.delete(ip); return { key: addDevice('caller', name) }; },
+    signin: ({ pin, name, key, ip }) => { if (!S().staffPin) throw bad('Finish setting up on the church computer first.'); guard(ip); if (!pinIs(S().staffPin, pin)) { miss(ip); throw bad('That’s not the PIN.', 401); } wrong.delete(ip);
+      const old = (key && device(key, 'caller')) || null, was = old && state(old);
+      if (was === 'ban') throw bad('This device is blocked. Ask whoever runs Pickup Caller.', 403);
+      if (!tidy(name)) throw bad('Type a name, so they know who’s asking.');
+      if (was !== 'ok') { const keep = S().devices.filter((d) => state(d) !== 'wait' || now() - (seen.get(d.id) || d.seen) < 864e5); if (keep.length !== S().devices.length) store.save({ devices: keep }); if (waiting() >= 20 && was !== 'wait') throw bad('Too many are waiting already. Ask whoever runs Pickup Caller.', 429); }
+      const k = addDevice('caller', name, was === 'ok' ? 'ok' : 'wait', old); tell(); return { key: k, waiting: was !== 'ok' }; },
     pair: ({ code, name, ip }) => { guard(ip); if (!pair || pair.until < now() || String(code).replace(/\D/g, '') !== pair.code) { miss(ip); throw bad('That code isn’t right, or it ran out. Get a new one in Settings.', 401); } pair = null; wrong.delete(ip); return { key: addDevice('display', name) }; },
     unlock: ({ pin, ip }) => { guard(ip); if (!S().adminPin || !pinIs(S().adminPin, pin)) { miss(ip); throw bad('That’s not the Admin PIN.', 401); } wrong.delete(ip); const t = rnd(); admins.set(t, now() + 15 * 60e3); return { admin: t }; },
   };
@@ -101,11 +117,14 @@ function createHost({ store, version = '', onSettings = () => {}, onScreen = () 
     messages: async ({ host, port: p }) => { try { return { messages: await listMessages({ host: String(host || '').trim(), port: +p }) }; } catch (e) { throw bad(why(e)); } },
     test: () => { if (calls.length) throw bad('Somebody is being called right now. Try again when it clears.'); testing = now(); pro.show('1234', true); tell(); setTimeout(() => { if (testing && !calls.length) { testing = 0; pro.show(''); tell(); } }, 6000).unref(); return {}; },
     newpair: () => { pair = { code: String(crypto.randomInt(1e6)).padStart(6, '0'), until: now() + 10 * 60e3 }; return adminView(); },
-    remove: ({ id }) => { const d = S().devices.find((x) => x.id === id); store.save({ devices: S().devices.filter((x) => x.id !== id) }); if (d) for (const f of [...feeds]) if (f.hash === d.hash) { f.res.end(); feeds.delete(f); } tell(); return adminView(); },
+    // taking a banned one off the list uses this too: it can ask again, and waits like any new one
+    remove: ({ id }) => { const d = S().devices.find((x) => x.id === id); store.save({ devices: S().devices.filter((x) => x.id !== id) }); if (d) { seen.delete(id); cut(d.hash); } tell(); return adminView(); },
+    allow: ({ id }) => { const d = find(id, 'caller'); if (state(d) === 'ban') throw bad('That one is banned. Take it off the banned list first.'); edit(id, { state: 'ok' }); tell(); return adminView(); },
+    ban: ({ id }) => { const d = find(id, 'caller'); edit(id, { state: 'ban' }); cut(d.hash); tell(); return adminView(); },
     pins: ({ staffPin, adminPin }) => {
       if (staffPin && !okPin(staffPin)) throw bad('The staff PIN needs 4 to 8 numbers.'); if (adminPin && !okPin(adminPin)) throw bad('The Admin PIN needs 4 to 8 numbers.');
       if (staffPin && adminPin ? staffPin === adminPin : staffPin ? pinIs(S().adminPin, staffPin) : adminPin && pinIs(S().staffPin, adminPin)) throw bad('Make the two PINs different.');
-      const n = {}; if (staffPin) { n.staffPin = hashPin(staffPin); n.devices = S().devices.filter((d) => d.kind !== 'caller'); for (const f of [...feeds]) if (f.kind === 'caller' && !f.local) { f.res.end(); feeds.delete(f); } } if (adminPin) n.adminPin = hashPin(adminPin); store.save(n); return adminView();
+      const n = {}; if (staffPin) { n.staffPin = hashPin(staffPin); const gone = S().devices.filter((d) => d.kind === 'caller'); n.devices = S().devices.filter((d) => state(d) !== 'wait').map((d) => (d.kind === 'caller' ? { ...d, out: true } : d)); gone.forEach((d) => cut(d.hash)); } if (adminPin) n.adminPin = hashPin(adminPin); store.save(n); tell(); return adminView();
     },
   };
 
@@ -122,7 +141,8 @@ function createHost({ store, version = '', onSettings = () => {}, onScreen = () 
       if (feeds.size > 80) return send(res, 503, '{}');
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
       const f = { res, kind, hash: sha(key), local: key === localKey }; feeds.add(f); push(f); tell();
-      req.on('close', () => { feeds.delete(f); tell(); }); return;
+      const d = f.local ? null : device(key, kind); if (d) touch(d);
+      req.on('close', () => { feeds.delete(f); if (d && S().devices.some((x) => x.id === d.id)) { touch(d); edit(d.id, { seen: now() }); } tell(); }); return;
     }
     if (req.method === 'POST' && u.pathname === '/api') {
       if (req.headers['x-pickup'] !== '1') return send(res, 403, '{}');

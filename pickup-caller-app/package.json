@@ -1,7 +1,7 @@
 {
   "name": "pickup-caller",
   "productName": "Pickup Caller",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Call a child's pickup code from the kids' area to the screens and an iPad.",
   "main": "src/main.js",
   "author": "sBranha",
