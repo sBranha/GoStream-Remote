@@ -12,6 +12,8 @@ on:
       - 'tools/**'
       - 'stage-designer-app/**'
       - '.github/workflows/stage-designer.yml'
+      - 'pickup-caller-app/**'
+      - '.github/workflows/pickup-caller.yml'
       - '**.md'
   workflow_dispatch:
 
