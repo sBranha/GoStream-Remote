@@ -1,9 +1,10 @@
 # Changelog
 
-## 1.9.11 (test build, Windows only)
+## 1.9.11
 - **HDMI output, built in.** In Graphics, the app can show your graphics (or any web page, like overlays.uno) full screen on a second screen, so this computer's HDMI goes into a switcher input and is keyed there. For the Deck, Duet and Omni 12 ISO, which have no web browser built in; it works on a Duet 8 ISO too. Black for a Luma key or green for a Chroma key, "See it in a window" to look first, and it comes back by itself after a restart or an unplugged cable.
 - **Each demo switcher matches the real one.** The Deck and Duet demos used the Duet 8 ISO's menu. They now have their own: In 1 to 4, Aux, Still 1 and Still 2 (with keys), one DSK, two Multi Source windows, and no web browser, ISO recording, SRT or RTMP inputs. The Omni 12 ISO's menu no longer offers a web browser. The real switchers' menus are fixed the same way.
 - **Back panel.** A new button at the top shows the back of your switcher with your own names on the plugs, so you can see what's plugged in where. Outputs say Program, Preview or Multiview, from how the switcher is set. On a Duet 8 ISO it reads the input mode, so each name is on the right HDMI or SDI plug. On a Duet, an input that uses SDI says so under its HDMI port. On a Duet or Omni 12 ISO, tap a port to say which plug you use. You can also write down what's in any other plug. It's only a map; it doesn't change the switcher.
+- **Clearer address for watching program.** The line under Multiview said "church Wi-Fi" even when the app was running somewhere else. It now says the phone has to be on the same network as this computer.
 
 ## 1.9.10
 - **Graphics says what works on your switcher.** Send to switcher, ProPresenter lyrics and web page lower thirds use the web browser built into the Duet 8 ISO (MP2 and MP2K). On a Deck, Duet or Omni 12 ISO the app now says so, hides Send to switcher, and shows the steps for using a computer on an HDMI input instead. Nothing changes on a Duet 8 ISO.
