@@ -25,7 +25,18 @@ const gfxBrand = () => (gfxState && gfxState.page && gfxState.page.brand) || { p
 // What to set on the switcher's Key tab for each background (the graphics page loads into MP2 as a Browser)
 // The GoStream's media players show pictures and web pages, not video: graphics use pictures only (animated GIFs work)
 function gfxVideoOk() { return false; }
+// Only the Duet 8 ISO shows a web page by itself; the others need a computer on an HDMI input (see webInputOf in index.html)
+const gfxWeb = () => (window.GSR && GSR.webInput) || 'yes';
 function gfxKeyHelp(bg) {
+  const w = gfxWeb();
+  if (w === 'overlay') return 'The Omni 12 ISO has no web browser built in. Run OSEE’s GoStream Overlay program on a computer plugged into HDMI In 8, choose Web Browser, type the address above, and turn on the DSK. Leave this on Transparent. (Not tested on an Omni yet.)';
+  if (w === 'hdmi') {
+    const p = 'The Deck and Duet have no web browser built in, so there is no MP2 or MP2K. Open this page full screen on a computer and run its HDMI into an open input. ';
+    if (bg === 'black') return p + 'On the switcher (Key): Type Luma · Fill source and Key source = that input · Shaped Key off · start with Clip 1, Gain 99. Very dark parts get cut out too.';
+    if (bg === 'transparent') return p + 'Then set Behind the graphics to Black here.';
+    return p + 'On the switcher (Key): Type Chroma · Fill source = that input · pick this color as the key color.';
+  }
+  if (w === 'unknown') return 'If this switcher’s key menu has no MP2K, open this page full screen on a computer, run its HDMI into an input, set this to Black, and key that input (Luma). With MP2K: Type Luma · Fill source MP2 · Key source MP2K.';
   if (bg === 'transparent') return 'On the switcher (Key): Type Luma · Fill source MP2 · Key source MP2K. Same as overlays.uno: the see-through parts come from the page itself, so dark boxes and shadows stay.';
   if (bg === 'black') return 'On the switcher (Key): Type Luma · Fill source MP2 · Key source MP2. Dark parts of your graphics will be cut out too; Transparent is better.';
   return 'On the switcher (Key): Type Chroma · Fill source MP2 · pick this color as the key color. Transparent (with MP2K) gives cleaner edges.';
@@ -740,9 +751,10 @@ function gfxRender() {
     new ResizeObserver(gfxFit).observe($('gfxprev'));
     gfxTemplates();
   }
+  const noWeb = ['hdmi', 'overlay'].includes(gfxWeb());
   const urls = gfxUrls(), bg = (gfxState && gfxState.page && gfxState.page.bg) || 'transparent';
-  $('gfxout').innerHTML = `<span class="hint">Switcher web page address:</span><b style="user-select:all">${esc(urls[0])}</b><button data-gsend="${esc(urls[0])}" ${GSR.sw && GSR.sw.real ? '' : 'title="Connect to the switcher first"'}>Send to switcher</button><a href="${esc(urls[0].replace(/^http:\/\/[^/]+/, location.origin))}" target="_blank" rel="noopener">Open in browser</a><a href="${esc(gfxUrls(2)[0].replace(/^http:\/\/[^/]+/, location.origin))}" target="_blank" rel="noopener" title="${esc(gfxUrls(2)[0])}">Second page</a><span id="gfxconn" class="gconn"></span>
-   <span class="hint" style="margin-left:auto">Behind the graphics:</span><select data-gpage="bg">${gfxOpt([['transparent', 'Transparent (MP2K key)'], ['green', 'Green (chroma key)'], ['blue', 'Blue (chroma key)'], ['black', 'Black'], ['custom', 'Pick a color…']], bg)}</select>${bg === 'custom' ? `<input type="color" data-gpage="key" value="${esc((gfxState && gfxState.page && gfxState.page.key) || '#00b140')}" title="Color behind the graphics">` : ''}<div class="gkeyhelp">${esc(gfxKeyHelp(bg))}</div>`;
+  $('gfxout').innerHTML = `<span class="hint">${noWeb ? 'Graphics page address:' : 'Switcher web page address:'}</span><b style="user-select:all">${esc(urls[0])}</b>${noWeb ? '<span class="gchip">Send to switcher: Duet 8 ISO only</span>' : `<button data-gsend="${esc(urls[0])}" ${GSR.sw && GSR.sw.real ? '' : 'title="Connect to the switcher first"'}>Send to switcher</button>`}<a href="${esc(urls[0].replace(/^http:\/\/[^/]+/, location.origin))}" target="_blank" rel="noopener">Open in browser</a><a href="${esc(gfxUrls(2)[0].replace(/^http:\/\/[^/]+/, location.origin))}" target="_blank" rel="noopener" title="${esc(gfxUrls(2)[0])}">Second page</a><span id="gfxconn" class="gconn"></span>
+   <span class="hint" style="margin-left:auto">Behind the graphics:</span><select data-gpage="bg">${gfxOpt([['transparent', noWeb ? 'Transparent' : 'Transparent (MP2K key)'], ['green', 'Green (chroma key)'], ['blue', 'Blue (chroma key)'], ['black', 'Black'], ['custom', 'Pick a color…']], bg)}</select>${bg === 'custom' ? `<input type="color" data-gpage="key" value="${esc((gfxState && gfxState.page && gfxState.page.key) || '#00b140')}" title="Color behind the graphics">` : ''}<div class="gkeyhelp">${esc(gfxKeyHelp(bg))}</div>`;
   if (gfxState) {
     gfxView.update(gfxShown(gfxState));
     gfxLiveView.update(gfxState);

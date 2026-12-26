@@ -650,7 +650,10 @@ let HOSTED=false,hostInfo=null,boothFound=[],boothScan={scanning:false},boothSta
 try{boothPin=sessionStorage.getItem('gsr-pin')||''}catch(e){}
 const apiCmd=(cmd)=>fetch('/api/cmd',{method:'POST',headers:{'Content-Type':'application/json','X-GSR':'1','X-PIN':boothPin},body:JSON.stringify(cmd)}).then(r=>r.status===401?(pinNeeded=true,renderConnect(),{ok:false}):r.json()).catch(()=>({ok:false}));
 // the Graphics window (gfx-designer.js) lives outside this block: give it what it needs
-window.GSR={ownWindow:PANEL_ONLY==='gfx',closeWin(){if(GSAPP&&GSAPP.dockPanel)GSAPP.dockPanel('gfx');else window.close()},api:c=>apiCmd(c),get hostInfo(){return hostInfo},get pin(){return boothPin},get sw(){return sw}};
+// Only the Duet 8 ISO has a web browser built in (MP2 / MP2K). 'yes', 'hdmi' (Deck, Duet: use a computer on an HDMI input),
+// 'overlay' (Omni 12 ISO: OSEE's GoStream Overlay program on HDMI In 8) or 'unknown' (Deck 4K)
+function webInputOf(){if(!sw)return'yes';const t=sw.real?+sw.devType:({deck:0,duet:1,duet8:10,omni:20}[dev.model]??10);return t===10?'yes':t===20?'overlay':t===3?'unknown':'hdmi'}
+window.GSR={ownWindow:PANEL_ONLY==='gfx',closeWin(){if(GSAPP&&GSAPP.dockPanel)GSAPP.dockPanel('gfx');else window.close()},api:c=>apiCmd(c),get hostInfo(){return hostInfo},get pin(){return boothPin},get sw(){return sw},get webInput(){return webInputOf()}};
 const storeTimers={};
 const storeSentAt={};
 function pushStore(k,v){if(!HOSTED||!/^[a-zA-Z0-9_.:-]{1,80}$/.test(k))return;clearTimeout(storeTimers[k]);storeSentAt[k]=Date.now()+300;storeTimers[k]=setTimeout(()=>{storeTimers[k]=null;storeSentAt[k]=Date.now();apiCmd({type:'store',key:k,value:v})},300)}
@@ -718,7 +721,7 @@ class RealSwitcher{
  onMsg(m){const id=m.id,v=Array.isArray(m.value)?m.value:[];this.seen.add(id);const s=this.s;let ev='x';
   if(id.endsWith('List')||id.endsWith('Range')){if(!gIndexed(id))this.lists[id]=this.listFrom(Array.isArray(v[0])?v[0]:v)}
   switch(id){
-   case'deviceType':this.devType=+v[0];this.m.label=GS_MODELS[this.devType]||'GoStream';this.m.iso=this.m.iso||this.devType===10||this.devType===20;break;
+   case'deviceType':if(this.devType!==+v[0])setTimeout(()=>{if(window.gfxRender)window.gfxRender()},0);this.devType=+v[0];this.m.label=GS_MODELS[this.devType]||'GoStream';this.m.iso=this.m.iso||this.devType===10||this.devType===20;break;
    case'deviceName':if(v[0])this.dev.name=String(v[0]);break;
    case'inputList':this.ids=v.filter(x=>typeof x==='number');this.ids.forEach(x=>this.askName(x));this.refreshNames();this.lists.inputList=this.listFrom(this.ids.filter(x=>!/multi/i.test(this.nameOf(x))));break;
    case'shortName':if(v.length>=2){(this.shorts=this.shorts||{})[v[0]]=String(v[1]);this.refreshNames();Object.keys(this.lists).forEach(k=>this.lists[k].forEach(o=>{if(o.v===v[0])o.l=this.nameOf(v[0])}))}break;
@@ -997,7 +1000,10 @@ function pTrans(){const s=sw.s;if(L.bars!==false)return pTransBar();
 
 function mpSourceId(n){if(!sw.real){const k=sw.m.src.indexOf(n===0?'MP 1':'MP 2');return k>=0?k:undefined}const want=n===0?/^(mp|mp1|mediaplayer|mediaplayer1|player1)$/:/^(mp2|mediaplayer2|player2)$/;
  return sw.ids.find(id=>want.test(sw.nameOf(id).toLowerCase().replace(/[\s_-]/g,'')))}
-function pWeb(){const s=sw.s,w=s.web||{url:'',mp:[]},pages=load('gsr-webpages',[]),bp=w.mp.findIndex(x=>x&&x.type==='Browser');
+function pWeb(){const s=sw.s,w=s.web||{url:'',mp:[]},pages=load('gsr-webpages',[]),bp=w.mp.findIndex(x=>x&&x.type==='Browser'),wi=webInputOf();
+ if(wi==='hdmi'||wi==='overlay')return `<section class="panel"><div class="ph"><h2>LOWER THIRDS · WEB PAGE</h2></div>
+ <p class="hint" style="margin:0"><b style="color:var(--ink)">This needs the web browser built into the GoStream Duet 8 ISO.</b> ${wi==='overlay'?'The Omni 12 ISO doesn’t have one. Use OSEE’s GoStream Overlay program on a computer plugged into HDMI In 8.':'The Deck and Duet don’t have one. Open the page full screen on a computer, run its HDMI into an open input, and key that input (Luma).'} Steps: techboothapps.com, Docs, GoStream Remote.</p>
+ <div class="seg">${s.dsk.map((on,i)=>`<button data-act="dsk" data-i="${i}" class="${on?'on-red':''}" aria-pressed="${on}" style="min-height:52px">DSK ${i+1}${on?' · ON AIR':' · off'}</button>`).join('')}</div></section>`;
  return `<section class="panel"><div class="ph"><h2>LOWER THIRDS · WEB PAGE</h2></div>
  <span class="hint">Web page on the switcher now: <b style="color:var(--ink);overflow-wrap:anywhere">${w.url?esc(w.url):'none set'}</b></span>
  <form id="webform" class="row"><input type="text" inputmode="url" autocomplete="off" data-keep id="weburl" placeholder="https://… your lower-third page" style="flex:1 1 220px" aria-label="Web page address"><button type="submit" class="on-green">Send to switcher</button></form>
@@ -1881,7 +1887,7 @@ function bindTbar(){const v=$('tbarv');if(!v)return;const tr=v.querySelector('.t
   let h=tbHandle(sw.s.pos)*100;h=k==='End'?100:k==='Home'?0:h+((k==='ArrowDown'||k==='PageDown')?1:-1)*(k.startsWith('Page')?25:step);h=Math.max(0,Math.min(100,h));
   const pc=tbFlip&&!sw.real?100-h:h;sw.s.pos=pc/100;tbShow(sw.s.pos);tbSend(pc,true)}}
 
-function webSend(u){u=String(u||'').trim();if(!/^https?:\/\/\S+$/i.test(u)||u.length>500)return false;const s=sw.s;
+function webSend(u){if(['hdmi','overlay'].includes(webInputOf()))return false;u=String(u||'').trim();if(!/^https?:\/\/\S+$/i.test(u)||u.length>500)return false;const s=sw.s;
  if(!s.web.mp.some(x=>x&&x.type==='Browser'))sw.send('mediaPlayer','set',[1,'Browser',0]);sw.send('browser','set',[0,u]);return true}
 function bindInputs(){
  const wf=$('webform');if(wf)wf.onsubmit=e=>{e.preventDefault();if(!webSend($('weburl').value)){$('weberr').style.display=''}else{$('weberr').style.display='none'}};

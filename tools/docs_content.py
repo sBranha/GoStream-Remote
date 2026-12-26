@@ -1,6 +1,6 @@
 # What every app does and how to do it. make-docs.py turns this into the pages under /docs.
 # Section: S(id, title, what it is for, pic=, steps=[(do, detail)], parts=[(button, what it does)], note=)
-def S(id,title,what,pic=None,steps=(),parts=(),note='',alt=''):return dict(id=id,title=title,what=what,pic=pic,steps=steps,parts=parts,note=note,alt=alt)
+def S(id,title,what,pic=None,steps=(),parts=(),note='',alt='',top=''):return dict(top=top,id=id,title=title,what=what,pic=pic,steps=steps,parts=parts,note=note,alt=alt)
 TS='<a href="https://tailscale.com/download" target="_blank" rel="noopener">Tailscale</a>'
 HOME='<a href="/docs/from-home">Use it from home</a>'
 WINMAC=('Open it the first time','Windows may say it protected your PC: click <b>More info</b>, then <b>Run anyway</b>. On a Mac, drag it to Applications, then right-click it and choose <b>Open</b>, then <b>Open</b> again.')
@@ -36,12 +36,22 @@ A.append(dict(key='gostream-remote',name='GoStream Remote',tag='Video switcher Â
  S('scenes','Scenes: several things with one button','For example, a Sermon button that picks the camera, moves it, puts up the lower third and takes it.','gs-scene',steps=[
   ('Press New scene','In the Scenes panel.'),('Give it a name','Like Sermon or Worship.'),('Choose what it does','Leave anything you don\'t need on "no change".'),('Pick what happens at the end','Stay on Preview, CUT, or AUTO.'),('Press Save scene','Tap the button to run it. Right-click it to change or delete it.')],parts=[
   ('Multi Source layout','Which box layout to load.'),('Preview source','Which input to line up.'),('Camera and Camera preset','Which PTZ camera to move, and where.'),('Follow','Turns auto-tracking on or off.'),('Lower-third page','Which saved page to load.'),('DSK','Puts an overlay on or takes it off.')]),
- S('web','Lower thirds from a web page','Shows a web page over your video, like a name or a song title.','gs-web',steps=[
+ S('web','Lower thirds from a web page','Shows a web page over your video, like a name or a song title.','gs-web',top='<b>Made for the GoStream Duet 8 ISO.</b> This uses the web browser built into that switcher. On a Deck, Duet or Omni 12 ISO, see <a href="#other-switchers">Graphics on other GoStreams</a> first.',steps=[
   ('Paste the page\'s address','The full address, starting with http.'),('Press Send to switcher','It loads in the switcher\'s web input.'),('Type a name and press Save this page','Now it\'s one tap next time.'),('Choose the media player that shows it','Player 1 or Player 2.'),('Press the DSK button','That puts it on the air. Press again to take it off.')]),
- S('gfx','Graphics: make your own lower thirds','A designer for names, titles, clocks, countdowns, logos and full pages. It opens in its own window so it can sit on another monitor.',steps=[
+ S('gfx','Graphics: make your own lower thirds','A designer for names, titles, clocks, countdowns, logos and full pages. It opens in its own window so it can sit on another monitor.',top='<b>Made for the GoStream Duet 8 ISO.</b> <b>Send to switcher</b> uses the web browser built into that switcher. On a Deck, Duet or Omni 12 ISO, see <a href="#other-switchers">Graphics on other GoStreams</a> first.',steps=[
   ('Press Graphics','On the booth computer.'),('Press Set it up the first time','It asks for your colors, font and logo. Templates use them from then on.'),('Pick a template or add a graphic','Type your words and drag things where you want them on the preview.'),
   ('Press Send to switcher','Then set the key on the switcher: Type <b>Luma</b>, Fill source <b>MP2</b>, Key source <b>MP2K</b>. The app shows these settings too.'),('Show and hide it','Press Show on a graphic. <b>Hide all</b> takes everything off.')],parts=[
   ('Quick-fire panel','A window of big buttons, just for showing and hiding graphics.'),('Host view','A page for the person on stage that shows what\'s up.'),('Sequence','Runs steps in order, like show a name, wait 6 seconds, hide it.'),('Rundown','Your show in order. Next takes off what\'s up and brings on the next part.'),('Shows','Save everything as Sunday or Wednesday and switch between them.')]),
+ S('other-switchers','Graphics on other GoStreams','Graphics, ProPresenter lyrics and web page lower thirds are set up for the GoStream Duet 8 ISO, because it has a web browser built in. Switching, scenes, cameras and the rest don\'t need it.',parts=[('Duet 8 ISO','Works straight from <b>Send to switcher</b>, using MP2 and MP2K.'),
+  ('Deck and Duet','No built-in browser, so you won\'t see MP2 or MP2K in the menu. Use a computer and an HDMI input, with the steps in <a href="#hdmi-graphics">the next section</a>.'),
+  ('Omni 12 ISO','No built-in browser either. OSEE has a program called GoStream Overlay that sends a web page from a computer into HDMI In 8. See <a href="https://osee-tech.com/blogs/userguides/ug-bringing-alpha-graphics-from-a-computer" target="_blank" rel="noopener">OSEE\'s guide</a>. We don\'t have an Omni 12 ISO, so none of this has been tested on one.'),
+  ('Deck 4K','We haven\'t been able to check this one. If MP2K isn\'t in its key menu, use the steps in <a href="#hdmi-graphics">the next section</a>.')]),
+ S('hdmi-graphics','Deck and Duet: graphics through an HDMI input','For a switcher with no web browser built in.',steps=[('Run HDMI from a computer into an open input','Set that computer\'s screen to 1920 x 1080.'),
+  ('In Graphics, set Behind the graphics to Black','In the Graphics window on the booth computer, next to the switcher web page address.'),
+  ('Open the graphics page full screen on that computer','On the booth computer, press <b>Open in browser</b>. On another computer, type the switcher web page address that Graphics shows. Then press F11 on Windows.'),
+  ('Set the key on the switcher','Type <b>Luma</b>, with Fill source and Key source both set to that input. Turn Shaped Key off, and start with Clip at 1 and Gain at 99.'),
+  ('Turn the key on','Then show your graphics the normal way.')],
+  note='We haven\'t tested this on a Deck or Duet ourselves. Black and very dark parts of a graphic get cut out too, so use lighter boxes. For a logo or name that never moves, you can put a picture in Still 1 or Still 2 and key that, with no extra computer.'),
  S('propresenter','ProPresenter lyrics and Bible verses','Whoever clicks slides in ProPresenter also runs the words on your live stream. Song lyrics and Bible verses show up as a lower third over your camera, and nobody has to do it twice.','gs-ppverse',parts=[
   ('How it works','GoStream Remote asks ProPresenter for the words on the live slide and draws them on its own graphics page. It\'s only words, not video, so there\'s no NDI and nothing heavy on the network.'),
   ('Songs','The lyrics change with every slide.'),('Bible verses','The verse number is small, and the reference, like John 3:16, sits small on the right.'),
@@ -49,7 +59,7 @@ A.append(dict(key='gostream-remote',name='GoStream Remote',tag='Video switcher Â
   ('Clear','Clearing the slide in ProPresenter takes it off too.'),
   ('What it doesn\'t bring','ProPresenter\'s backgrounds, videos and fonts. You pick the look in GoStream Remote.')],
   note='Any slide with typed words shows. If your sermon slides have typed words and you don\'t want them on the stream, press <b>Stop</b> during the sermon.'),
- S('propresenter-setup','Set up ProPresenter','You do this once. You need ProPresenter 7.9 or newer, GoStream Remote 1.9.9 or newer, and both computers on the same network.','gs-ppset',steps=[
+ S('propresenter-setup','Set up ProPresenter','You do this once. You need ProPresenter 7.9 or newer, GoStream Remote 1.9.9 or newer, and both computers on the same network.','gs-ppset',top='<b>Made for the GoStream Duet 8 ISO.</b> Putting the words on the switcher uses the web browser built into that switcher. On a Deck, Duet or Omni 12 ISO, see <a href="#other-switchers">Graphics on other GoStreams</a> first.',steps=[
   ('Turn on Network in ProPresenter','On the ProPresenter computer, open Settings, then Network, and turn on Network. Write down the address and the port it shows.'),
   ('Open Graphics on the booth computer','In GoStream Remote, press <b>Graphics</b>. This part only works on the booth computer itself.'),
   ('Press the ProPresenter tab','It\'s in the row of buttons at the bottom of the window. Press <b>Set up ProPresenter</b>.'),
@@ -73,6 +83,7 @@ A.append(dict(key='gostream-remote',name='GoStream Remote',tag='Video switcher Â
   ('Can\'t reach the ProPresenter computer','Check the address, and that ProPresenter is open. Both computers have to be able to reach each other on the network.'),
   ('ProPresenter did not answer','Check the port, and that Network is on in ProPresenter\'s settings.'),
   ('It worked last week','The ProPresenter computer may have a new address. Press <b>Change the ProPresenter address</b> on the ProPresenter tab. Your network person can give that computer an address that never changes.'),
+  ('There\'s no MP2 or MP2K on my switcher','Only the Duet 8 ISO works that way. See <a href="#other-switchers">Graphics on other GoStreams</a>.'),
   ('It says Live, but nothing is on the stream','Check that the graphics page is loaded on the switcher and its key is on.'),
   ('You see the words twice','Your program is probably showing the ProPresenter screen itself. Cut to a camera.')]),
  S('ptz','PTZ cameras','Moves PTZOptics cameras, and most others that use VISCA over the network.','gs-ptz',steps=[

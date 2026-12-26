@@ -22,6 +22,7 @@ def page(f,url,title,desc,main,og):
 def sec(s,n):
     o=[f'<section class="doc" id="{s["id"]}"><h2>{s["title"]}</h2>']
     if s['what']:o.append(f'<p class="what">{s["what"]}</p>')
+    if s['top']:o.append(f'<p class="tip">{s["top"]}</p>')
     if s['pic']:
         w,h=Image.open(R+f'docs/img/{s["pic"]}.jpg').size;tall=h>w*1.1
         o.append(f'<figure{" class=tall" if tall else ""}><img src="/docs/img/{s["pic"]}.jpg" width="{w}" height="{h}" loading="lazy" alt="{esc(n+": "+plain(s["title"]))}"></figure>')

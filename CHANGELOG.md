@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.10
+- **Graphics says what works on your switcher.** Send to switcher, ProPresenter lyrics and web page lower thirds use the web browser built into the Duet 8 ISO (MP2 and MP2K). On a Deck, Duet or Omni 12 ISO the app now says so, hides Send to switcher, and shows the steps for using a computer on an HDMI input instead. Nothing changes on a Duet 8 ISO.
+
 ## 1.9.9
 - Public release of everything from the 1.9.3 to 1.9.8 test builds: ProPresenter lyrics and Bible verses in Graphics, paint-stroke boxes that work with pictures, gradients and shadows, and graphics that slide all the way on and off.
 

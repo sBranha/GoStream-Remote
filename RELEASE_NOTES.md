@@ -1,4 +1,8 @@
-GoStream Remote 1.9.9
+GoStream Remote 1.9.10
+
+**What's new in 1.9.10**
+
+- **Graphics now says what works on your switcher.** Sending graphics, ProPresenter lyrics and web page lower thirds straight to the switcher needs the web browser built into the GoStream Duet 8 ISO. The Deck, Duet and Omni 12 ISO don't have one, so MP2 and MP2K aren't there. On those, the app shows how to use a computer on an HDMI input instead. Nothing changes if you have a Duet 8 ISO.
 
 **What's new in 1.9.9**
 
