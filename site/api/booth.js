@@ -27,17 +27,17 @@ function signedIn(req) {
 }
 // Pages that aren't public yet (booth/[page].js serves them)
 // Each bundle has its own key, so one can be replaced without the others. One that won't open is skipped.
-const BUNDLES = [['PREVIEW_KEY', () => require('./_preview.js')]];
+const BUNDLES = [['PREVIEW_KEY', () => require('./_preview.js')], ['PREVIEW_KEY_3', () => require('./_preview3.js')]];
 let opened;
 function preview() {
   if (opened) return opened;
-  const all = { pages: [], go: {}, files: {} };
+  const all = { pages: [], go: {}, files: {}, swap: {} };
   for (const [name, read] of BUNDLES) {
     try {
       const b = Buffer.from(read(), 'base64'), d = crypto.createDecipheriv('aes-256-gcm', Buffer.from(process.env[name] || '', 'hex'), b.subarray(0, 12));
       d.setAuthTag(b.subarray(12, 28));
       const p = JSON.parse(require('zlib').gunzipSync(Buffer.concat([d.update(b.subarray(28)), d.final()])).toString('utf8'));
-      all.pages.push(...p.pages); Object.assign(all.go, p.go); Object.assign(all.files, p.files);
+      all.pages.push(...p.pages); Object.assign(all.go, p.go); Object.assign(all.files, p.files); Object.assign(all.swap, p.swap);
     } catch (e) { console.error(name, e.message); }
   }
   return (opened = all);

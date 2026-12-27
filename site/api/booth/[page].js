@@ -8,6 +8,8 @@ module.exports = async (req, res) => {
     if (!process.env.BOOTH_KEY || !process.env.BOOTH_PASS || !signedIn(req)) { res.setHeader('Location', '/booth'); return res.status(302).end(); }
     const p = preview(), name = String(req.query.page || ''), has = (o) => Object.prototype.hasOwnProperty.call(o, name);
     if (has(p.go)) {   // a download: always the newest version
+      const newer = Object.keys(p.swap).find((end) => p.go[name].endsWith(end));   // or a private one that's newer
+      if (newer) { res.setHeader('Location', '/api/booth/' + p.swap[newer]); return res.status(302).end(); }
       const m = await (await fetch(p.go[name])).json();
       if (!/^https:\/\/raw\.githubusercontent\.com\/sBranha\/Software-Updates\//.test(m.installerUrl || '')) throw new Error('no installer');
       res.setHeader('Location', m.installerUrl); return res.status(302).end();
