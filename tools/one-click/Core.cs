@@ -177,6 +177,8 @@ namespace OneClick
             return true;
         }
 
+        /// <summary>Behind everything else, so it doesn't cover the ones with a spot. The taskbar brings it up.</summary>
+        public static void Behind(Win w) { SetWindowPos(w.Handle, new IntPtr(1), 0, 0, 0, 0, 0x13); }
         public static bool Alive(IntPtr h) { return IsWindow(h) && IsWindowVisible(h); }
         public static bool MouseHeld { get { return (GetAsyncKeyState(1) & 0x8000) != 0 || (GetAsyncKeyState(2) & 0x8000) != 0; } }
         public static Rectangle Where(IntPtr h) { RECT r; GetWindowRect(h, out r); return Rectangle.FromLTRB(r.L, r.T, r.R, r.B); }
@@ -216,9 +218,14 @@ namespace OneClick
             catch (Exception) { return false; }
         }
 
-        public static List<Spot> Load()
+        /// <summary>Other programs to open. They have no spot and are never locked.</summary>
+        public static List<Spot> LoadExtras() { return Read(Path.Combine(Folder, "extras.json")); }
+        public static void SaveExtras(List<Spot> l) { Write(Path.Combine(Folder, "extras.json"), l); }
+        public static List<Spot> Load() { return Read(FilePath); }
+        public static void Save(List<Spot> l) { Write(FilePath, l); }
+        static List<Spot> Read(string path)
         {
-            try { return new JavaScriptSerializer().Deserialize<List<Spot>>(File.ReadAllText(FilePath)) ?? new List<Spot>(); }
+            try { return new JavaScriptSerializer().Deserialize<List<Spot>>(File.ReadAllText(path)) ?? new List<Spot>(); }
             catch (Exception) { return new List<Spot>(); }
         }
         /// <summary>Lock them in place? Null until somebody has answered.</summary>
@@ -227,19 +234,19 @@ namespace OneClick
             get { try { return File.ReadAllText(Path.Combine(Folder, "lock.txt")).Trim() == "yes"; } catch (Exception) { return null; } }
             set { Directory.CreateDirectory(Folder); File.WriteAllText(Path.Combine(Folder, "lock.txt"), value == true ? "yes" : "no"); }
         }
-        public static void Save(List<Spot> l)
+        static void Write(string path, List<Spot> l)
         {
-            Directory.CreateDirectory(Folder); string t = FilePath + ".new"; File.WriteAllText(t, new JavaScriptSerializer().Serialize(l));
-            if (File.Exists(FilePath)) File.Delete(FilePath); File.Move(t, FilePath);
+            Directory.CreateDirectory(Folder); string t = path + ".new"; File.WriteAllText(t, new JavaScriptSerializer().Serialize(l));
+            if (File.Exists(path)) File.Delete(path); File.Move(t, path);
         }
     }
 
     /// <summary>Opens what isn't open and keeps each window in its spot until it settles. Call Step a few times a second.</summary>
     public class Runner
     {
-        class Job { public Spot Spot; public IntPtr Handle; public DateTime Found, Still; public bool Done, Refused; }
+        class Job { public Spot Spot; public IntPtr Handle; public DateTime Found, Still; public bool Done, Refused, Extra, Ours; }
         readonly List<Job> jobs; readonly DateTime start = DateTime.UtcNow; public int Patience = 60; bool opened;
-        public Runner(List<Spot> spots) { jobs = spots.Select(s => new Job { Spot = s }).ToList(); }
+        public Runner(List<Spot> spots, List<Spot> extras) { jobs = spots.Select(s => new Job { Spot = s }).Concat(extras.Select(s => new Job { Spot = s, Extra = true })).ToList(); }
         /// <summary>True when there's nothing left to do.</summary>
         public bool Step()
         {
@@ -248,13 +255,19 @@ namespace OneClick
             {
                 if (j.Done) continue; Win w;
                 if (!pairs.TryGetValue(j.Spot, out w)) { j.Handle = IntPtr.Zero; continue; }
+                if (j.Extra)
+                {
+                    if (!j.Ours) { j.Handle = w.Handle; j.Done = true; continue; }   // it was already open: leave it alone
+                    if (j.Handle != w.Handle) { j.Handle = w.Handle; j.Found = now; }
+                    Core.Behind(w); if ((now - j.Found).TotalSeconds > 3) j.Done = true; continue;
+                }
                 // A new window, or the real one after a loading screen
                 if (j.Handle != w.Handle) { j.Handle = w.Handle; j.Found = j.Still = now; if (!Core.Place(w, j.Spot)) { j.Refused = j.Done = true; } continue; }
                 // Some programs move themselves once they finish loading. It counts when it has stayed put a while.
                 if (!Core.There(w, j.Spot)) { j.Still = now; Core.Place(w, j.Spot); }
                 if ((now - j.Still).TotalSeconds > 3 || (now - j.Found).TotalSeconds > 15) j.Done = true;
             }
-            if (!opened) { opened = true; foreach (string t in jobs.Where(j => j.Handle == IntPtr.Zero).Select(j => Core.Target(j.Spot)).Where(t => t != null).Distinct().ToList()) Core.Launch(t); }
+            if (!opened) { opened = true; foreach (Job j in jobs) j.Ours = j.Handle == IntPtr.Zero; foreach (string t in jobs.Where(j => j.Handle == IntPtr.Zero).Select(j => Core.Target(j.Spot)).Where(t => t != null).Distinct().ToList()) Core.Launch(t); }
             return jobs.All(j => j.Done) || (now - start).TotalSeconds > Patience;
         }
         public Result Result { get { var r = new Result(); foreach (Job j in jobs) (j.Refused ? r.Refused : j.Handle != IntPtr.Zero ? r.Moved : r.Missing).Add(j.Spot.Name); return r; } }
