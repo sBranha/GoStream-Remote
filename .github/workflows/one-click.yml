@@ -12,6 +12,7 @@ concurrency: one-click
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 9
     defaults:
       run:
         working-directory: tools/one-click

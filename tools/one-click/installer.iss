@@ -1,8 +1,9 @@
 [Setup]
 AppId=TechBoothApps.OneClick
 AppName=One Click
-AppVersion=1.3.2
-AppPublisher=Tech Booth Apps
+AppVersion=1.4.0
+AppPublisher=Steven Branham
+AppCopyright=Built by Steven Branham
 AppPublisherURL=https://techboothapps.com
 DefaultDirName={localappdata}\Programs\One Click
 PrivilegesRequired=lowest
@@ -10,7 +11,7 @@ DisableProgramGroupPage=yes
 DisableDirPage=yes
 DisableReadyPage=yes
 OutputDir=.
-OutputBaseFilename=One-Click-Setup-1.3.2
+OutputBaseFilename=One-Click-Setup-1.4.0
 SetupIconFile=icon.ico
 UninstallDisplayIcon={app}\One Click.exe
 WizardStyle=modern
@@ -36,7 +37,7 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var R: Integer;
 begin
   { any copy that's running, wherever it was opened from }
-  ExtractTemporaryFile('One-Click.exe');
-  Exec(ExpandConstant('{tmp}\One-Click.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, R);
+  ExtractTemporaryFile('One Click.exe');
+  Exec(ExpandConstant('{tmp}\One Click.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, R);
   Result := '';
 end;

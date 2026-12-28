@@ -10,9 +10,9 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("One Click")]
 [assembly: AssemblyProduct("One Click")]
 [assembly: AssemblyDescription("Opens your programs and puts each window in its place")]
-[assembly: AssemblyCompany("Tech Booth Apps")]
-[assembly: AssemblyCopyright("Tech Booth Apps")]
-[assembly: AssemblyVersion("1.3.2.0")]
+[assembly: AssemblyCompany("Steven Branham")]
+[assembly: AssemblyCopyright("Built by Steven Branham, techboothapps.com")]
+[assembly: AssemblyVersion("1.4.0.0")]
 
 namespace OneClick
 {
@@ -20,7 +20,7 @@ namespace OneClick
     {
         static readonly Color Bg = Color.FromArgb(15, 18, 22), Card = Color.FromArgb(32, 38, 47), Ink = Color.FromArgb(240, 243, 247), Dim = Color.FromArgb(168, 178, 191), Blue = Color.FromArgb(37, 99, 235);
         readonly Button back, save, more, unlock, pick, cancel, yes, no; readonly Label head, msg; readonly CheckedListBox list; List<Win> shown = new List<Win>();
-        readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 300 }; bool extras; Runner run; Keeper keep; bool quit; readonly NotifyIcon tray; readonly ToolStripItem trayUnlock;
+        readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 300 }; bool extras, quiet; Runner run; Keeper keep; bool quit; readonly NotifyIcon tray; readonly ToolStripItem trayUnlock;
         public static EventWaitHandle GoNow, ShowNow, QuitNow;
 
         Button Make(string t, Color c, float size, int h)
@@ -32,7 +32,7 @@ namespace OneClick
         public MainForm(bool go)
         {
             Text = "One Click"; BackColor = Bg; ForeColor = Ink; Font = new Font("Segoe UI", 11F); AutoScaleDimensions = new SizeF(96F, 96F); AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(440, 450); FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen; Padding = new Padding(18);
+            ClientSize = new Size(440, 480); FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen; Padding = new Padding(18);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { Icon = SystemIcons.Application; }
             back = Make("Open everything", Blue, 17F, 84); save = Make("Save this layout", Card, 13F, 56); pick = Make("Save the ones I ticked", Blue, 13F, 56); cancel = Make("Cancel", Card, 11F, 42); unlock = Make("", Card, 11F, 44); more = Make("Other programs to open", Card, 11F, 44); yes = Make("Yes, lock them", Blue, 14F, 64); no = Make("No, let them move", Card, 13F, 56);
             head = new Label { AutoSize = true, MaximumSize = new Size(400, 0), Margin = new Padding(0, 0, 0, 10) };
@@ -40,16 +40,21 @@ namespace OneClick
             list = new CheckedListBox { Dock = DockStyle.Fill, Height = 160, BackColor = Card, ForeColor = Ink, BorderStyle = BorderStyle.None, CheckOnClick = true, IntegralHeight = false, HorizontalScrollbar = true, Margin = new Padding(0, 0, 0, 12) };
             var p = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, AutoSize = false }; p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             foreach (Control c in new Control[] { head, list, back, save, more, unlock, pick, cancel, yes, no, msg }) { p.RowStyles.Add(new RowStyle(SizeType.AutoSize)); p.Controls.Add(c); }
-            Controls.Add(p);
+            var by = new LinkLabel { Text = "Built by Steven Branham  \u00b7  techboothapps.com", Dock = DockStyle.Bottom, Height = 24, TextAlign = ContentAlignment.BottomCenter, Font = new Font("Segoe UI", 9F), ForeColor = Dim, LinkColor = Dim, ActiveLinkColor = Ink, LinkBehavior = LinkBehavior.HoverUnderline };
+            by.LinkArea = new LinkArea(by.Text.IndexOf("techbooth"), 17); by.LinkClicked += delegate { try { System.Diagnostics.Process.Start("https://techboothapps.com"); } catch (Exception) { } };
+            Controls.Add(p); Controls.Add(by);
             back.Click += delegate { Go(); }; save.Click += delegate { Choose(); }; cancel.Click += delegate { Home(""); }; more.Click += delegate { ChooseExtras(); }; unlock.Click += delegate { if (keep != null) Unlock(); else { Core.Locks = true; Lock(); Home("Locked in place."); } }; yes.Click += delegate { Answer(true); }; no.Click += delegate { Answer(false); };
             pick.Click += delegate { Keep(); };
-            var menu = new ContextMenuStrip(); trayUnlock = menu.Items.Add("Unlock so I can move them", null, delegate { Unlock(); Front(); }); menu.Items.Add("Open everything", null, delegate { Go(); }); menu.Items.Add("One Click", null, delegate { Front(); }); menu.Items.Add("Turn it off", null, delegate { quit = true; Close(); });
+            var menu = new ContextMenuStrip(); trayUnlock = menu.Items.Add("Unlock so I can move them", null, delegate { Unlock(); Front(); }); menu.Items.Add("Open everything", null, delegate { Go(); }); menu.Items.Add("One Click", null, delegate { Front(); }); menu.Items.Add("Turn it off", null, delegate { Leave(); });
             tray = new NotifyIcon { Icon = Icon, Text = "One Click", ContextMenuStrip = menu }; tray.DoubleClick += delegate { Front(); };
             FormClosing += (o, e) => { if (!quit && keep != null && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); } }; FormClosed += delegate { timer.Stop(); tray.Visible = false; tray.Dispose(); };
             timer.Tick += delegate { Tick(); }; Home(""); timer.Start();
-            if (go && Core.Load().Count > 0) { Go(); }
+            if (go && Core.Load().Count > 0) { quiet = true; Go(); }
             else if (Core.Load().Count > 0 && Core.Locks == null) AskLock();
         }
+        // Started from the desktop icon: no window at all, unless something needs saying
+        protected override void SetVisibleCore(bool v) { if (quiet) { if (!IsHandleCreated) CreateHandle(); v = false; } base.SetVisibleCore(v); }
+        void Leave() { quit = true; timer.Stop(); tray.Visible = false; Close(); Application.ExitThread(); }
         void Only(params Control[] on) { foreach (Control c in new Control[] { head, list, back, save, more, unlock, pick, cancel, yes, no, msg }) c.Visible = on.Contains(c); }
         void Home(string t)
         {
@@ -90,7 +95,7 @@ namespace OneClick
             if (l.Count < ticked.Count) { Choose(); msg.Text = "One of those was closed or minimized. Tick them again."; return; }
             try { Core.Save(l); var x = Core.LoadExtras(); var dup = Core.Pair(x, l.Select((w, i) => new Win { Handle = new IntPtr(i + 1), Now = w }).ToList()); if (dup.Count > 0) Core.SaveExtras(x.Where(e => !dup.ContainsKey(e)).ToList()); keep = null; AskLock(); } catch (Exception e) { msg.Text = "It couldn\u2019t save: " + e.Message; }
         }
-        void Front() { Show(); WindowState = FormWindowState.Normal; TopMost = true; TopMost = false; Activate(); if (run == null) Home(""); }
+        void Front() { quiet = false; Show(); WindowState = FormWindowState.Normal; TopMost = true; TopMost = false; Activate(); if (run == null) Home(""); }
         void AskLock() { head.Text = "Do you want to lock them in place?"; msg.Text = "Locked windows go right back if somebody moves or minimizes them. Other programs, like your music, still open and move like always."; Only(head, yes, no, msg); }
         void Answer(bool on)
         {
@@ -102,11 +107,11 @@ namespace OneClick
         public void Go()
         {
             var l = Core.Load(); if (l.Count == 0) { Front(); return; }
-            keep = null; var x = Core.LoadExtras(); run = new Runner(l, x); head.Text = "Opening " + string.Join(", ", l.Concat(x).Select(s => Short(s.Name))) + "\u2026"; msg.Text = "Give it a moment. They\u2019ll move into place by themselves."; Only(head, msg);
+            keep = null; var x = Core.LoadExtras(); run = new Runner(l, x); head.Text = "Opening " + string.Join(", ", l.Concat(x).Select(s => Short(s.Name))) + "\u2026"; msg.Text = "Give it a moment. They\u2019ll move into place by themselves."; Only(head, msg); tray.Visible = true; Hide();
         }
         void Tick()
         {
-            if (QuitNow != null && QuitNow.WaitOne(0)) { quit = true; Close(); return; }
+            if (QuitNow != null && QuitNow.WaitOne(0)) { Leave(); return; }
             if (GoNow != null && GoNow.WaitOne(0) && run == null) { Go(); }
             if (ShowNow != null && ShowNow.WaitOne(0)) Front();
             if (run == null) { if (keep != null) keep.Step(); return; }
@@ -114,8 +119,8 @@ namespace OneClick
             if (r.Missing.Count > 0) t.Add("Couldn\u2019t open: " + string.Join(", ", r.Missing.Select(Short)) + ". Open " + (r.Missing.Count > 1 ? "them" : "it") + " yourself.");
             if (r.Refused.Count > 0) t.Add("Windows wouldn\u2019t let me move: " + string.Join(", ", r.Refused.Select(Short)) + ".");
             // Out of the way, so nobody finds it behind something and presses it again
-            if (t.Count == 0) { Home(""); if (keep != null) Hide(); else { quit = true; Close(); } return; }
-            if (!Visible) Show(); Home(string.Join("\n", t));
+            if (t.Count == 0) { Home(""); if (keep != null) Hide(); else { Leave(); } return; }
+            Front(); Home(string.Join("\n", t));
         }
     }
     static class Program

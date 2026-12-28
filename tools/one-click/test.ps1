@@ -29,7 +29,7 @@ try {
   [void][U]::SetWindowPos($w[0].Handle, 0, 5, 5, 700, 500, 0x40); [void][U]::ShowWindow($w[1].Handle, 6); [void][U]::ShowWindow($w[2].Handle, 3); sleep 1; $K.Step(); sleep 1; Check 'locked, after being moved'
   $f = New-Object OneClick.MainForm; $f.Show()
   function global:Shot($p) { [Windows.Forms.Application]::DoEvents(); $b = New-Object Drawing.Bitmap $f.Width, $f.Height; $f.DrawToBitmap($b, (New-Object Drawing.Rectangle 0, 0, $f.Width, $f.Height)); $b.Save((Join-Path $PWD $p)) }
-  Shot 'shot-home.png'; $f.Choose(); Shot 'shot-pick.png'; $f.Go(); Shot 'shot-go.png'; $f.GetType().GetField('run', [Reflection.BindingFlags]'NonPublic,Instance').SetValue($f, $null); $f.GetType().GetMethod('Lock', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($f, @()); $f.GetType().GetMethod('AskLock', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($f, @()); Shot 'shot-ask.png'; $f.GetType().GetMethod('Answer', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($f, @($true)); Shot 'shot-locked.png'; $f.Dispose()
+  Shot 'shot-home.png'; $f.Choose(); Shot 'shot-pick.png'; $f.Go(); $f.GetType().GetField('run', [Reflection.BindingFlags]'NonPublic,Instance').SetValue($f, $null); $f.GetType().GetMethod('Lock', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($f, @()); $f.GetType().GetMethod('AskLock', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($f, @()); Shot 'shot-ask.png'; $f.GetType().GetMethod('Front', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($f, @()); $f.GetType().GetMethod('Answer', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($f, @($true)); Shot 'shot-locked.png'; $f.Dispose()
   Stop-Apps; Remove-Item $exes[0]; $r = Run; Say 'says which one would not open' ($r.Missing.Count -eq 1 -and $r.Moved.Count -eq 2)
   $far = $C::OnScreen((New-Object Drawing.Rectangle 9000, 9000, 400, 300)); Say 'an unplugged screen comes back to the main one' ([Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Contains($far))
   # Windows' own Settings is the same kind of app as Camera
@@ -49,16 +49,16 @@ Mine | % { [void][U]::SetWindowPos($_.Handle, 0, 40, 30, 450, 380, 0x40) }; slee
 $f = New-Object OneClick.MainForm; $f.Show(); $f.Choose(); $in = [Reflection.BindingFlags]'NonPublic,Instance'
 $box = $f.GetType().GetField('list', $in).GetValue($f); 0..($box.Items.Count - 1) | % { $box.SetItemChecked($_, ($box.Items[$_] -like '*Test')) }
 $f.GetType().GetMethod('Keep', $in).Invoke($f, @()); Say 'it asks before it locks' ($C::Locks -eq $null); $f.GetType().GetMethod('Answer', $in).Invoke($f, @($true)); $f.Dispose(); Say 'the save button saves the ticked ones' ($C::Load().Count -eq 2)
-Start-Process (Resolve-Path $Setup) '/VERYSILENT' -Wait; $lnk = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'One Click.lnk'; $k = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+Start-Process (Resolve-Path $Setup) '/VERYSILENT /SUPPRESSMSGBOXES' -Wait; $lnk = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'One Click.lnk'; $k = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
 Say 'the installer puts the icon on the desktop' ((Test-Path $lnk) -and $k.Arguments -eq '--go' -and $k.TargetPath -like '*One Click.exe')
 Stop-Apps
-Invoke-Item $lnk; sleep 14; $p = @(Get-Process 'One Click'); Say 'the icon starts it, and its window is out of the way' ($p.Count -eq 1 -and $p[0].MainWindowHandle -eq 0)
+Invoke-Item $lnk; $seen = $false; 1..35 | % { sleep -Milliseconds 400; if ($C::Open() | ? { $_.Now.Name -eq 'One Click' }) { $seen = $true } }; Say 'its own window never pops up' (-not $seen); $p = @(Get-Process 'One Click'); Say 'the icon starts it, and its window is out of the way' ($p.Count -eq 1 -and $p[0].MainWindowHandle -eq 0)
 function InPlace { $m = Mine; $m.Count -eq 2 -and -not ($m | ? { $_.Now.X -ne 40 -or $_.Now.Y -ne 30 -or $_.Now.W -ne 450 -or $_.Now.H -ne 380 }) }
 Say 'the windows are up, in place' (InPlace)
 $m = Mine; [void][U]::SetWindowPos($m[0].Handle, 0, 300, 200, 600, 300, 0x40); [void][U]::ShowWindow($m[1].Handle, 6); sleep 2; Say 'moved and minimized ones go back by themselves' (InPlace)
 $m[0].Now.Path; Get-Process $m[0].Now.Program | Stop-Process; sleep 3; Say 'closing one is allowed' ((Mine).Count -eq 1); Invoke-Item $lnk; sleep 14; Say 'the icon again brings it back, still one copy running' ((InPlace) -and @(Get-Process 'One Click').Count -eq 1)
 Start-Process $k.TargetPath; sleep 3; $p = Get-Process 'One Click'; Say 'opening it from the Start menu shows its window' ($p.MainWindowTitle -eq 'One Click')
-Start-Process (Resolve-Path $Setup) '/VERYSILENT' -Wait; Say 'installing over it while it runs works' (-not (Get-Process 'One Click' -ErrorAction SilentlyContinue)); Invoke-Item $lnk; sleep 10
+Start-Process (Resolve-Path $Setup) '/VERYSILENT /SUPPRESSMSGBOXES' -Wait; Say 'installing over it while it runs works' (-not (Get-Process 'One Click' -ErrorAction SilentlyContinue)); Invoke-Item $lnk; sleep 10
 $n = Start-Process regedit -PassThru -ErrorAction SilentlyContinue; sleep 4
 $other = @($C::Open() | ? { $_.Now.Program -eq 'regedit' }); if ($other) { [void][U]::SetWindowPos($other[0].Handle, 0, 220, 160, 500, 330, 0x40); sleep 2; $o = @($C::Open() | ? { $_.Now.Program -eq 'regedit' })[0].Now; Say 'another program still moves freely' ($o.X -eq 220 -and $o.Y -eq 160); Say 'and stays in front of the locked ones' ($C::Open()[0].Now.Program -eq 'regedit'); Stop-Process -Name regedit -Force } else { 'SKIPPED: regedit did not open' }
 Start-Process $k.TargetPath '--quit' -Wait; Stop-Apps; sleep 1
@@ -73,14 +73,16 @@ $o = @($C::Open() | % { $_.Now.Program }); "    front to back: $($o -join ', ')"
 Invoke-Item $lnk; sleep 12; $x = (Tunes)[0].Now; Say 'clicking again leaves the music where it is, one copy' ((Tunes).Count -eq 1 -and $x.X -eq 210)
 Get-Process 'One Click' | Stop-Process -Force; Get-Process 'Tunes Extra' | Stop-Process -Force; $f = New-Object OneClick.MainForm; $f.ChooseExtras(); $box = $f.GetType().GetField('list', $in).GetValue($f); Say 'a closed one stays on the list, ticked' (@($box.CheckedItems) -like '*Tunes Extra'); $f.Dispose()
 Remove-Item (Join-Path $C::Folder 'extras.json'); Stop-Apps
+# If one can't be opened, it does speak up
+$hid = $exes[1] -replace 'app-1.0.0', 'app-1.1.0'; Rename-Item $hid 'x.tmp'; $rp = Start-Process $k.TargetPath '--go' -PassThru; $n = 0; while (-not ($C::Open() | ? { $_.Now.Name -eq 'One Click' }) -and $n++ -lt 75) { sleep 1 }; Say 'it shows its window if something would not open' ($n -lt 75); Start-Process $k.TargetPath '--quit' -Wait; Rename-Item (Join-Path (Split-Path $hid) 'x.tmp') (Split-Path $hid -Leaf); Stop-Apps
 # Answered No: it opens everything and goes away
 $C::Locks = $false; Invoke-Item $lnk; sleep 16; Say 'without the lock, it opens them and closes itself' ((InPlace) -and -not (Get-Process 'One Click' -ErrorAction SilentlyContinue)); Stop-Apps
 # Coming from 1.2: running, from the settings folder, with a layout saved
 $was = Join-Path $C::Folder 'One Click.exe'; Copy-Item $Exe $was; $p = Start-Process $was -PassThru; sleep 3; $sl = Join-Path ([Environment]::GetFolderPath('Programs')) 'One Click.lnk'; Set-Content $sl 'x'
-Start-Process (Resolve-Path $Setup) '/VERYSILENT' -Wait; Say 'it replaces 1.2 while that is running' ($p.HasExited -and -not (Test-Path $was) -and -not (Test-Path $sl) -and $C::Load().Count -eq 2)
+Start-Process (Resolve-Path $Setup) '/VERYSILENT /SUPPRESSMSGBOXES' -Wait; Say 'it replaces 1.2 while that is running' ($p.HasExited -and -not (Test-Path $was) -and -not (Test-Path $sl) -and $C::Load().Count -eq 2)
 $p = Start-Process $k.TargetPath -PassThru; sleep 3; Say 'and the new one is what opens' (-not $p.HasExited -and $p.Path -like '*Programs\One Click\*'); Start-Process $k.TargetPath '--quit' -Wait
 # Coming from the first version, Window Spots
 $oldDir = Join-Path $env:LOCALAPPDATA 'Window Spots'; [void](mkdir $oldDir -Force); Move-Item (Join-Path $C::Folder 'layout.json') $oldDir -Force; Remove-Item (Join-Path $C::Folder 'lock.txt'); Copy-Item $Exe (Join-Path $oldDir 'Window Spots.exe')
 $oldLnk = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Open Everything.lnk'; Set-Content $oldLnk 'x'
-Start-Process (Resolve-Path $Setup) '/VERYSILENT' -Wait; $p = Start-Process $k.TargetPath -PassThru; sleep 4; Say 'it brings over the layout from Window Spots' ($C::Load().Count -eq 2 -and (Test-Path $lnk) -and -not (Test-Path $oldLnk) -and -not (Test-Path (Join-Path $oldDir 'Window Spots.exe'))); Start-Process $k.TargetPath '--quit' -Wait; Say 'it closes when told to' $p.HasExited
-Start-Process (Get-ChildItem (Split-Path $k.TargetPath) unins*.exe).FullName '/VERYSILENT' -Wait; sleep 3; Say 'it uninstalls cleanly' (-not (Test-Path $lnk) -and -not (Test-Path $k.TargetPath))
+Start-Process (Resolve-Path $Setup) '/VERYSILENT /SUPPRESSMSGBOXES' -Wait; $p = Start-Process $k.TargetPath -PassThru; sleep 4; Say 'it brings over the layout from Window Spots' ($C::Load().Count -eq 2 -and (Test-Path $lnk) -and -not (Test-Path $oldLnk) -and -not (Test-Path (Join-Path $oldDir 'Window Spots.exe'))); Start-Process $k.TargetPath '--quit' -Wait; Say 'it closes when told to' $p.HasExited
+Start-Process (Get-ChildItem (Split-Path $k.TargetPath) unins*.exe).FullName '/VERYSILENT /SUPPRESSMSGBOXES' -Wait; sleep 3; Say 'it uninstalls cleanly' (-not (Test-Path $lnk) -and -not (Test-Path $k.TargetPath))
