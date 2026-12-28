@@ -10,7 +10,7 @@ using System.Text;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-namespace WindowSpots
+namespace OneClick
 {
     public class Spot
     {
@@ -74,7 +74,7 @@ namespace WindowSpots
         [DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore s);
         [DllImport("ole32.dll")] static extern int PropVariantClear(ref PROPVARIANT v);
 
-        public static string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Window Spots");
+        public static string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "One Click");
         static string FilePath { get { return Path.Combine(Folder, "layout.json"); } }
 
         static string AppIdOf(IntPtr h)
@@ -220,6 +220,12 @@ namespace WindowSpots
         {
             try { return new JavaScriptSerializer().Deserialize<List<Spot>>(File.ReadAllText(FilePath)) ?? new List<Spot>(); }
             catch (Exception) { return new List<Spot>(); }
+        }
+        /// <summary>Lock them in place? Null until somebody has answered.</summary>
+        public static bool? Locks
+        {
+            get { try { return File.ReadAllText(Path.Combine(Folder, "lock.txt")).Trim() == "yes"; } catch (Exception) { return null; } }
+            set { Directory.CreateDirectory(Folder); File.WriteAllText(Path.Combine(Folder, "lock.txt"), value == true ? "yes" : "no"); }
         }
         public static void Save(List<Spot> l)
         {

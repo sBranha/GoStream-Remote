@@ -1,29 +1,29 @@
-name: Window Spots
+name: One Click
 
 on:
   push:
     branches: [window-spots]
-    paths: ['tools/window-spots/**']
+    paths: ['tools/one-click/**']
 
 permissions:
   contents: read
-concurrency: window-spots
+concurrency: one-click
 
 jobs:
   build:
     runs-on: windows-latest
     defaults:
       run:
-        working-directory: tools/window-spots
+        working-directory: tools/one-click
         shell: powershell
     steps:
       - uses: actions/checkout@v4
       - name: Build
         run: |
-          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /optimize /out:Window-Spots.exe /win32icon:icon.ico /win32manifest:app.manifest /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll /r:Microsoft.CSharp.dll Core.cs App.cs
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /optimize /out:One-Click.exe /win32icon:icon.ico /win32manifest:app.manifest /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll /r:Microsoft.CSharp.dll Core.cs App.cs
           if ($LASTEXITCODE) { exit 1 }
       - name: Test on real windows
-        run: ./test.ps1 -Exe ./Window-Spots.exe
+        run: ./test.ps1 -Exe ./One-Click.exe
       - name: Hand over the tested file
         if: always()
         run: |

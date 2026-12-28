@@ -2,7 +2,7 @@
 param([string]$Exe)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, System.Web.Extensions
-[void][Reflection.Assembly]::LoadFrom((Resolve-Path $Exe)); $C = [WindowSpots.Core]
+[void][Reflection.Assembly]::LoadFrom((Resolve-Path $Exe)); $C = [OneClick.Core]
 $C::Folder = Join-Path $env:TEMP ('spots' + (Get-Random))
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"; $dir = Join-Path $env:TEMP ('apps' + (Get-Random)); $names = 'Camera Test', 'Check-Ins Test', 'Pickup Test'
 # Check-Ins gets a version folder, like programs that update themselves
@@ -10,7 +10,7 @@ $exes = $names | % { $d = Join-Path $dir $(if ($_ -like 'Check*') { 'checkins\ap
 Add-Type 'using System;using System.Runtime.InteropServices;public class U{[DllImport("user32.dll")]public static extern bool SetWindowPos(IntPtr h,IntPtr a,int x,int y,int w,int t,uint f);[DllImport("user32.dll")]public static extern bool ShowWindow(IntPtr h,int c);[DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern bool SetWindowText(IntPtr h,string t);}'
 function Mine { @($C::Open() | ? { $_.Now.Program -like '* Test' } | sort { $_.Now.Program }) }
 function Stop-Apps { Get-Process | ? { $_.ProcessName -like '* Test' } | Stop-Process -Force; sleep 1 }
-function Run { $q = New-Object 'Collections.Generic.List[WindowSpots.Spot]'; $saved | % { $q.Add($_) }; $r = [WindowSpots.Runner]::new($q); $r.Patience = 25; $t = Get-Date; while (-not $r.Step()) { sleep -Milliseconds 300 }; "    took $([int]((Get-Date) - $t).TotalSeconds) s" | Out-Host; $r.Result }
+function Run { $q = New-Object 'Collections.Generic.List[OneClick.Spot]'; $saved | % { $q.Add($_) }; $r = [OneClick.Runner]::new($q); $r.Patience = 25; $t = Get-Date; while (-not $r.Step()) { sleep -Milliseconds 300 }; "    took $([int]((Get-Date) - $t).TotalSeconds) s" | Out-Host; $r.Result }
 function Check($what) { $now = Mine; 0..2 | % { $s = $saved[$_]; $x = $now[$_].Now; Say "$what, $($s.Program): $($x.X),$($x.Y) $($x.W)x$($x.H)" ($x.X -eq $s.X -and $x.Y -eq $s.Y -and $x.W -eq $s.W -and $x.H -eq $s.H -and -not $x.Max) } }
 function Say($t, $ok) { if (-not $ok) { throw "FAILED: $t" }; "ok  $t" }
 try {
@@ -18,45 +18,53 @@ try {
   "screen: $([Windows.Forms.Screen]::PrimaryScreen.WorkingArea)"
   $at = (505,350,480,350), (0,0,500,700), (505,0,480,345)
   0..2 | % { [void][U]::SetWindowPos($w[$_].Handle, 0, $at[$_][0], $at[$_][1], $at[$_][2], $at[$_][3], 0x40) }; sleep 1
-  $l = New-Object 'Collections.Generic.List[WindowSpots.Spot]'; Mine | % { $l.Add($_.Now) }; $C::Save($l)
+  $l = New-Object 'Collections.Generic.List[OneClick.Spot]'; Mine | % { $l.Add($_.Now) }; $C::Save($l)
   $saved = $C::Load(); Say 'saves and loads' ($saved.Count -eq 3 -and $saved[1].H -eq 700)
   Stop-Apps; Say 'all closed' ((Mine).Count -eq 0)
   $r = Run; Say 'opens all three' ($r.Moved.Count -eq 3); sleep 2; Check 'opened'; Say 'opens each one once' ((Mine).Count -eq 3)
   $w = Mine; [void][U]::SetWindowPos($w[0].Handle, 0, 5, 5, 700, 500, 0x40); [void][U]::ShowWindow($w[1].Handle, 6); [void][U]::ShowWindow($w[2].Handle, 3); sleep 1
   $r = Run; Check 'already open, moved around'; Say 'opens nothing twice' ((Mine).Count -eq 3)
   Stop-Apps; Rename-Item (Join-Path $dir 'checkins\app-1.0.0') 'app-1.1.0'; $r = Run; Say 'still opens after a program updates itself' ($r.Moved.Count -eq 3)
-  $q = New-Object 'Collections.Generic.List[WindowSpots.Spot]'; $saved | % { $q.Add($_) }; $K = [WindowSpots.Keeper]::new($q); $K.Step(); $w = Mine
+  $q = New-Object 'Collections.Generic.List[OneClick.Spot]'; $saved | % { $q.Add($_) }; $K = [OneClick.Keeper]::new($q); $K.Step(); $w = Mine
   [void][U]::SetWindowPos($w[0].Handle, 0, 5, 5, 700, 500, 0x40); [void][U]::ShowWindow($w[1].Handle, 6); [void][U]::ShowWindow($w[2].Handle, 3); sleep 1; $K.Step(); sleep 1; Check 'locked, after being moved'
-  $f = New-Object WindowSpots.MainForm; $f.Show()
+  $f = New-Object OneClick.MainForm; $f.Show()
   function Shot($p) { [Windows.Forms.Application]::DoEvents(); $b = New-Object Drawing.Bitmap $f.Width, $f.Height; $f.DrawToBitmap($b, (New-Object Drawing.Rectangle 0, 0, $f.Width, $f.Height)); $b.Save((Join-Path $PWD $p)) }
-  Shot 'shot-home.png'; $f.Choose(); Shot 'shot-pick.png'; $f.Go(); Shot 'shot-go.png'; $f.GetType().GetField('run', [Reflection.BindingFlags]'NonPublic,Instance').SetValue($f, $null); $f.GetType().GetMethod('Lock', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($f, @()); $f.GetType().GetMethod('Home', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($f, @('Saved and locked in place. From now on, double-click Open Everything on the desktop.')); Shot 'shot-locked.png'; $f.Dispose()
+  Shot 'shot-home.png'; $f.Choose(); Shot 'shot-pick.png'; $f.Go(); Shot 'shot-go.png'; $f.GetType().GetField('run', [Reflection.BindingFlags]'NonPublic,Instance').SetValue($f, $null); $f.GetType().GetMethod('Lock', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($f, @()); $f.GetType().GetMethod('AskLock', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($f, @()); Shot 'shot-ask.png'; $f.GetType().GetMethod('Answer', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($f, @($true)); Shot 'shot-locked.png'; $f.Dispose()
   Stop-Apps; Remove-Item $exes[0]; $r = Run; Say 'says which one would not open' ($r.Missing.Count -eq 1 -and $r.Moved.Count -eq 2)
   $far = $C::OnScreen((New-Object Drawing.Rectangle 9000, 9000, 400, 300)); Say 'an unplugged screen comes back to the main one' ([Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Contains($far))
   # Windows' own Settings is the same kind of app as Camera
   Start-Process 'ms-settings:about'; $n = 0; do { sleep 1; $sw = @($C::Open() | ? { $_.Now.AppId -like '*immersivecontrolpanel*' }) } while (-not $sw -and $n++ -lt 25)
   if ($sw) {
     [void][U]::SetWindowPos($sw[0].Handle, 0, 100, 80, 700, 560, 0x40); sleep 2; $one = @($C::Open() | ? { $_.Now.AppId -like '*immersivecontrolpanel*' })[0].Now; "    $($one.Program) $($one.AppId)"
-    $saved = New-Object 'Collections.Generic.List[WindowSpots.Spot]'; $saved.Add($one); Stop-Process -Name SystemSettings -Force; sleep 3
+    $saved = New-Object 'Collections.Generic.List[OneClick.Spot]'; $saved.Add($one); Stop-Process -Name SystemSettings -Force; sleep 3
     Say 'Settings is closed' (-not ($C::Open() | ? { $_.Now.AppId -like '*immersivecontrolpanel*' })); $r = Run; $x = @($C::Open() | ? { $_.Now.AppId -like '*immersivecontrolpanel*' })[0].Now
     Say "opens a Windows app like Camera: $($x.X),$($x.Y) $($x.W)x$($x.H)" ($r.Moved.Count -eq 1 -and $x.X -eq $one.X -and $x.Y -eq $one.Y -and $x.W -eq $one.W -and $x.H -eq $one.H)
   } else { 'SKIPPED: no Windows app to try on this machine' }
 } finally { Stop-Apps }
-$p = Start-Process (Resolve-Path $Exe) -PassThru; sleep 4; $p.Refresh(); Say 'the program opens and stays open' (-not $p.HasExited -and $p.MainWindowTitle -eq 'Window Spots'); $p | Stop-Process
+$p = Start-Process (Resolve-Path $Exe) -PassThru; sleep 4; $p.Refresh(); Say 'the program opens and stays open' (-not $p.HasExited -and $p.MainWindowTitle -eq 'One Click'); $p | Stop-Process
 # The whole thing the way it's used: press the real save button, close everything, double-click the icon
-$C::Folder = Join-Path $env:LOCALAPPDATA 'Window Spots'
+$C::Folder = Join-Path $env:LOCALAPPDATA 'One Click'
 $exes[1], $exes[2] | % { $q = $_ -replace 'app-1.0.0', 'app-1.1.0'; Start-Process $q }; sleep 6
 Mine | % { [void][U]::SetWindowPos($_.Handle, 0, 40, 30, 450, 380, 0x40) }; sleep 1
-$f = New-Object WindowSpots.MainForm; $f.Show(); $f.Choose(); $in = [Reflection.BindingFlags]'NonPublic,Instance'
+$f = New-Object OneClick.MainForm; $f.Show(); $f.Choose(); $in = [Reflection.BindingFlags]'NonPublic,Instance'
 $box = $f.GetType().GetField('list', $in).GetValue($f); 0..($box.Items.Count - 1) | % { $box.SetItemChecked($_, ($box.Items[$_] -like '*Test')) }
-$f.GetType().GetMethod('Keep', $in).Invoke($f, @()); $f.Dispose(); Say 'the save button saves the ticked ones' ($C::Load().Count -eq 2)
-$lnk = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Open Everything.lnk'; $k = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
-Say 'and puts the icon on the desktop' ((Test-Path $lnk) -and $k.Arguments -eq '--go' -and $k.TargetPath -like '*Window Spots.exe')
-Copy-Item $Exe (Join-Path $C::Folder 'Window Spots.exe') -Force; Stop-Apps
-Invoke-Item $lnk; sleep 14; $p = @(Get-Process 'Window Spots'); Say 'the icon starts it, and its window is out of the way' ($p.Count -eq 1 -and $p[0].MainWindowHandle -eq 0)
+$f.GetType().GetMethod('Keep', $in).Invoke($f, @()); Say 'it asks before it locks' ($C::Locks -eq $null); $f.GetType().GetMethod('Answer', $in).Invoke($f, @($true)); $f.Dispose(); Say 'the save button saves the ticked ones' ($C::Load().Count -eq 2)
+$lnk = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'One Click.lnk'; $k = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+Say 'and puts the icon on the desktop' ((Test-Path $lnk) -and $k.Arguments -eq '--go' -and $k.TargetPath -like '*One Click.exe')
+Copy-Item $Exe (Join-Path $C::Folder 'One Click.exe') -Force; Stop-Apps
+Invoke-Item $lnk; sleep 14; $p = @(Get-Process 'One Click'); Say 'the icon starts it, and its window is out of the way' ($p.Count -eq 1 -and $p[0].MainWindowHandle -eq 0)
 function InPlace { $m = Mine; $m.Count -eq 2 -and -not ($m | ? { $_.Now.X -ne 40 -or $_.Now.Y -ne 30 -or $_.Now.W -ne 450 -or $_.Now.H -ne 380 }) }
 Say 'the windows are up, in place' (InPlace)
 $m = Mine; [void][U]::SetWindowPos($m[0].Handle, 0, 300, 200, 600, 300, 0x40); [void][U]::ShowWindow($m[1].Handle, 6); sleep 2; Say 'moved and minimized ones go back by themselves' (InPlace)
-$m[0].Now.Path; Get-Process $m[0].Now.Program | Stop-Process; sleep 3; Say 'closing one is allowed' ((Mine).Count -eq 1); Invoke-Item $lnk; sleep 14; Say 'the icon again brings it back, still one copy running' ((InPlace) -and @(Get-Process 'Window Spots').Count -eq 1)
-Start-Process $k.TargetPath; sleep 3; $p = Get-Process 'Window Spots'; Say 'opening it from the Start menu shows its window' ($p.MainWindowTitle -eq 'Window Spots')
+$m[0].Now.Path; Get-Process $m[0].Now.Program | Stop-Process; sleep 3; Say 'closing one is allowed' ((Mine).Count -eq 1); Invoke-Item $lnk; sleep 14; Say 'the icon again brings it back, still one copy running' ((InPlace) -and @(Get-Process 'One Click').Count -eq 1)
+Start-Process $k.TargetPath; sleep 3; $p = Get-Process 'One Click'; Say 'opening it from the Start menu shows its window' ($p.MainWindowTitle -eq 'One Click')
 $old = $p.Id; $p2 = Start-Process (Resolve-Path $Exe) -PassThru; sleep 6; Say 'a newly downloaded one takes over' (-not (Get-Process -Id $old -ErrorAction SilentlyContinue) -and -not $p2.HasExited)
-$p2 | Stop-Process; Stop-Apps
+$n = Start-Process regedit -PassThru -ErrorAction SilentlyContinue; sleep 4
+$other = @($C::Open() | ? { $_.Now.Program -eq 'regedit' }); if ($other) { [void][U]::SetWindowPos($other[0].Handle, 0, 220, 160, 500, 330, 0x40); sleep 2; $o = @($C::Open() | ? { $_.Now.Program -eq 'regedit' })[0].Now; Say 'another program still moves freely' ($o.X -eq 220 -and $o.Y -eq 160); Say 'and stays in front of the locked ones' ($C::Open()[0].Now.Program -eq 'regedit'); Stop-Process -Name regedit -Force } else { 'SKIPPED: regedit did not open' }
+$p2 | Stop-Process -Force; Stop-Apps; sleep 1
+# Answered No: it opens everything and goes away
+$C::Locks = $false; Invoke-Item $lnk; sleep 16; Say 'without the lock, it opens them and closes itself' ((InPlace) -and -not (Get-Process 'One Click' -ErrorAction SilentlyContinue)); Stop-Apps
+# Coming from the first version, Window Spots
+$oldDir = Join-Path $env:LOCALAPPDATA 'Window Spots'; [void](mkdir $oldDir -Force); Move-Item (Join-Path $C::Folder 'layout.json') $oldDir -Force; Remove-Item (Join-Path $C::Folder 'lock.txt'); Copy-Item $Exe (Join-Path $oldDir 'Window Spots.exe'); Remove-Item $lnk
+$oldLnk = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Open Everything.lnk'; Set-Content $oldLnk 'x'
+$p = Start-Process (Resolve-Path $Exe) -PassThru; sleep 5; Say 'it brings over the layout from Window Spots' ($C::Load().Count -eq 2 -and (Test-Path $lnk) -and -not (Test-Path $oldLnk) -and -not (Test-Path $oldDir)); $p | Stop-Process
