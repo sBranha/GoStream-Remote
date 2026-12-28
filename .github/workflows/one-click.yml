@@ -36,6 +36,8 @@ jobs:
           exit $bad
       - name: Test on real windows
         run: ./test.ps1 -Exe ./One-Click.exe -Setup (Get-Item ./One-Click-Setup-*.exe).FullName
+      - name: Pictures for the website
+        run: ./shots.ps1 -Exe ./One-Click.exe
       - name: Hand over the tested file
         if: always()
         run: |
