@@ -27,7 +27,7 @@ function signedIn(req) {
 }
 // Pages that aren't public yet (booth/[page].js serves them)
 // Each bundle has its own key, so one can be replaced without the others. One that won't open is skipped.
-const BUNDLES = [['PREVIEW_KEY', () => require('./_preview.js')], ['PREVIEW_KEY_3', () => require('./_preview3.js')]];
+const BUNDLES = [['PREVIEW_KEY', () => require('./_preview.js')], ['PREVIEW_KEY_3', () => require('./_preview3.js')], ['PREVIEW_KEY_4', () => require('./_preview4.js')]];
 let opened;
 function preview() {
   if (opened) return opened;
