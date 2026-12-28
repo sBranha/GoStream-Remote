@@ -15,7 +15,12 @@ module.exports = async (req, res) => {
       res.setHeader('Location', m.installerUrl); return res.status(302).end();
     }
     if (!has(p.files)) { res.setHeader('Location', '/booth'); return res.status(302).end(); }
-    const f = p.files[name], b = Buffer.from(f.b, 'base64');
+    const f = p.files[name]; let b = Buffer.from(f.b, 'base64');
+    if (/^text\/html/.test(f.t)) {   // a newer private version gets a line at the top of that app's own page
+      let h = b.toString('utf8'); const title = (/<title>([^<]*)/i.exec(h) || [])[1] || '';
+      for (const q of p.patch) if (name !== q.not && title.includes(q.title)) h = h.replace(/<head[^>]*>/i, (m) => m + q.head).replace(/<body[^>]*>/i, (m) => m + q.body);
+      b = Buffer.from(h);
+    }
     res.setHeader('Content-Type', f.t);
     if (!/^text\/html/.test(f.t)) res.setHeader('Cache-Control', 'private, max-age=300');
     res.setHeader('Accept-Ranges', 'bytes');

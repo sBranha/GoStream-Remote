@@ -31,13 +31,13 @@ const BUNDLES = [['PREVIEW_KEY', () => require('./_preview.js')], ['PREVIEW_KEY_
 let opened;
 function preview() {
   if (opened) return opened;
-  const all = { pages: [], go: {}, files: {}, swap: {} };
+  const all = { pages: [], go: {}, files: {}, swap: {}, patch: [] };
   for (const [name, read] of BUNDLES) {
     try {
       const b = Buffer.from(read(), 'base64'), d = crypto.createDecipheriv('aes-256-gcm', Buffer.from(process.env[name] || '', 'hex'), b.subarray(0, 12));
       d.setAuthTag(b.subarray(12, 28));
       const p = JSON.parse(require('zlib').gunzipSync(Buffer.concat([d.update(b.subarray(28)), d.final()])).toString('utf8'));
-      all.pages.push(...p.pages); Object.assign(all.go, p.go); Object.assign(all.files, p.files); Object.assign(all.swap, p.swap);
+      all.pages.push(...p.pages); Object.assign(all.go, p.go); Object.assign(all.files, p.files); Object.assign(all.swap, p.swap); all.patch.push(...(p.patch || []));
     } catch (e) { console.error(name, e.message); }
   }
   return (opened = all);
