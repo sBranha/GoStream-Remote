@@ -75,6 +75,10 @@ Get-Process 'One Click' | Stop-Process -Force; Get-Process 'Tunes Extra' | Stop-
 Remove-Item (Join-Path $C::Folder 'extras.json'); Stop-Apps
 # Answered No: it opens everything and goes away
 $C::Locks = $false; Invoke-Item $lnk; sleep 16; Say 'without the lock, it opens them and closes itself' ((InPlace) -and -not (Get-Process 'One Click' -ErrorAction SilentlyContinue)); Stop-Apps
+# Coming from 1.2: running, from the settings folder, with a layout saved
+$was = Join-Path $C::Folder 'One Click.exe'; Copy-Item $Exe $was; $p = Start-Process $was -PassThru; sleep 3; $sl = Join-Path ([Environment]::GetFolderPath('Programs')) 'One Click.lnk'; Set-Content $sl 'x'
+Start-Process (Resolve-Path $Setup) '/VERYSILENT' -Wait; Say 'it replaces 1.2 while that is running' ($p.HasExited -and -not (Test-Path $was) -and -not (Test-Path $sl) -and $C::Load().Count -eq 2)
+$p = Start-Process $k.TargetPath -PassThru; sleep 3; Say 'and the new one is what opens' (-not $p.HasExited -and $p.Path -like '*Programs\One Click\*'); Start-Process $k.TargetPath '--quit' -Wait
 # Coming from the first version, Window Spots
 $oldDir = Join-Path $env:LOCALAPPDATA 'Window Spots'; [void](mkdir $oldDir -Force); Move-Item (Join-Path $C::Folder 'layout.json') $oldDir -Force; Remove-Item (Join-Path $C::Folder 'lock.txt'); Copy-Item $Exe (Join-Path $oldDir 'Window Spots.exe')
 $oldLnk = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Open Everything.lnk'; Set-Content $oldLnk 'x'

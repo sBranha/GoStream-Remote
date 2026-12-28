@@ -1,7 +1,7 @@
 [Setup]
 AppId=TechBoothApps.OneClick
 AppName=One Click
-AppVersion=1.3.1
+AppVersion=1.3.2
 AppPublisher=Tech Booth Apps
 AppPublisherURL=https://techboothapps.com
 DefaultDirName={localappdata}\Programs\One Click
@@ -10,7 +10,7 @@ DisableProgramGroupPage=yes
 DisableDirPage=yes
 DisableReadyPage=yes
 OutputDir=.
-OutputBaseFilename=One-Click-Setup-1.3.1
+OutputBaseFilename=One-Click-Setup-1.3.2
 SetupIconFile=icon.ico
 UninstallDisplayIcon={app}\One Click.exe
 WizardStyle=modern
@@ -21,6 +21,9 @@ Source: "One-Click.exe"; DestDir: "{app}"; DestName: "One Click.exe"; Flags: ign
 Type: files; Name: "{userdesktop}\Open Everything.lnk"
 Type: files; Name: "{userprograms}\Window Spots.lnk"
 Type: files; Name: "{localappdata}\Window Spots\Window Spots.exe"
+; from 1.2, which kept its program next to its settings
+Type: files; Name: "{localappdata}\One Click\One Click.exe"
+Type: files; Name: "{userprograms}\One Click.lnk"
 [Icons]
 Name: "{userdesktop}\One Click"; Filename: "{app}\One Click.exe"; Parameters: "--go"
 Name: "{userprograms}\One Click settings"; Filename: "{app}\One Click.exe"
@@ -32,6 +35,8 @@ Filename: "{app}\One Click.exe"; Parameters: "--quit"; RunOnceId: "quit"
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var R: Integer;
 begin
-  if FileExists(ExpandConstant('{app}\One Click.exe')) then Exec(ExpandConstant('{app}\One Click.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, R);
+  { any copy that's running, wherever it was opened from }
+  ExtractTemporaryFile('One-Click.exe');
+  Exec(ExpandConstant('{tmp}\One-Click.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, R);
   Result := '';
 end;

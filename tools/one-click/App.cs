@@ -12,7 +12,7 @@ using System.Windows.Forms;
 [assembly: AssemblyDescription("Opens your programs and puts each window in its place")]
 [assembly: AssemblyCompany("Tech Booth Apps")]
 [assembly: AssemblyCopyright("Tech Booth Apps")]
-[assembly: AssemblyVersion("1.3.1.0")]
+[assembly: AssemblyVersion("1.3.2.0")]
 
 namespace OneClick
 {
