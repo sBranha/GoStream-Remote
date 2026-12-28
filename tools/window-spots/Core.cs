@@ -65,6 +65,7 @@ namespace WindowSpots
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
         [DllImport("user32.dll", SetLastError = true)] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
         [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint a, bool i, uint pid);
         [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, uint f, StringBuilder s, ref int n);
@@ -176,6 +177,19 @@ namespace WindowSpots
             return true;
         }
 
+        public static bool Alive(IntPtr h) { return IsWindow(h) && IsWindowVisible(h); }
+        public static bool MouseHeld { get { return (GetAsyncKeyState(1) & 0x8000) != 0 || (GetAsyncKeyState(2) & 0x8000) != 0; } }
+        public static Rectangle Where(IntPtr h) { RECT r; GetWindowRect(h, out r); return Rectangle.FromLTRB(r.L, r.T, r.R, r.B); }
+        /// <summary>Put it back without bringing it to the front or taking over the keyboard.</summary>
+        public static void Nudge(Win w, Spot s)
+        {
+            if (IsIconic(w.Handle)) ShowWindow(w.Handle, 4);
+            if (s.Max) { if (!IsZoomed(w.Handle)) ShowWindow(w.Handle, 3); return; }
+            if (IsZoomed(w.Handle)) ShowWindow(w.Handle, 4);
+            if (IsZoomed(w.Handle)) ShowWindow(w.Handle, 9);
+            var r = OnScreen(new Rectangle(s.X, s.Y, s.W, s.H)); for (int i = 0; i < 2 && !Near(w.Handle, r); i++) SetWindowPos(w.Handle, IntPtr.Zero, r.X, r.Y, r.Width, r.Height, 0x14);
+        }
+
         /// <summary>What to run to open this one: an app id Windows knows, or the program's file. Null if there's nothing to go on.</summary>
         public static string Target(Spot s)
         {
@@ -238,5 +252,25 @@ namespace WindowSpots
             return jobs.All(j => j.Done) || (now - start).TotalSeconds > Patience;
         }
         public Result Result { get { var r = new Result(); foreach (Job j in jobs) (j.Refused ? r.Refused : j.Handle != IntPtr.Zero ? r.Moved : r.Missing).Add(j.Spot.Name); return r; } }
+    }
+
+    /// <summary>The lock. Call Step a few times a second: a window that was moved, resized, minimized or maximized goes back.</summary>
+    public class Keeper
+    {
+        readonly List<Spot> spots; Dictionary<Spot, Win> pairs = new Dictionary<Spot, Win>(); readonly Dictionary<IntPtr, Rectangle> settled = new Dictionary<IntPtr, Rectangle>(); DateTime looked;
+        public Keeper(List<Spot> s) { spots = s; }
+        public void Step()
+        {
+            if (Core.MouseHeld) return;   // let go first, or it fights the drag
+            // Look for new windows now and then, for a program that was closed and opened again
+            if ((DateTime.UtcNow - looked).TotalSeconds > 2 || pairs.Values.Any(w => !Core.Alive(w.Handle))) { looked = DateTime.UtcNow; pairs = Core.Pair(spots, Core.Open()); }
+            foreach (var p in pairs)
+            {
+                Rectangle r; if (!Core.Alive(p.Value.Handle) || Core.There(p.Value, p.Key)) continue;
+                // One that can't be exactly the saved size is left where it ended up, not pushed forever
+                if (!Core.Minimized(p.Value) && settled.TryGetValue(p.Value.Handle, out r) && r == Core.Where(p.Value.Handle)) continue;
+                Core.Nudge(p.Value, p.Key); settled[p.Value.Handle] = Core.Where(p.Value.Handle);
+            }
+        }
     }
 }

@@ -25,9 +25,11 @@ try {
   $w = Mine; [void][U]::SetWindowPos($w[0].Handle, 0, 5, 5, 700, 500, 0x40); [void][U]::ShowWindow($w[1].Handle, 6); [void][U]::ShowWindow($w[2].Handle, 3); sleep 1
   $r = Run; Check 'already open, moved around'; Say 'opens nothing twice' ((Mine).Count -eq 3)
   Stop-Apps; Rename-Item (Join-Path $dir 'checkins\app-1.0.0') 'app-1.1.0'; $r = Run; Say 'still opens after a program updates itself' ($r.Moved.Count -eq 3)
+  $q = New-Object 'Collections.Generic.List[WindowSpots.Spot]'; $saved | % { $q.Add($_) }; $K = [WindowSpots.Keeper]::new($q); $K.Step(); $w = Mine
+  [void][U]::SetWindowPos($w[0].Handle, 0, 5, 5, 700, 500, 0x40); [void][U]::ShowWindow($w[1].Handle, 6); [void][U]::ShowWindow($w[2].Handle, 3); sleep 1; $K.Step(); sleep 1; Check 'locked, after being moved'
   $f = New-Object WindowSpots.MainForm; $f.Show()
   function Shot($p) { [Windows.Forms.Application]::DoEvents(); $b = New-Object Drawing.Bitmap $f.Width, $f.Height; $f.DrawToBitmap($b, (New-Object Drawing.Rectangle 0, 0, $f.Width, $f.Height)); $b.Save((Join-Path $PWD $p)) }
-  Shot 'shot-home.png'; $f.Choose(); Shot 'shot-pick.png'; $f.Go(); Shot 'shot-go.png'; $f.Close()
+  Shot 'shot-home.png'; $f.Choose(); Shot 'shot-pick.png'; $f.Go(); Shot 'shot-go.png'; $f.GetType().GetField('run', [Reflection.BindingFlags]'NonPublic,Instance').SetValue($f, $null); $f.GetType().GetMethod('Lock', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($f, @()); $f.GetType().GetMethod('Home', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($f, @('Saved and locked in place. From now on, double-click Open Everything on the desktop.')); Shot 'shot-locked.png'; $f.Dispose()
   Stop-Apps; Remove-Item $exes[0]; $r = Run; Say 'says which one would not open' ($r.Missing.Count -eq 1 -and $r.Moved.Count -eq 2)
   $far = $C::OnScreen((New-Object Drawing.Rectangle 9000, 9000, 400, 300)); Say 'an unplugged screen comes back to the main one' ([Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Contains($far))
   # Windows' own Settings is the same kind of app as Camera
@@ -46,9 +48,15 @@ $exes[1], $exes[2] | % { $q = $_ -replace 'app-1.0.0', 'app-1.1.0'; Start-Proces
 Mine | % { [void][U]::SetWindowPos($_.Handle, 0, 40, 30, 450, 380, 0x40) }; sleep 1
 $f = New-Object WindowSpots.MainForm; $f.Show(); $f.Choose(); $in = [Reflection.BindingFlags]'NonPublic,Instance'
 $box = $f.GetType().GetField('list', $in).GetValue($f); 0..($box.Items.Count - 1) | % { $box.SetItemChecked($_, ($box.Items[$_] -like '*Test')) }
-$f.GetType().GetMethod('Keep', $in).Invoke($f, @()); $f.Close(); Say 'the save button saves the ticked ones' ($C::Load().Count -eq 2)
+$f.GetType().GetMethod('Keep', $in).Invoke($f, @()); $f.Dispose(); Say 'the save button saves the ticked ones' ($C::Load().Count -eq 2)
 $lnk = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Open Everything.lnk'; $k = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
 Say 'and puts the icon on the desktop' ((Test-Path $lnk) -and $k.Arguments -eq '--go' -and $k.TargetPath -like '*Window Spots.exe')
 Copy-Item $Exe (Join-Path $C::Folder 'Window Spots.exe') -Force; Stop-Apps
-Invoke-Item $lnk; sleep 2; $p = Get-Process 'Window Spots'; Say 'double-clicking the icon runs it, and it closes itself' $p.WaitForExit(40000)
-$m = Mine; Say 'and the windows are up, in place' ($m.Count -eq 2 -and $m[0].Now.X -eq 40 -and $m[1].Now.W -eq 450); Stop-Apps
+Invoke-Item $lnk; sleep 14; $p = @(Get-Process 'Window Spots'); Say 'the icon starts it, and its window is out of the way' ($p.Count -eq 1 -and $p[0].MainWindowHandle -eq 0)
+function InPlace { $m = Mine; $m.Count -eq 2 -and -not ($m | ? { $_.Now.X -ne 40 -or $_.Now.Y -ne 30 -or $_.Now.W -ne 450 -or $_.Now.H -ne 380 }) }
+Say 'the windows are up, in place' (InPlace)
+$m = Mine; [void][U]::SetWindowPos($m[0].Handle, 0, 300, 200, 600, 300, 0x40); [void][U]::ShowWindow($m[1].Handle, 6); sleep 2; Say 'moved and minimized ones go back by themselves' (InPlace)
+$m[0].Now.Path; Get-Process $m[0].Now.Program | Stop-Process; sleep 3; Say 'closing one is allowed' ((Mine).Count -eq 1); Invoke-Item $lnk; sleep 14; Say 'the icon again brings it back, still one copy running' ((InPlace) -and @(Get-Process 'Window Spots').Count -eq 1)
+Start-Process $k.TargetPath; sleep 3; $p = Get-Process 'Window Spots'; Say 'opening it from the Start menu shows its window' ($p.MainWindowTitle -eq 'Window Spots')
+$old = $p.Id; $p2 = Start-Process (Resolve-Path $Exe) -PassThru; sleep 6; Say 'a newly downloaded one takes over' (-not (Get-Process -Id $old -ErrorAction SilentlyContinue) -and -not $p2.HasExited)
+$p2 | Stop-Process; Stop-Apps
