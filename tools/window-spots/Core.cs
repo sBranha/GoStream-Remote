@@ -1,0 +1,173 @@
+// Finding windows, remembering where they are, and putting them back. No screens here, so the test can use it.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+
+namespace WindowSpots
+{
+    public class Spot
+    {
+        public string Name { get; set; }      // what the person sees: the window's title when it was saved
+        public string Program { get; set; }   // chrome, Pickup Caller, ApplicationFrameHost (Windows' own apps like Camera)
+        public string AppId { get; set; }     // Windows' own id for the app, when it has one
+        public string Class { get; set; }
+        public int X { get; set; }
+        public int Y { get; set; }
+        public int W { get; set; }
+        public int H { get; set; }
+        public bool Max { get; set; }
+    }
+
+    public class Win
+    {
+        public IntPtr Handle;
+        public Spot Now;
+    }
+
+    public class Result
+    {
+        public List<string> Moved = new List<string>();
+        public List<string> Missing = new List<string>();
+        public List<string> Refused = new List<string>();
+    }
+
+    public static class Core
+    {
+        delegate bool EnumProc(IntPtr h, IntPtr l);
+        [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+        [StructLayout(LayoutKind.Sequential, Pack = 4)] struct PKEY { public Guid Id; public uint Pid; }
+        [StructLayout(LayoutKind.Sequential)] struct PROPVARIANT { public ushort Vt; public ushort A, B, C; public IntPtr P; public IntPtr P2; }
+        [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IPropertyStore
+        {
+            [PreserveSig] int GetCount(out uint n);
+            [PreserveSig] int GetAt(uint i, out PKEY k);
+            [PreserveSig] int GetValue(ref PKEY k, out PROPVARIANT v);
+        }
+        [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
+        [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+        [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+        [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint c);
+        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        [DllImport("user32.dll", SetLastError = true)] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f);
+        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+        [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
+        [DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore s);
+        [DllImport("ole32.dll")] static extern int PropVariantClear(ref PROPVARIANT v);
+
+        public static string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Window Spots");
+        static string FilePath { get { return Path.Combine(Folder, "layout.json"); } }
+
+        static string AppIdOf(IntPtr h)
+        {
+            Guid iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"); IPropertyStore s;
+            try
+            {
+                if (SHGetPropertyStoreForWindow(h, ref iid, out s) != 0 || s == null) return "";
+                PKEY k = new PKEY(); k.Id = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"); k.Pid = 5; PROPVARIANT v;
+                if (s.GetValue(ref k, out v) != 0) return "";
+                string t = v.Vt == 31 ? Marshal.PtrToStringUni(v.P) : ""; PropVariantClear(ref v); Marshal.ReleaseComObject(s);
+                return t ?? "";
+            }
+            catch (Exception) { return ""; }
+        }
+
+        /// <summary>The windows a person would say are open, front one first.</summary>
+        public static List<Win> Open()
+        {
+            var l = new List<Win>(); uint me = (uint)Process.GetCurrentProcess().Id;
+            EnumWindows(delegate(IntPtr h, IntPtr x)
+            {
+                if (!IsWindowVisible(h) || GetWindow(h, 4) != IntPtr.Zero || (GetWindowLong(h, -20) & 0x80) != 0) return true;
+                int cloaked; if (DwmGetWindowAttribute(h, 14, out cloaked, 4) == 0 && cloaked != 0) return true;
+                var t = new StringBuilder(400); GetWindowText(h, t, 400); if (t.ToString().Trim().Length == 0) return true;
+                uint pid; GetWindowThreadProcessId(h, out pid); if (pid == me) return true;
+                var c = new StringBuilder(260); GetClassName(h, c, 260); if (c.ToString() == "Progman") return true;
+                string prog = ""; try { prog = Process.GetProcessById((int)pid).ProcessName; } catch (Exception) { return true; }
+                RECT r; GetWindowRect(h, out r);
+                l.Add(new Win { Handle = h, Now = new Spot { Name = t.ToString().Trim(), Program = prog, Class = c.ToString(), AppId = AppIdOf(h), X = r.L, Y = r.T, W = r.R - r.L, H = r.B - r.T, Max = IsZoomed(h) } });
+                return true;
+            }, IntPtr.Zero);
+            return l;
+        }
+        public static bool Minimized(Win w) { return IsIconic(w.Handle); }
+
+        // How sure we are that this open window is the saved one. 0 = it isn't.
+        static int Match(Spot s, Spot w)
+        {
+            if (!string.Equals(s.Program, w.Program, StringComparison.OrdinalIgnoreCase)) return 0;
+            bool sameTitle = string.Equals(s.Name, w.Name, StringComparison.OrdinalIgnoreCase);
+            bool ids = !string.IsNullOrEmpty(s.AppId) && !string.IsNullOrEmpty(w.AppId);
+            // Camera, Settings and the rest share one program, and a web app shares Chrome's: only the id or the title tells them apart
+            if (ids && s.AppId != w.AppId) return 0;
+            if (string.Equals(s.Program, "ApplicationFrameHost", StringComparison.OrdinalIgnoreCase) && !ids && !sameTitle) return 0;
+            int n = 10; if (ids) n += 30; if (sameTitle) n += 50; if (s.Class == w.Class) n += 5;
+            var a = Words(s.Name); var b = Words(w.Name); return n + Math.Min(30, 10 * a.Intersect(b).Count());
+        }
+        static IEnumerable<string> Words(string t)
+        {
+            return t.ToLowerInvariant().Split(" -|:,.()[]\u2013\u2014".ToCharArray(), StringSplitOptions.RemoveEmptyEntries).Where(x => x.Length > 2 && x != "google" && x != "chrome" && x != "microsoft" && x != "edge").Distinct();
+        }
+
+        /// <summary>Which open window is each saved one. Best matches are taken first, and no window is used twice.</summary>
+        public static Dictionary<Spot, Win> Pair(List<Spot> spots, List<Win> open)
+        {
+            var d = new Dictionary<Spot, Win>(); var used = new HashSet<IntPtr>();
+            var all = from s in spots from w in open let n = Match(s, w.Now) where n > 0 orderby n descending select new { s, w };
+            foreach (var p in all.ToList()) if (!d.ContainsKey(p.s) && used.Add(p.w.Handle)) d[p.s] = p.w;
+            return d;
+        }
+
+        /// <summary>If the spot isn't on any screen that's plugged in now, bring it onto the main one.</summary>
+        public static Rectangle OnScreen(Rectangle r)
+        {
+            foreach (Screen s in Screen.AllScreens) { var i = Rectangle.Intersect(s.WorkingArea, r); if (i.Width >= Math.Min(100, r.Width) && i.Height >= Math.Min(60, r.Height)) return r; }
+            var a = Screen.PrimaryScreen.WorkingArea; int w = Math.Min(r.Width, a.Width), h = Math.Min(r.Height, a.Height);
+            return new Rectangle(a.X + (a.Width - w) / 2, a.Y + (a.Height - h) / 2, w, h);
+        }
+
+        static bool Near(IntPtr h, Rectangle r) { RECT n; GetWindowRect(h, out n); return Math.Abs(n.L - r.X) <= 3 && Math.Abs(n.T - r.Y) <= 3 && Math.Abs(n.R - r.Right) <= 3 && Math.Abs(n.B - r.Bottom) <= 3; }
+
+        public static Result PutBack(List<Spot> spots)
+        {
+            var res = new Result(); var pairs = Pair(spots, Open());
+            foreach (Spot s in spots)
+            {
+                Win w; if (!pairs.TryGetValue(s, out w) || !IsWindow(w.Handle)) { res.Missing.Add(s.Name); continue; }
+                var r = OnScreen(new Rectangle(s.X, s.Y, s.W, s.H)); bool ok = true;
+                if (s.Max && IsZoomed(w.Handle) && !IsIconic(w.Handle) && Near(w.Handle, r)) { res.Moved.Add(s.Name); continue; }
+                if (IsIconic(w.Handle) || IsZoomed(w.Handle)) ShowWindow(w.Handle, 9);
+                if (IsZoomed(w.Handle)) ShowWindow(w.Handle, 9);   // it was maximized before it was minimized
+                // More than once: going to a screen with another zoom level makes a window resize itself on the way
+                for (int i = 0; i < 4; i++) { ok = SetWindowPos(w.Handle, IntPtr.Zero, r.X, r.Y, r.Width, r.Height, 0x40); if (!ok) break; System.Threading.Thread.Sleep(60); if (Near(w.Handle, r)) break; }
+                if (ok && s.Max) ShowWindow(w.Handle, 3);
+                (ok ? res.Moved : res.Refused).Add(s.Name);
+            }
+            return res;
+        }
+
+        public static List<Spot> Load()
+        {
+            try { return new JavaScriptSerializer().Deserialize<List<Spot>>(File.ReadAllText(FilePath)) ?? new List<Spot>(); }
+            catch (Exception) { return new List<Spot>(); }
+        }
+        public static void Save(List<Spot> l)
+        {
+            Directory.CreateDirectory(Folder); string t = FilePath + ".new"; File.WriteAllText(t, new JavaScriptSerializer().Serialize(l));
+            if (File.Exists(FilePath)) File.Delete(FilePath); File.Move(t, FilePath);
+        }
+    }
+}
