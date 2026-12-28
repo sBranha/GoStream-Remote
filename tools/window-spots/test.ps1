@@ -10,7 +10,7 @@ $exes = $names | % { $d = Join-Path $dir $(if ($_ -like 'Check*') { 'checkins\ap
 Add-Type 'using System;using System.Runtime.InteropServices;public class U{[DllImport("user32.dll")]public static extern bool SetWindowPos(IntPtr h,IntPtr a,int x,int y,int w,int t,uint f);[DllImport("user32.dll")]public static extern bool ShowWindow(IntPtr h,int c);[DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern bool SetWindowText(IntPtr h,string t);}'
 function Mine { @($C::Open() | ? { $_.Now.Program -like '* Test' } | sort { $_.Now.Program }) }
 function Stop-Apps { Get-Process | ? { $_.ProcessName -like '* Test' } | Stop-Process -Force; sleep 1 }
-function Run { $r = New-Object WindowSpots.Runner $saved; $r.Patience = 25; $t = Get-Date; while (-not $r.Step()) { sleep -Milliseconds 300 }; "    took $([int]((Get-Date) - $t).TotalSeconds) s" | Out-Host; $r.Result }
+function Run { $r = [WindowSpots.Runner]::new([Collections.Generic.List[WindowSpots.Spot]]@($saved)); $r.Patience = 25; $t = Get-Date; while (-not $r.Step()) { sleep -Milliseconds 300 }; "    took $([int]((Get-Date) - $t).TotalSeconds) s" | Out-Host; $r.Result }
 function Check($what) { $now = Mine; 0..2 | % { $s = $saved[$_]; $x = $now[$_].Now; Say "$what, $($s.Program): $($x.X),$($x.Y) $($x.W)x$($x.H)" ($x.X -eq $s.X -and $x.Y -eq $s.Y -and $x.W -eq $s.W -and $x.H -eq $s.H -and -not $x.Max) } }
 function Say($t, $ok) { if (-not $ok) { throw "FAILED: $t" }; "ok  $t" }
 try {
