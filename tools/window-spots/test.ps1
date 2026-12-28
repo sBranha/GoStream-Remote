@@ -43,7 +43,12 @@ $p = Start-Process (Resolve-Path $Exe) -PassThru; sleep 4; $p.Refresh(); Say 'th
 # The whole thing the way it's used: press the real save button, close everything, double-click the icon
 $C::Folder = Join-Path $env:LOCALAPPDATA 'Window Spots'
 $exes[1], $exes[2] | % { $q = $_ -replace 'app-1.0.0', 'app-1.1.0'; Start-Process $q }; sleep 6
-$saved = New-Object 'Collections.Generic.List[WindowSpots.Spot]'; Mine | % { [void][U]::SetWindowPos($_.Handle, 0, 40, 30, 450, 380, 0x40) }; sleep 1; Mine | % { $saved.Add($_.Now) }; $C::Save($saved)
-Copy-Item $Exe (Join-Path $C::Folder 'Window Spots.exe'); Stop-Apps
-$p = Start-Process (Join-Path $C::Folder 'Window Spots.exe') '--go' -PassThru; Say 'the icon finishes and closes itself' $p.WaitForExit(40000)
+Mine | % { [void][U]::SetWindowPos($_.Handle, 0, 40, 30, 450, 380, 0x40) }; sleep 1
+$f = New-Object WindowSpots.MainForm; $f.Show(); $f.Choose(); $in = [Reflection.BindingFlags]'NonPublic,Instance'
+$box = $f.GetType().GetField('list', $in).GetValue($f); 0..($box.Items.Count - 1) | % { $box.SetItemChecked($_, ($box.Items[$_] -like '*Test')) }
+$f.GetType().GetMethod('Keep', $in).Invoke($f, @()); $f.Close(); Say 'the save button saves the ticked ones' ($C::Load().Count -eq 2)
+$lnk = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Open Everything.lnk'; $k = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+Say 'and puts the icon on the desktop' ((Test-Path $lnk) -and $k.Arguments -eq '--go' -and $k.TargetPath -like '*Window Spots.exe')
+Copy-Item $Exe (Join-Path $C::Folder 'Window Spots.exe') -Force; Stop-Apps
+Invoke-Item $lnk; sleep 2; $p = Get-Process 'Window Spots'; Say 'double-clicking the icon runs it, and it closes itself' $p.WaitForExit(40000)
 $m = Mine; Say 'and the windows are up, in place' ($m.Count -eq 2 -and $m[0].Now.X -eq 40 -and $m[1].Now.W -eq 450); Stop-Apps
