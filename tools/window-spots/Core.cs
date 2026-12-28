@@ -23,6 +23,7 @@ namespace WindowSpots
         public int W { get; set; }
         public int H { get; set; }
         public bool Max { get; set; }
+        public string Path { get; set; }      // the program's file, to open it again
     }
 
     public class Win
@@ -64,6 +65,10 @@ namespace WindowSpots
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
         [DllImport("user32.dll", SetLastError = true)] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+        [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint a, bool i, uint pid);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, uint f, StringBuilder s, ref int n);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetApplicationUserModelId(IntPtr h, ref int n, StringBuilder s);
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
         [DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore s);
         [DllImport("ole32.dll")] static extern int PropVariantClear(ref PROPVARIANT v);
@@ -85,6 +90,18 @@ namespace WindowSpots
             catch (Exception) { return ""; }
         }
 
+        // The program's file, and Windows' id for it if it came from the Microsoft Store
+        static void ProgramOf(uint pid, out string path, out string id)
+        {
+            path = ""; id = ""; IntPtr p = OpenProcess(0x1000, false, pid); if (p == IntPtr.Zero) return;
+            try
+            {
+                var s = new StringBuilder(1024); int n = 1024; if (QueryFullProcessImageName(p, 0, s, ref n)) path = s.ToString();
+                var a = new StringBuilder(300); int m = 300; if (GetApplicationUserModelId(p, ref m, a) == 0) id = a.ToString();
+            }
+            finally { CloseHandle(p); }
+        }
+
         /// <summary>The windows a person would say are open, front one first.</summary>
         public static List<Win> Open()
         {
@@ -97,8 +114,8 @@ namespace WindowSpots
                 uint pid; GetWindowThreadProcessId(h, out pid); if (pid == me) return true;
                 var c = new StringBuilder(260); GetClassName(h, c, 260); if (c.ToString() == "Progman") return true;
                 string prog = ""; try { prog = Process.GetProcessById((int)pid).ProcessName; } catch (Exception) { return true; }
-                RECT r; GetWindowRect(h, out r);
-                l.Add(new Win { Handle = h, Now = new Spot { Name = t.ToString().Trim(), Program = prog, Class = c.ToString(), AppId = AppIdOf(h), X = r.L, Y = r.T, W = r.R - r.L, H = r.B - r.T, Max = IsZoomed(h) } });
+                RECT r; GetWindowRect(h, out r); string path, store; ProgramOf(pid, out path, out store); string id = AppIdOf(h); if (id == "") id = store;
+                l.Add(new Win { Handle = h, Now = new Spot { Name = t.ToString().Trim(), Program = prog, Class = c.ToString(), AppId = id, Path = path, X = r.L, Y = r.T, W = r.R - r.L, H = r.B - r.T, Max = IsZoomed(h) } });
                 return true;
             }, IntPtr.Zero);
             return l;
@@ -141,22 +158,48 @@ namespace WindowSpots
 
         static bool Near(IntPtr h, Rectangle r) { RECT n; GetWindowRect(h, out n); return Math.Abs(n.L - r.X) <= 3 && Math.Abs(n.T - r.Y) <= 3 && Math.Abs(n.R - r.Right) <= 3 && Math.Abs(n.B - r.Bottom) <= 3; }
 
-        public static Result PutBack(List<Spot> spots)
+        public static bool There(Win w, Spot s)
         {
-            var res = new Result(); var pairs = Pair(spots, Open());
-            foreach (Spot s in spots)
+            if (IsIconic(w.Handle)) return false;
+            return s.Max ? IsZoomed(w.Handle) : !IsZoomed(w.Handle) && Near(w.Handle, OnScreen(new Rectangle(s.X, s.Y, s.W, s.H)));
+        }
+        /// <summary>Put one window in its spot. False if Windows won't allow it.</summary>
+        public static bool Place(Win w, Spot s)
+        {
+            var r = OnScreen(new Rectangle(s.X, s.Y, s.W, s.H));
+            if (IsIconic(w.Handle)) ShowWindow(w.Handle, 9);
+            if (IsZoomed(w.Handle) && !s.Max) ShowWindow(w.Handle, 9);
+            if (s.Max && IsZoomed(w.Handle)) return SetWindowPos(w.Handle, IntPtr.Zero, 0, 0, 0, 0, 0x43);   // only bring it to the front
+            // Twice: going to a screen with another zoom level makes a window resize itself on the way
+            for (int i = 0; i < 2; i++) { if (!SetWindowPos(w.Handle, IntPtr.Zero, r.X, r.Y, r.Width, r.Height, 0x40)) return false; if (Near(w.Handle, r)) break; }
+            if (s.Max) ShowWindow(w.Handle, 3);
+            return true;
+        }
+
+        /// <summary>What to run to open this one: an app id Windows knows, or the program's file. Null if there's nothing to go on.</summary>
+        public static string Target(Spot s)
+        {
+            string id = s.AppId ?? "";
+            if (id.Contains("!") || id.Contains("_crx_")) return @"shell:AppsFolder\" + id;   // from the Store, or a website installed as an app
+            string p = s.Path ?? ""; if (p == "") return null;
+            // Some programs keep each version in its own folder (app-1.2.3) and a starter one folder up, so an update moves the file
+            string dir = Path.GetDirectoryName(p), file = Path.GetFileName(p);
+            if (Path.GetFileName(dir).StartsWith("app-", StringComparison.OrdinalIgnoreCase))
             {
-                Win w; if (!pairs.TryGetValue(s, out w) || !IsWindow(w.Handle)) { res.Missing.Add(s.Name); continue; }
-                var r = OnScreen(new Rectangle(s.X, s.Y, s.W, s.H)); bool ok = true;
-                if (s.Max && IsZoomed(w.Handle) && !IsIconic(w.Handle) && Near(w.Handle, r)) { res.Moved.Add(s.Name); continue; }
-                if (IsIconic(w.Handle) || IsZoomed(w.Handle)) ShowWindow(w.Handle, 9);
-                if (IsZoomed(w.Handle)) ShowWindow(w.Handle, 9);   // it was maximized before it was minimized
-                // More than once: going to a screen with another zoom level makes a window resize itself on the way
-                for (int i = 0; i < 4; i++) { ok = SetWindowPos(w.Handle, IntPtr.Zero, r.X, r.Y, r.Width, r.Height, 0x40); if (!ok) break; System.Threading.Thread.Sleep(60); if (Near(w.Handle, r)) break; }
-                if (ok && s.Max) ShowWindow(w.Handle, 3);
-                (ok ? res.Moved : res.Refused).Add(s.Name);
+                string up = Path.GetDirectoryName(dir), starter = Path.Combine(up, file); if (File.Exists(starter)) return starter;
+                if (!File.Exists(p) && Directory.Exists(up)) { var d = new DirectoryInfo(up).GetDirectories("app-*").Where(x => File.Exists(Path.Combine(x.FullName, file))).OrderByDescending(x => x.LastWriteTimeUtc).FirstOrDefault(); if (d != null) return Path.Combine(d.FullName, file); }
             }
-            return res;
+            return File.Exists(p) ? p : null;
+        }
+        public static bool Launch(string target)
+        {
+            try
+            {
+                if (target.StartsWith("shell:")) Process.Start("explorer.exe", target);
+                else Process.Start(new ProcessStartInfo(target) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(target) });
+                return true;
+            }
+            catch (Exception) { return false; }
         }
 
         public static List<Spot> Load()
@@ -169,5 +212,31 @@ namespace WindowSpots
             Directory.CreateDirectory(Folder); string t = FilePath + ".new"; File.WriteAllText(t, new JavaScriptSerializer().Serialize(l));
             if (File.Exists(FilePath)) File.Delete(FilePath); File.Move(t, FilePath);
         }
+    }
+
+    /// <summary>Opens what isn't open and keeps each window in its spot until it settles. Call Step a few times a second.</summary>
+    public class Runner
+    {
+        class Job { public Spot Spot; public IntPtr Handle; public DateTime Found, Still; public bool Done, Refused; }
+        readonly List<Job> jobs; readonly DateTime start = DateTime.UtcNow; public int Patience = 60; bool opened;
+        public Runner(List<Spot> spots) { jobs = spots.Select(s => new Job { Spot = s }).ToList(); }
+        /// <summary>True when there's nothing left to do.</summary>
+        public bool Step()
+        {
+            var now = DateTime.UtcNow; var pairs = Core.Pair(jobs.Select(j => j.Spot).ToList(), Core.Open());
+            foreach (Job j in jobs)
+            {
+                if (j.Done) continue; Win w;
+                if (!pairs.TryGetValue(j.Spot, out w)) { j.Handle = IntPtr.Zero; continue; }
+                // A new window, or the real one after a loading screen
+                if (j.Handle != w.Handle) { j.Handle = w.Handle; j.Found = j.Still = now; if (!Core.Place(w, j.Spot)) { j.Refused = j.Done = true; } continue; }
+                // Some programs move themselves once they finish loading. It counts when it has stayed put a while.
+                if (!Core.There(w, j.Spot)) { j.Still = now; Core.Place(w, j.Spot); }
+                if ((now - j.Still).TotalSeconds > 3 || (now - j.Found).TotalSeconds > 15) j.Done = true;
+            }
+            if (!opened) { opened = true; foreach (string t in jobs.Where(j => j.Handle == IntPtr.Zero).Select(j => Core.Target(j.Spot)).Where(t => t != null).Distinct().ToList()) Core.Launch(t); }
+            return jobs.All(j => j.Done) || (now - start).TotalSeconds > Patience;
+        }
+        public Result Result { get { var r = new Result(); foreach (Job j in jobs) (j.Refused ? r.Refused : j.Handle != IntPtr.Zero ? r.Moved : r.Missing).Add(j.Spot.Name); return r; } }
     }
 }

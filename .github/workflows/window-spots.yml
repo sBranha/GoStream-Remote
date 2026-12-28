@@ -2,19 +2,16 @@ name: Window Spots
 
 on:
   push:
-    branches: [main, window-spots]
+    branches: [window-spots]
     paths: ['tools/window-spots/**']
 
 permissions:
-  contents: write
+  contents: read
 concurrency: window-spots
 
 jobs:
   build:
     runs-on: windows-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
     defaults:
       run:
         working-directory: tools/window-spots
@@ -27,17 +24,7 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
       - name: Test on real windows
         run: ./test.ps1 -Exe ./Window-Spots.exe
-      - uses: actions/upload-artifact@v4
+      - name: Hand over the tested file
         if: always()
-        with:
-          name: window-spots
-          path: |
-            tools/window-spots/*.exe
-            tools/window-spots/shot-*.png
-          retention-days: 5
-      - name: Release
-        if: github.ref == 'refs/heads/main'
         run: |
-          $v = [regex]::Match((Get-Content App.cs -Raw), 'AssemblyVersion\("(\d+\.\d+\.\d+)').Groups[1].Value
-          gh release create "window-spots-v$v" Window-Spots.exe --latest=false --target $env:GITHUB_SHA --title "Window Spots $v" --notes "Remembers where your windows go and puts them back. Download Window-Spots.exe and open it."
-          if ($LASTEXITCODE) { exit 1 }
+          foreach ($f in Get-ChildItem *.exe, shot-*.png) { "FILE $($f.Name) $((Get-FileHash $f).Hash.ToLower())"; ([Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName)) -split '(.{4000})' | ? { $_ }) | % { "B64 $_" } }

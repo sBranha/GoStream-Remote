@@ -4,33 +4,46 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, System.Web.Extensions
 [void][Reflection.Assembly]::LoadFrom((Resolve-Path $Exe)); $C = [WindowSpots.Core]
 $C::Folder = Join-Path $env:TEMP ('spots' + (Get-Random))
-$win = @'
-param($title) Add-Type -AssemblyName System.Windows.Forms
-$f = New-Object Windows.Forms.Form; $f.Text = $title; [Windows.Forms.Application]::Run($f)
-'@
-$ps1 = Join-Path $env:TEMP 'win.ps1'; Set-Content $ps1 $win
-$procs = 'Check-In Station', 'Camera Test', 'Pickup Caller Test' | % { Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', $ps1, "`"$_`"" -PassThru }
+$csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"; $dir = Join-Path $env:TEMP ('apps' + (Get-Random)); $names = 'Camera Test', 'Check-Ins Test', 'Pickup Test'
+# Check-Ins gets a version folder, like programs that update themselves
+$exes = $names | % { $d = Join-Path $dir $(if ($_ -like 'Check*') { 'checkins\app-1.0.0' } else { $_ }); [void](mkdir $d); $e = Join-Path $d "$_.exe"; & $csc /nologo /target:winexe "/out:$e" /r:System.Windows.Forms.dll /r:System.Drawing.dll TestApp.cs; $e }
 Add-Type 'using System;using System.Runtime.InteropServices;public class U{[DllImport("user32.dll")]public static extern bool SetWindowPos(IntPtr h,IntPtr a,int x,int y,int w,int t,uint f);[DllImport("user32.dll")]public static extern bool ShowWindow(IntPtr h,int c);[DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern bool SetWindowText(IntPtr h,string t);}'
-function Mine { @($C::Open() | ? { $_.Now.Name -match 'Station|Camera Test|Pickup Caller Test' } | sort { $_.Now.Name }) }
+function Mine { @($C::Open() | ? { $_.Now.Program -like '* Test' } | sort { $_.Now.Program }) }
+function Stop-Apps { Get-Process | ? { $_.ProcessName -like '* Test' } | Stop-Process -Force; sleep 1 }
+function Run { $r = New-Object WindowSpots.Runner $saved; $r.Patience = 25; $t = Get-Date; while (-not $r.Step()) { sleep -Milliseconds 300 }; "    took $([int]((Get-Date) - $t).TotalSeconds) s" | Out-Host; $r.Result }
+function Check($what) { $now = Mine; 0..2 | % { $s = $saved[$_]; $x = $now[$_].Now; Say "$what, $($s.Program): $($x.X),$($x.Y) $($x.W)x$($x.H)" ($x.X -eq $s.X -and $x.Y -eq $s.Y -and $x.W -eq $s.W -and $x.H -eq $s.H -and -not $x.Max) } }
 function Say($t, $ok) { if (-not $ok) { throw "FAILED: $t" }; "ok  $t" }
 try {
-  $n = 0; while ((Mine).Count -lt 3 -and $n++ -lt 60) { sleep -Milliseconds 500 }
-  $w = Mine; Say 'finds the three windows' ($w.Count -eq 3)
+  $exes | % { Start-Process $_ }; sleep 7; $w = Mine; Say 'finds the three windows' ($w.Count -eq 3)
   "screen: $([Windows.Forms.Screen]::PrimaryScreen.WorkingArea)"
-  $at = (300,20,420,300), (20,20,260,500), (300,340,420,260)
+  $at = (505,350,480,350), (0,0,500,700), (505,0,480,345)
   0..2 | % { [void][U]::SetWindowPos($w[$_].Handle, 0, $at[$_][0], $at[$_][1], $at[$_][2], $at[$_][3], 0x40) }; sleep 1
   $l = New-Object 'Collections.Generic.List[WindowSpots.Spot]'; Mine | % { $l.Add($_.Now) }; $C::Save($l)
-  $saved = $C::Load(); Say 'saves and loads' ($saved.Count -eq 3 -and $saved[1].H -eq 500)
-  # one moved, one minimized, one maximized with a changed title
-  [void][U]::SetWindowPos($w[0].Handle, 0, 5, 5, 700, 500, 0x40); [void][U]::ShowWindow($w[1].Handle, 6); [void][U]::ShowWindow($w[2].Handle, 3); [void][U]::SetWindowText($w[1].Handle, 'Check-In Station - 12 checked in'); sleep 1
-  $r = $C::PutBack($saved); sleep 1; Say 'moves all three' ($r.Moved.Count -eq 3 -and $r.Missing.Count -eq 0)
-  $now = Mine; 0..2 | % { $s = $saved[$_]; $x = $now[$_].Now; Say "$($s.Name): $($x.X),$($x.Y) $($x.W)x$($x.H)" ($x.X -eq $s.X -and $x.Y -eq $s.Y -and $x.W -eq $s.W -and $x.H -eq $s.H -and -not $x.Max) }
-  $far = $C::OnScreen((New-Object Drawing.Rectangle 9000, 9000, 400, 300)); Say 'an unplugged screen comes back to the main one' ([Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Contains($far))
-  $f = New-Object WindowSpots.MainForm; $f.Show(); [Windows.Forms.Application]::DoEvents()
+  $saved = $C::Load(); Say 'saves and loads' ($saved.Count -eq 3 -and $saved[1].H -eq 700)
+  Stop-Apps; Say 'all closed' ((Mine).Count -eq 0)
+  $r = Run; Say 'opens all three' ($r.Moved.Count -eq 3); sleep 2; Check 'opened'; Say 'opens each one once' ((Mine).Count -eq 3)
+  $w = Mine; [void][U]::SetWindowPos($w[0].Handle, 0, 5, 5, 700, 500, 0x40); [void][U]::ShowWindow($w[1].Handle, 6); [void][U]::ShowWindow($w[2].Handle, 3); sleep 1
+  $r = Run; Check 'already open, moved around'; Say 'opens nothing twice' ((Mine).Count -eq 3)
+  Stop-Apps; Rename-Item (Join-Path $dir 'checkins\app-1.0.0') 'app-1.1.0'; $r = Run; Say 'still opens after a program updates itself' ($r.Moved.Count -eq 3)
+  $f = New-Object WindowSpots.MainForm; $f.Show()
   function Shot($p) { [Windows.Forms.Application]::DoEvents(); $b = New-Object Drawing.Bitmap $f.Width, $f.Height; $f.DrawToBitmap($b, (New-Object Drawing.Rectangle 0, 0, $f.Width, $f.Height)); $b.Save((Join-Path $PWD $p)) }
-  Shot 'shot-home.png'; $f.Choose(); Shot 'shot-pick.png'; $f.Close()
-  $procs[1] | Stop-Process; sleep 2
-  $r = $C::PutBack($saved); Say 'says which one is not open' ($r.Missing.Count -eq 1 -and $r.Moved.Count -eq 2)
-  $f = New-Object WindowSpots.MainForm; $f.Show(); $f.GetType().GetMethod('PutBack', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($f, @()); Shot 'shot-missing.png'; $f.Close()
-} finally { $procs | Stop-Process -ErrorAction SilentlyContinue }
-$p = Start-Process (Resolve-Path $Exe) -PassThru; sleep 4; Say 'the program opens and stays open' (-not $p.HasExited -and $p.MainWindowTitle -eq 'Window Spots'); $p | Stop-Process
+  Shot 'shot-home.png'; $f.Choose(); Shot 'shot-pick.png'; $f.Go(); Shot 'shot-go.png'; $f.Close()
+  Stop-Apps; Remove-Item $exes[0]; $r = Run; Say 'says which one would not open' ($r.Missing.Count -eq 1 -and $r.Moved.Count -eq 2)
+  $far = $C::OnScreen((New-Object Drawing.Rectangle 9000, 9000, 400, 300)); Say 'an unplugged screen comes back to the main one' ([Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Contains($far))
+  # Windows' own Settings is the same kind of app as Camera
+  Start-Process 'ms-settings:about'; $n = 0; do { sleep 1; $sw = @($C::Open() | ? { $_.Now.AppId -like '*immersivecontrolpanel*' }) } while (-not $sw -and $n++ -lt 25)
+  if ($sw) {
+    [void][U]::SetWindowPos($sw[0].Handle, 0, 100, 80, 700, 560, 0x40); sleep 2; $one = @($C::Open() | ? { $_.Now.AppId -like '*immersivecontrolpanel*' })[0].Now; "    $($one.Program) $($one.AppId)"
+    $saved = New-Object 'Collections.Generic.List[WindowSpots.Spot]'; $saved.Add($one); Stop-Process -Name SystemSettings -Force; sleep 3
+    Say 'Settings is closed' (-not ($C::Open() | ? { $_.Now.AppId -like '*immersivecontrolpanel*' })); $r = Run; $x = @($C::Open() | ? { $_.Now.AppId -like '*immersivecontrolpanel*' })[0].Now
+    Say "opens a Windows app like Camera: $($x.X),$($x.Y) $($x.W)x$($x.H)" ($r.Moved.Count -eq 1 -and $x.X -eq $one.X -and $x.Y -eq $one.Y -and $x.W -eq $one.W -and $x.H -eq $one.H)
+  } else { 'SKIPPED: no Windows app to try on this machine' }
+} finally { Stop-Apps }
+$p = Start-Process (Resolve-Path $Exe) -PassThru; sleep 4; $p.Refresh(); Say 'the program opens and stays open' (-not $p.HasExited -and $p.MainWindowTitle -eq 'Window Spots'); $p | Stop-Process
+# The whole thing the way it's used: press the real save button, close everything, double-click the icon
+$C::Folder = Join-Path $env:LOCALAPPDATA 'Window Spots'
+$exes[1], $exes[2] | % { $q = $_ -replace 'app-1.0.0', 'app-1.1.0'; Start-Process $q }; sleep 6
+$saved = New-Object 'Collections.Generic.List[WindowSpots.Spot]'; Mine | % { [void][U]::SetWindowPos($_.Handle, 0, 40, 30, 450, 380, 0x40) }; sleep 1; Mine | % { $saved.Add($_.Now) }; $C::Save($saved)
+Copy-Item $Exe (Join-Path $C::Folder 'Window Spots.exe'); Stop-Apps
+$p = Start-Process (Join-Path $C::Folder 'Window Spots.exe') '--go' -PassThru; Say 'the icon finishes and closes itself' $p.WaitForExit(40000)
+$m = Mine; Say 'and the windows are up, in place' ($m.Count -eq 2 -and $m[0].Now.X -eq 40 -and $m[1].Now.W -eq 450); Stop-Apps

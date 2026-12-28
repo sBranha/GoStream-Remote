@@ -1,4 +1,4 @@
 # Window Spots
-A little Windows program that remembers where windows go and puts them back. **Save this layout** once, then **Put them back** any time.
+A little Windows program that opens a set of programs and puts each window where it goes. **Save this layout** once; it makes an **Open Everything** icon on the desktop.
 It keeps the window names, programs and positions in `%LOCALAPPDATA%\Window Spots\layout.json`. Nothing goes over the network.
-The workflow `window-spots.yml` builds it, tests it on real windows, and releases it as `window-spots-v<version>` (never "latest": that belongs to GoStream Remote). The version is in `App.cs`.
+`window-spots.yml` builds it and tests it on real windows. It isn't released yet.
