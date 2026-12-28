@@ -19,10 +19,12 @@ const wait = async (fn, ms = 4000) => {
 };
 /** A stand-in ProPresenter: like the real one it keeps the old words after a Clear, and only the layer goes off */
 function fakePro() {
-  const st = { text: '', slide: true, down: false, asked: 0 };
+  const st = { text: '', slide: true, down: false, none: false, mute: false, asked: 0 };
   const srv = http.createServer((q, r) => {
     st.asked++;
     if (st.down) return q.socket.destroy();
+    if (st.mute) return; // never answers
+    if (st.none && q.url === '/v1/status/slide') return r.writeHead(204), r.end();
     const out = q.url === '/v1/status/slide' ? { current: { text: st.text, notes: '', uuid: 'a' }, next: { text: 'next', notes: '', uuid: 'b' } } : q.url === '/v1/status/layers' ? { slide: st.slide, media: true } : null;
     r.writeHead(out ? 200 : 404, { 'Content-Type': 'application/json' });
     r.end(JSON.stringify(out || {}));
@@ -72,6 +74,31 @@ test('ProPresenter: the words follow the live slide; blank, Clear and a lost con
   g2.command({ op: 'ppSet', host: '' });
   assert.strictEqual(g2.view().pp.set, false);
   g2.stop();
+});
+
+test('ProPresenter: no slide live yet (204) is connected, not an error; a silent one says so and comes back', async () => {
+  const d = tmp();
+  const P = await fakePro();
+  const g = createGraphics({ file: path.join(d, 'g.json'), dir: path.join(d, 'img'), proOpts: { fast: 20, slow: 40, hold: 200, patience: 100 } });
+  try {
+    P.st.none = true;
+    P.st.text = 'I know who I am';
+    g.command({ op: 'ppSet', host: '127.0.0.1', port: P.port });
+    assert.ok(await wait(() => g.view().pp.state === 'ok'), 'connected with nothing live');
+    assert.strictEqual(g.view().pp.text, '');
+    P.st.none = false;
+    assert.ok(await wait(() => g.view().pp.text === 'I know who I am'), 'first slide clicked');
+    P.st.none = true;
+    assert.ok(await wait(() => g.view().pp.text === '' && g.view().pp.state === 'ok'));
+    P.st.none = false;
+    P.st.mute = true;
+    assert.ok(await wait(() => g.view().pp.state === 'error' && /in time/.test(g.view().pp.error)), 'silent');
+    P.st.mute = false;
+    assert.ok(await wait(() => g.view().pp.state === 'ok' && g.view().pp.text === 'I know who I am'), 'comes back');
+  } finally {
+    g.stop();
+    P.close();
+  }
 });
 
 test('ProPresenter: one lyrics graphic at a time; other graphics stay; the address is never sent out', async () => {

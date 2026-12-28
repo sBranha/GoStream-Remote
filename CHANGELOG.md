@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.13
+- **Fixed: ProPresenter lyrics said "Can't reach the ProPresenter computer" when it was connected.** That happened when no slide was live yet, like right after ProPresenter is opened. It now says it's connected, with no words on the live slide.
+- **Better at getting back to a slow or restarted ProPresenter.** It waits longer for an answer, starts a new connection when the old one goes dead, and says which problem it is.
+- **A connected light by the Connect button,** on the ProPresenter tab in Graphics: green is connected, red is not, with the reason next to it.
+
 ## 1.9.12
 - **Fixed: typing in a Graphics text box could change what was on the air.** In the boxes that hold more than one line, the space bar did a CUT, Enter did an AUTO and the number keys changed preview, and the space never got typed. Now those keys only type. The switcher shortcuts also stay off whenever Graphics is open.
 - **Fixed: you couldn't see what you typed in light mode.** Those same boxes used white letters on a light background.

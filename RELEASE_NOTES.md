@@ -1,4 +1,10 @@
-GoStream Remote 1.9.12
+GoStream Remote 1.9.13
+
+**What's new in 1.9.13**
+
+- **Fixed: ProPresenter lyrics said "Can't reach the ProPresenter computer" when it was connected.** That happened when no slide was live yet, like right after ProPresenter is opened. It now says it's connected, with no words on the live slide.
+- **Better at getting back to a slow or restarted ProPresenter.** It waits longer for an answer, starts a new connection when the old one goes dead, and says which problem it is.
+- **A connected light by the Connect button,** on the ProPresenter tab in Graphics: green is connected, red is not, with the reason next to it.
 
 **What's new in 1.9.12**
 

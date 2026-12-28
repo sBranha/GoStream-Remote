@@ -11,6 +11,7 @@ const http = require('http');
 
 const FAST = 250; // lyrics are on screen
 const SLOW = 2000; // nothing showing lyrics: just keep an eye on the connection
+const WAIT = 5000; // how long one question may take (a Mac that just started ProPresenter can be slow)
 const HOLD = 10000; // connection lost: keep the last words this long, then take them down
 
 const okHost = (v) => /^[a-zA-Z0-9]([a-zA-Z0-9.-]{0,98}[a-zA-Z0-9])?$/.test(String(v || ''));
@@ -28,7 +29,7 @@ function tidy(t) {
     .slice(0, 2000);
 }
 
-function createProPresenter({ onChange = () => {}, wanted = () => true, fast = FAST, slow = SLOW, hold = HOLD } = {}) {
+function createProPresenter({ onChange = () => {}, wanted = () => true, fast = FAST, slow = SLOW, hold = HOLD, patience = WAIT } = {}) {
   let host = '';
   let port = 0;
   let text = '';
@@ -41,7 +42,12 @@ function createProPresenter({ onChange = () => {}, wanted = () => true, fast = F
 
   const get = (p) =>
     new Promise((resolve, reject) => {
-      const r = http.get({ host, port, path: p, agent, timeout: 2000, headers: { Accept: 'application/json' } }, (res) => {
+      const r = http.get({ host, port, path: p, agent, timeout: patience, headers: { Accept: 'application/json' } }, (res) => {
+        // 204: ProPresenter is there and no slide is live (it was just started, or nothing was clicked yet)
+        if (res.statusCode === 204) {
+          res.resume();
+          return resolve(null);
+        }
         if (res.statusCode !== 200) {
           res.resume();
           return reject(Object.assign(new Error('HTTP ' + res.statusCode), { status: res.statusCode }));
@@ -62,9 +68,9 @@ function createProPresenter({ onChange = () => {}, wanted = () => true, fast = F
           }
         });
       });
-      const total = setTimeout(() => r.destroy(new Error('timeout')), 3000);
+      const total = setTimeout(() => r.destroy(Object.assign(new Error('timeout'), { slow: true })), patience + 1000);
       r.on('close', () => clearTimeout(total));
-      r.on('timeout', () => r.destroy(new Error('timeout')));
+      r.on('timeout', () => r.destroy(Object.assign(new Error('timeout'), { slow: true })));
       r.on('error', reject);
     });
 
@@ -78,6 +84,8 @@ function createProPresenter({ onChange = () => {}, wanted = () => true, fast = F
   const why = (e) =>
     e.status === 404 || e.notPro ? 'Something answered, but not ProPresenter. Check the port, and that Network is on in ProPresenter.'
     : e.code === 'ECONNREFUSED' ? 'That computer is there, but ProPresenter did not answer. Check the port, and that Network is on in ProPresenter.'
+    : e.slow ? 'The ProPresenter computer is not answering in time. If ProPresenter was just opened, give it a minute. It keeps trying by itself.'
+    : e.status ? 'ProPresenter answered with an error (' + e.status + '). Turn Network off and on in its settings, or restart it.'
     : 'Can’t reach the ProPresenter computer. Check its address, and that ProPresenter is open.';
 
   async function poll(me) {
@@ -85,12 +93,17 @@ function createProPresenter({ onChange = () => {}, wanted = () => true, fast = F
       // the layers answer is a bonus: without it the words still work
       const [s, layers] = await Promise.all([get('/v1/status/slide'), get('/v1/status/layers').catch(() => null)]);
       if (me !== round) return;
-      if (!s || typeof s !== 'object' || !('current' in s)) throw Object.assign(new Error('bad answer'), { notPro: true });
+      if (s !== null && (typeof s !== 'object' || !('current' in s))) throw Object.assign(new Error('bad answer'), { notPro: true });
       lastOk = Date.now();
       const up = !(layers && layers.slide === false);
-      set({ text: up && s.current ? tidy(s.current.text) : '', state: 'ok', error: '' });
+      set({ text: up && s && s.current ? tidy(s.current.text) : '', state: 'ok', error: '' });
     } catch (e) {
       if (me !== round) return;
+      if (!e.status && !e.notPro) {
+        // ask on a brand new connection next time, in case the old one went dead (Network turned off and on, a cable moved)
+        agent.destroy();
+        agent = new http.Agent({ keepAlive: false, maxSockets: 2 });
+      }
       const late = Date.now() - lastOk >= hold;
       // one slow answer is not worth an alarm
       if (late || Date.now() - lastOk > Math.min(3000, hold)) set({ state: 'error', error: why(e), ...(late ? { text: '' } : {}) });

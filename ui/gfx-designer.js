@@ -601,7 +601,7 @@ function gfxMore() {
   if (gfxTab === 'pro') {
     h = `<p class="hint">The words on the live ProPresenter slide, on the stream. Whoever clicks slides for the room runs these too. It only brings the words, not ProPresenter's moving backgrounds.</p>
       <div class="hint">On the ProPresenter computer: open Settings, Network, and turn on Network. The address and port are shown there. Needs ProPresenter 7.9 or newer.</div>
-      ${gfxProForm ? `<div class="rrow"><input type="text" id="gfxpphost" placeholder="Address, like 192.168.1.50" value="${esc(gfxProForm.host)}" style="max-width:240px"><input type="text" id="gfxppport" inputmode="numeric" placeholder="Port" value="${esc(gfxProForm.port)}" style="max-width:110px"><button class="on-green" data-a="ppsave">Connect</button><button data-a="ppcancel">Cancel</button></div>` : `<div class="rrow"><button data-a="ppedit">${gfxState.pp && gfxState.pp.set ? 'Change the ProPresenter address' : 'Set up ProPresenter'}</button></div>`}`;
+      ${gfxProForm ? `<div class="rrow"><input type="text" id="gfxpphost" placeholder="Address, like 192.168.1.50" value="${esc(gfxProForm.host)}" style="max-width:240px"><input type="text" id="gfxppport" inputmode="numeric" placeholder="Port" value="${esc(gfxProForm.port)}" style="max-width:110px"><button class="on-green" data-a="ppsave">Connect</button><button data-a="ppcancel">Cancel</button></div>` : `<div class="rrow"><button data-a="ppedit">${gfxState.pp && gfxState.pp.set ? 'Change the ProPresenter address' : 'Set up ProPresenter'}</button></div>`}<div class="rrow"><span id="gfxppsay" class="gconn"></span></div>`;
   } else if (gfxTab === 'brand') {
     const b = P.brand;
     const fonts = (gfxState.fontsList || []).map((x) => [x, x.split(',')[0]]);
@@ -644,6 +644,7 @@ function gfxMore() {
     h = `<p class="hint">Press these keys in the app (not while typing) to show or hide. Give single graphics a key under Timing, group and key.</p>${groups.map((g) => `<div class="gitem"><b style="flex:1">${esc(g)}</b><select data-gkey="${esc(g)}">${gfxOpt(GFX_KEYS.map((x) => [x, x || '(none)']), (P.groupKeys || {})[g] || '')}</select></div>`).join('') || '<p class="hint">No groups yet.</p>'}<div class="gsub">Single graphics</div>${layers.filter((l) => l.hotkey).map((l) => `<div class="gitem"><b style="flex:1">${esc(l.name)}</b><kbd>${esc(l.hotkey)}</kbd></div>`).join('') || '<p class="hint">None yet.</p>'}`;
   }
   box.innerHTML = tabs + (h ? `<div class="gmorebody">${h}</div>` : '');
+  gfxProRow();
 }
 
 /* ---------- first-time setup ---------- */
@@ -676,9 +677,12 @@ function gfxProRow() {
   const el = $('gfxpro');
   if (!el || !gfxState) return;
   const pp = gfxState.pp || {};
+  const say = pp.state === 'ok' ? (pp.text ? 'Live: ' + pp.text.replace(/\n/g, ' / ').slice(0, 90) : 'Connected. No words on the live slide.') : pp.state === 'error' ? pp.error : pp.state === 'connecting' ? 'Connecting…' : 'Not set up yet.';
+  // the same line next to the Connect button, on the ProPresenter tab
+  const near = $('gfxppsay');
+  if (near) { near.textContent = (pp.state === 'ok' && pp.text ? 'Connected. ' : pp.state === 'error' ? 'Not connected. ' : '') + say; near.className = 'gconn ' + (pp.state === 'ok' ? 'ok' : pp.state === 'error' ? 'bad' : ''); }
   const ls = gfxState.layers.filter((l) => l.lyrics && l.lyrics.on);
   if (!pp.set && !ls.length) { el.innerHTML = ''; return; }
-  const say = pp.state === 'ok' ? (pp.text ? 'Live: ' + pp.text.replace(/\n/g, ' / ').slice(0, 90) : 'Connected. No words on the live slide.') : pp.state === 'error' ? pp.error : pp.state === 'connecting' ? 'Connecting…' : 'Not set up yet.';
   el.innerHTML = `<b>ProPresenter</b>${ls.map((l) => `<button class="${l.on ? 'on-red' : 'on-green'}" data-gtog="${l.id}">${l.on ? 'Stop' : 'Run'}: ${esc(l.name)}</button>`).join('')}${ls.length ? '' : '<button class="on-green" data-a="tpl" data-v="ly-clear">Add lyrics lower third</button>'}<span class="gconn ${pp.state === 'ok' ? 'ok' : ''}">${esc(say)}</span>${pp.set ? '' : '<button class="gsm" data-a="tab" data-v="pro">Set up</button>'}`;
 }
 function gfxHead() {
@@ -1128,7 +1132,7 @@ document.addEventListener('keydown', (e) => {
 .gpkg{flex:0 0 220px;display:flex;flex-direction:column;gap:4px;padding:14px;text-align:left}.gpkg span{font-size:12px;color:var(--muted,#9aa3ae)}
 .gliverow{display:grid;grid-template-columns:300px 1fr;gap:12px;align-items:start;margin-top:10px}
 #gfxlivebox{position:relative;width:100%;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:#000}#gfxlive{position:absolute;left:0;top:0}
-.gconn{font-size:12px;color:var(--muted,#9aa3ae)}.gconn::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#888;margin-right:6px;vertical-align:middle}.gconn.ok{color:#5dcaa5}.gconn.ok::before{background:#1d9e75}
+.gconn{font-size:12px;color:var(--muted,#9aa3ae)}.gconn::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#888;margin-right:6px;vertical-align:middle}.gconn.ok{color:#5dcaa5}.gconn.ok::before{background:#1d9e75}.gconn.bad{color:var(--pgm)}.gconn.bad::before{background:#e5484d}#gfxppsay{font-size:14px;margin-top:6px}#gfxppsay::before{width:14px;height:14px}#gfxppsay.ok::before{background:#22c55e;box-shadow:0 0 6px #22c55e}
 .gfxright{display:flex;flex-direction:column;gap:8px;max-height:80vh;overflow:auto;padding-right:4px}
 .gfxright .gf{display:flex;flex-direction:column;gap:3px;font-size:13px}.gfxright .gf>*{flex:none}.gfxright .gf input,.gfxright .gf select{flex:none!important;height:36px;min-height:36px}.gfxright .gf>span{color:var(--muted,#9aa3ae)}
 .gfxright input[type=text],.gfxright input[type=number],.gfxright input[type=url],.gfxright input[type=time],.gfxright select,.gfxright textarea{min-height:36px;width:100%;box-sizing:border-box}
