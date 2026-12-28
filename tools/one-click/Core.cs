@@ -65,7 +65,8 @@ namespace OneClick
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
         [DllImport("user32.dll", SetLastError = true)] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
-        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
+        [StructLayout(LayoutKind.Sequential)] struct GUITHREADINFO { public int Size, Flags; public IntPtr Active, Focus, Capture, Menu, MoveSize, Caret; public RECT CaretAt; }
+        [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO i);
         [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint a, bool i, uint pid);
         [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, uint f, StringBuilder s, ref int n);
@@ -180,7 +181,8 @@ namespace OneClick
         /// <summary>Behind everything else, so it doesn't cover the ones with a spot. The taskbar brings it up.</summary>
         public static void Behind(Win w) { SetWindowPos(w.Handle, new IntPtr(1), 0, 0, 0, 0, 0x13); }
         public static bool Alive(IntPtr h) { return IsWindow(h) && IsWindowVisible(h); }
-        public static bool MouseHeld { get { return (GetAsyncKeyState(1) & 0x8000) != 0 || (GetAsyncKeyState(2) & 0x8000) != 0; } }
+/// <summary>Is somebody dragging or resizing a window right now? Windows keeps track of that itself.</summary>
+        public static bool Dragging { get { var i = new GUITHREADINFO(); i.Size = Marshal.SizeOf(i); return GetGUIThreadInfo(0, ref i) && (i.Flags & 2) != 0; } }
         public static Rectangle Where(IntPtr h) { RECT r; GetWindowRect(h, out r); return Rectangle.FromLTRB(r.L, r.T, r.R, r.B); }
         /// <summary>Put it back without bringing it to the front or taking over the keyboard.</summary>
         public static void Nudge(Win w, Spot s)
@@ -280,7 +282,7 @@ namespace OneClick
         public Keeper(List<Spot> s) { spots = s; }
         public void Step()
         {
-            if (Core.MouseHeld) return;   // let go first, or it fights the drag
+            if (Core.Dragging) return;   // let go first, or it fights the drag
             // Look for new windows now and then, for a program that was closed and opened again
             if ((DateTime.UtcNow - looked).TotalSeconds > 2 || pairs.Values.Any(w => !Core.Alive(w.Handle))) { looked = DateTime.UtcNow; pairs = Core.Pair(spots, Core.Open()); }
             foreach (var p in pairs)

@@ -9,7 +9,10 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("One Click")]
 [assembly: AssemblyProduct("One Click")]
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyDescription("Opens your programs and puts each window in its place")]
+[assembly: AssemblyCompany("Tech Booth Apps")]
+[assembly: AssemblyCopyright("Tech Booth Apps")]
+[assembly: AssemblyVersion("1.3.1.0")]
 
 namespace OneClick
 {
@@ -85,7 +88,7 @@ namespace OneClick
             // Look again, in case something was moved while this list was up
             var l = Core.Open().Where(w => ticked.Contains(w.Handle) && !Core.Minimized(w)).Select(w => w.Now).ToList();
             if (l.Count < ticked.Count) { Choose(); msg.Text = "One of those was closed or minimized. Tick them again."; return; }
-            try { Core.Save(l); var x = Core.LoadExtras(); var dup = Core.Pair(x, l.Select((w, i) => new Win { Handle = new IntPtr(i + 1), Now = w }).ToList()); if (dup.Count > 0) Core.SaveExtras(x.Where(e => !dup.ContainsKey(e)).ToList()); Icons(); keep = null; AskLock(); } catch (Exception e) { msg.Text = "It couldn\u2019t save: " + e.Message; }
+            try { Core.Save(l); var x = Core.LoadExtras(); var dup = Core.Pair(x, l.Select((w, i) => new Win { Handle = new IntPtr(i + 1), Now = w }).ToList()); if (dup.Count > 0) Core.SaveExtras(x.Where(e => !dup.ContainsKey(e)).ToList()); keep = null; AskLock(); } catch (Exception e) { msg.Text = "It couldn\u2019t save: " + e.Message; }
         }
         void Front() { Show(); WindowState = FormWindowState.Normal; TopMost = true; TopMost = false; Activate(); if (run == null) Home(""); }
         void AskLock() { head.Text = "Do you want to lock them in place?"; msg.Text = "Locked windows go right back if somebody moves or minimizes them. Other programs, like your music, still open and move like always."; Only(head, yes, no, msg); }
@@ -114,48 +117,25 @@ namespace OneClick
             if (t.Count == 0) { Home(""); if (keep != null) Hide(); else { quit = true; Close(); } return; }
             if (!Visible) Show(); Home(string.Join("\n", t));
         }
-        // The program keeps its own copy, so the one in Downloads can be thrown away
-        public static string Kept { get { return Path.Combine(Core.Folder, "One Click.exe"); } }
-        public static void Icons()
-        {
-            string to = Kept, me = Application.ExecutablePath;
-            if (!string.Equals(me, to, StringComparison.OrdinalIgnoreCase)) File.Copy(me, to, true);
-            dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-            foreach (var x in new[] { new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "One Click.lnk"), "--go" }, new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "One Click.lnk"), "" } })
-            { dynamic k = sh.CreateShortcut(x[0]); k.TargetPath = to; k.Arguments = x[1]; k.WorkingDirectory = Core.Folder; k.Save(); }
-        }
     }
     static class Program
     {
         [STAThread]
         static void Main(string[] args)
         {
-            bool go = args.Contains("--go"), kept = string.Equals(Application.ExecutablePath, MainForm.Kept, StringComparison.OrdinalIgnoreCase);
+            bool go = args.Contains("--go");
             MainForm.GoNow = new EventWaitHandle(false, EventResetMode.AutoReset, "OneClick.Go"); MainForm.ShowNow = new EventWaitHandle(false, EventResetMode.AutoReset, "OneClick.Show"); MainForm.QuitNow = new EventWaitHandle(false, EventResetMode.AutoReset, "OneClick.Quit");
             using (var one = new Mutex(false, "OneClick.One"))
             {
-                if (!Get(one, 0))
-                {
-                    // It's already running: hand it the job. A newly downloaded one takes over instead.
-                    if (kept) { (go ? MainForm.GoNow : MainForm.ShowNow).Set(); return; }
-                    MainForm.QuitNow.Set(); if (!Get(one, 8000)) return; MainForm.QuitNow.Reset();
-                }
-                FromOldName();
-                if (!kept && Core.Load().Count > 0) for (int i = 0; i < 10; i++) try { MainForm.Icons(); break; } catch (Exception) { Thread.Sleep(300); }
-                Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); Application.Run(new MainForm(go)); one.ReleaseMutex();
+                if (args.Contains("--quit")) { if (Get(one, 0)) { one.ReleaseMutex(); return; } MainForm.QuitNow.Set(); if (Get(one, 8000)) one.ReleaseMutex(); return; }   // the installer, before it updates
+                if (!Get(one, 0)) { (go ? MainForm.GoNow : MainForm.ShowNow).Set(); return; }   // already running: hand it the job
+                FromOldName(); Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); Application.Run(new MainForm(go)); one.ReleaseMutex();
             }
         }
-        // The first version was called Window Spots. Bring its saved layout over and clear away what it made.
+        // The first version was called Window Spots. Bring its saved layout over.
         static void FromOldName()
         {
-            try
-            {
-                string old = Path.Combine(Path.GetDirectoryName(Core.Folder), "Window Spots"), was = Path.Combine(old, "layout.json"); if (!File.Exists(was)) return;
-                Directory.CreateDirectory(Core.Folder); if (Core.Load().Count == 0) File.Copy(was, Path.Combine(Core.Folder, "layout.json"), true);
-                if (Core.Load().Count == 0) return;
-                foreach (string f in new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Open Everything.lnk"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Window Spots.lnk"), was, Path.Combine(old, "Window Spots.exe") }) File.Delete(f);
-                Directory.Delete(old);
-            }
+            try { string was = Path.Combine(Path.GetDirectoryName(Core.Folder), "Window Spots", "layout.json"); if (!File.Exists(was) || Core.Load().Count > 0) return; Directory.CreateDirectory(Core.Folder); File.Copy(was, Path.Combine(Core.Folder, "layout.json"), true); }
             catch (Exception) { }
         }
         static bool Get(Mutex m, int ms) { try { return m.WaitOne(ms); } catch (AbandonedMutexException) { return true; } }
