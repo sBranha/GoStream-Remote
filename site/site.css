@@ -125,3 +125,4 @@ form.contact .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hi
 .clip{display:block;width:100%;height:auto;background:#0F1216}.phoneclip{max-width:330px;justify-self:center}
 @media (min-width:1000px){.cats{grid-template-columns:1fr 1fr}}
 @media (max-width:460px){nav{gap:0;justify-content:space-between}nav a{padding:8px 3px;font-size:12.4px}}
+.blockedrow{margin:12px 0 0;font-size:14px}.blockedrow a{color:var(--muted)}.blockedrow a:hover{color:var(--amber)}
