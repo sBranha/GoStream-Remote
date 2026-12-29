@@ -18,11 +18,11 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Easy Patch. See where every cable goes">
 <meta name="twitter:card" content="summary_large_image"><!--/og-->
-<style>body{margin:0}.tba{display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:space-between;padding:10px 16px;background:#161A20;color:#9AA3AE;font:14px/1.5 Inter,"Segoe UI",Arial,sans-serif}.tba a{color:#E8EAED;font-weight:600}@media print{.tba{display:none}}</style>
+<style>body{margin:0}@media(min-width:1240px){.tapmore{display:none}}.tba{display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:space-between;padding:10px 16px;background:#161A20;color:#9AA3AE;font:14px/1.5 Inter,"Segoe UI",Arial,sans-serif}.tba a{color:#E8EAED;font-weight:600}@media print{.tba{display:none}}</style>
 <script>window.claude={use:function(n){return Promise.resolve(n!='downloads'?null:{save:function(f){var a=document.createElement('a'),u=URL.createObjectURL(new Blob([f.data],{type:/html$/.test(f.filename)?'text/html':'application/octet-stream'}));a.href=u;a.download=f.filename;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},60000);return Promise.resolve()}})}};</script>
 </head>
 <body>
-<div class="tba"><a href="/sound">← Tech Booth Apps</a><span>Your setups and files stay on this computer. Not made by Behringer or Midas. <a href="/contact">Tell me if something’s wrong</a></span></div>
+<div class="tba"><a href="/sound">← Tech Booth Apps</a><span>Your setups and files stay on your device. Not made by Behringer or Midas. <a href="/contact">Tell me if something’s wrong</a></span></div>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0F1216;--ink:#E8EAED;--mut:#9AA3AE;--line:#262C35;--card:#161A20;--stage:#1F252D;--go:#F2A93B;--goi:#1B1204;--ok:#45CC88;--bad:#F08A8D;--pgm:#C92A2F;--pvw:#2FB774;
@@ -618,7 +618,7 @@ function plugView(){const m=board();if(!m)return'<div class="card" id="plug"><h2
  return`<div class="card" id="plug"><h2>What’s plugged in?</h2>${S.mixers.length>1?`<div class="row">${S.mixers.map(b=>`<button data-ob="${b.id}" aria-pressed="${b==m}">${esc(full(b))}</button>`).join('')}</div>`:''}<div class="row">${[['in','Inputs',nI],['send','Ears and sends',nS],['out','Outputs',nO]].map(([k,t,c])=>`<button data-sec="${k}" aria-pressed="${sec==k}">${t} (${c})</button>`).join('')}</div>${sec=='in'?inTiles(m):sec=='send'?sendTiles(m):outTiles(m)}</div>`}
 const outSheet=m=>{const o=Object.entries(S.outs[m.id]||{}).filter(e=>useName(e[1]));return o.length?`<h3>Outputs on the back of ${esc(full(m))}</h3><table><tr><th>Plug</th><th>Use it for</th></tr>${o.map(([n,v])=>`<tr><td>OUT ${n}</td><td>${esc(useName(v))}</td></tr>`).join('')}</table>`:''};
 const V=[
-P=>`<h2>Drag in what you’ve got</h2><p>Drag a board or a snake up to the stage, or just tap it. Drop a snake right on a board to plug it into that board.</p>
+P=>`<h2>Drag in what you’ve got</h2><p>Drag a board or a snake up to the stage, or just tap it. Drop a snake right on a board to plug it into that board. <b class="tapmore">More boards will be added.</b></p>
 <div class="below"><h3>Any brand</h3><div class="tray"><button draggable="true" data-add="split">${splitArt}Mic splitter<small>Sends every mic to two snakes</small></button></div>${['Behringer','Midas'].map(b=>`<h3>${b} boards</h3><div class="tray">${Object.keys(MIX).filter(k=>(MIX[k].b||'Behringer')==b).map(k=>`<button draggable="true" data-add="${k}">${pic(k)}${b} ${MIX[k].t}<small>${k=='wing'?'Also the Compact':k=='rack'?'No faders, bolts in a rack':k=='m32'?'Also the M32 and M32R':'Full size, Compact, Producer, Rack'}</small></button>`).join('')}</div>`).join('')}
 ${['Behringer','Midas'].map(b=>`<h3>${b} snakes</h3><div class="tray">${Object.keys(MODELS).filter(k=>MODELS[k].b==b).map(k=>`<button draggable="true" data-add="${k}">${pic(k)}${k}<small>${MODELS[k].i} mics${MODELS[k].pro?', ask Midas first':''}</small></button>`).join('')}</div>`).join('')}</div>
 ${plugView()}

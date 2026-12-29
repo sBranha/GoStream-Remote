@@ -26,11 +26,11 @@ head=f'''<!doctype html>
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Easy Patch. See where every cable goes">
 <meta name="twitter:card" content="summary_large_image"><!--/og-->
-<style>body{{margin:0}}.tba{{display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:space-between;padding:10px 16px;background:#161A20;color:#9AA3AE;font:14px/1.5 Inter,"Segoe UI",Arial,sans-serif}}.tba a{{color:#E8EAED;font-weight:600}}@media print{{.tba{{display:none}}}}</style>
+<style>body{{margin:0}}@media(min-width:1240px){{.tapmore{{display:none}}}}.tba{{display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:space-between;padding:10px 16px;background:#161A20;color:#9AA3AE;font:14px/1.5 Inter,"Segoe UI",Arial,sans-serif}}.tba a{{color:#E8EAED;font-weight:600}}@media print{{.tba{{display:none}}}}</style>
 <script>window.claude={{use:function(n){{return Promise.resolve(n!='downloads'?null:{{save:function(f){{var a=document.createElement('a'),u=URL.createObjectURL(new Blob([f.data],{{type:/html$/.test(f.filename)?'text/html':'application/octet-stream'}}));a.href=u;a.download=f.filename;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){{URL.revokeObjectURL(u)}},60000);return Promise.resolve()}}}})}}}};</script>
 </head>
 <body>
-<div class="tba"><a href="/sound">← Tech Booth Apps</a><span>Your setups and files stay on this computer. Not made by Behringer or Midas. <a href="/contact">Tell me if something’s wrong</a></span></div>
+<div class="tba"><a href="/sound">← Tech Booth Apps</a><span>Your setups and files stay on your device. Not made by Behringer or Midas. <a href="/contact">Tell me if something’s wrong</a></span></div>
 '''
 tail='''
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
