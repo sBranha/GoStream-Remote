@@ -328,9 +328,10 @@ const DEMOS={'One WING, one snake':()=>mk([['wing','Main WING']],[['S32','Stage 
 'WING Rack for in-ears':()=>{const s=mk([['wing','Main WING'],['rack','In-ear Rack']],[['S32','Stage snake']],[[0,1]]);s.mon.forEach(m=>m.board='m1');s.outs={};s.mixers.forEach(m=>usual(s,m));return s},
 'Midas M32 with a DL32':()=>mk([['m32','Main M32']],[['DL32','Stage snake']],[[0]]),
 'X32 with an S16':()=>mk([['x32','Youth X32']],[['S16','Stage snake']],[[0]])};
+const blank=()=>({step:0,demo:false,mixers:[],snakes:[],rows:[],boss:[],splitter:false,pBoard:null,opt:{eq:true,color:true,group:true},mon:[],good:{}});
 let S,files={},hot=null,msg='',sc=null;
 try{const o=JSON.parse(localStorage.snakeSetup);if(o&&o.mixers&&o.rows)S=o}catch(e){}
-S=window.claude?.hot?.data?.S||S||DEMOS['Two boards, one snake']();
+S=window.claude?.hot?.data?.S||(S?.demo&&!S.chose?null:S)||blank();
 // drop boards this version doesn't know (setups saved with an analog board)
 const known=s=>{s.mixers=s.mixers.filter(m=>MIX[m.type]);const ok=new Set(s.mixers.map(m=>m.id));s.snakes.forEach(x=>x.links=x.links.filter(i=>ok.has(i)));if(!ok.has(s.pBoard))s.pBoard=s.mixers[0]?.id||null;s.mon=(s.mon||[]).filter(m=>ok.has(m.board));return s};
 const fill=()=>{known(S);S.opt=S.opt||{eq:true,color:true,group:true};S.mon=S.mon||[];S.good=S.good||{};S.outs=S.outs||{}};fill();
@@ -339,7 +340,6 @@ const save=()=>{try{localStorage.snakeSetup=JSON.stringify(S)}catch(e){}touch()}
 let SETS={},store=null,ready=false,setMsg='',del=false,timer=0,busy=false,last='';
 const lsGet=(k,d)=>{try{return JSON.parse(localStorage[k])||d}catch(e){return d}},lsSet=(k,v)=>{try{localStorage[k]=JSON.stringify(v);return true}catch(e){return false}};
 const body=()=>{const{good,step,setId,dirty,updated,demo,setName,...x}=S;return JSON.parse(JSON.stringify(x))};
-const blank=()=>({step:0,demo:false,mixers:[],snakes:[],rows:[],boss:[],splitter:false,pBoard:null,opt:{eq:true,color:true,group:true},mon:[],good:{}});
 const say2=t=>{setMsg=t;const e=$('#setmsg');if(e)e.textContent=t};
 function touch(){if(!S.setId)return;const g=lsGet('snakeGood',{});if(Object.keys(S.good||{}).length){g[S.setId]=S.good;lsSet('snakeGood',g)}
  const b=JSON.stringify([S.setName,body()]);if(b==last)return;last=b;S.dirty=true;say2('Saving…');clearTimeout(timer);timer=setTimeout(push,900)}
@@ -835,7 +835,7 @@ let held=false;document.addEventListener('pointerdown',()=>held=true,true);for(c
 const later=()=>held?document.addEventListener('pointerup',()=>setTimeout(draw,60),{once:true}):setTimeout(draw);
 const upd=fn=>{fn();msg='';draw()};
 $('#pick').innerHTML='<option value="">Pick one</option>'+Object.keys(DEMOS).map(k=>`<option>${k}</option>`).join('');
-$('#pick').onchange=e=>{if(!e.target.value)return;const k=e.target.value;e.target.value='';leave().then(()=>show(DEMOS[k]()))};
+$('#pick').onchange=e=>{if(!e.target.value)return;const k=e.target.value;e.target.value='';leave().then(()=>show({...DEMOS[k](),chose:1}))};
 $('#own').onclick=()=>{const L=Object.entries(SETS).sort((a,b)=>b[1].updated-a[1].updated)[0],old=lsGet('snakeMine',null);if(old&&!old.setId){try{localStorage.removeItem('snakeMine')}catch(e){}return show({...blank(),...old,demo:false,step:0})}if(L)return openSet(L[0]);show(blank())};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.step!=null){upd(()=>S.step=+d.step);$('#nav').scrollIntoView({block:'start'})}
