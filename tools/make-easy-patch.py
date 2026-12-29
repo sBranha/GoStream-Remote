@@ -30,7 +30,7 @@ head=f'''<!doctype html>
 <script>window.claude={{use:function(n){{return Promise.resolve(n!='downloads'?null:{{save:function(f){{var a=document.createElement('a'),u=URL.createObjectURL(new Blob([f.data],{{type:/html$/.test(f.filename)?'text/html':'application/octet-stream'}}));a.href=u;a.download=f.filename;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){{URL.revokeObjectURL(u)}},60000);return Promise.resolve()}}}})}}}};</script>
 </head>
 <body>
-<div class="tba"><a href="/sound">← Tech Booth Apps</a><span>Your setups and files stay on your device. Not made by Behringer or Midas. <a href="/contact">Tell me if something’s wrong</a></span></div>
+<div class="tba"><a href="/sound">← Tech Booth Apps</a><span>Your setups and files stay on your device. Not made by Music Tribe. <a href="/contact">Tell me if something’s wrong</a></span></div>
 '''
 tail='''
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
