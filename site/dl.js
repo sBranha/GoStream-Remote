@@ -116,6 +116,16 @@
     }).catch(function () {});
   }
 
+  // Slide Remote and Service Check: their own releases in the GoStream-Remote repo, tagged <app>-v<version>
+  [['sr', 'slide-remote'], ['sc', 'service-check']].forEach(function (a) {
+    var ver = document.getElementById('ver-' + a[0]); if (!ver) return; var pre = a[1] + '-v', mine = os && document.getElementById(a[0] + '-' + os); if (mine) mine.classList.add('mine');
+    fetch('https://api.github.com/repos/sBranha/GoStream-Remote/releases?per_page=100').then(function (r) { return r.ok ? r.json() : []; }).then(function (l) {
+      var rel = l.filter(function (x) { return (x.tag_name || '').indexOf(pre) === 0 && !x.draft && !x.prerelease; })[0]; if (!rel) return;
+      [['win', /Setup-.*\.exe$/], ['mac', /Mac-Apple-Silicon-.*\.zip$/], ['maci', /Mac-Intel-.*\.zip$/], ['apk', /\.apk$/]].forEach(function (q) { var f = rel.assets.find(function (x) { return q[1].test(x.name); }), e = document.getElementById(a[0] + '-' + q[0]); if (f && e) e.href = own(f.browser_download_url); });
+      ver.textContent = 'Version ' + rel.tag_name.slice(pre.length); var n = document.getElementById('news-' + a[0]); if (n && rel.body) { n.querySelector('div').innerHTML = md(rel.body); n.hidden = false; }
+    }).catch(function () {});
+  });
+
   // CapturePace: releases in the Software-Updates repo, tagged capturepace-v<version>
   if (document.getElementById('ver-cp') || document.getElementById('ver-cpb')) {
     var cpMine = os && document.getElementById('cp-' + os); if (cpMine) cpMine.classList.add('mine');

@@ -1,0 +1,20 @@
+{
+ "version": "0.2.0",
+ "files": {
+  "win": {
+   "at": "Slide-Remote-Setup-0.2.0.exe",
+   "ext": ".exe",
+   "sha256": "dd6565726140df163e808f9dfd263dbebfe17f90c1b14533715b6d21b721a495"
+  },
+  "mac": {
+   "at": "Slide-Remote-Mac-Apple-Silicon-0.2.0.zip",
+   "ext": ".zip",
+   "sha256": "a3296048f5580387f8bb17c152188cb8794816048b13b68755e9ffe9ef9cdd4b"
+  },
+  "intel": {
+   "at": "Slide-Remote-Mac-Intel-0.2.0.zip",
+   "ext": ".zip",
+   "sha256": "7e6106d6111422eb3dfd13cb6938da62a5c8ee0f0632228baa50519ebdc7d754"
+  }
+ }
+}

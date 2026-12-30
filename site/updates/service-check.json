@@ -1,0 +1,20 @@
+{
+ "version": "1.2.0",
+ "files": {
+  "win": {
+   "at": "Service-Check-Setup-1.2.0.exe",
+   "ext": ".exe",
+   "sha256": "923e3ef0591a673dbcacbd7c6881fca09e3e22780de59307254d029754977192"
+  },
+  "mac": {
+   "at": "Service-Check-Mac-Apple-Silicon-1.2.0.zip",
+   "ext": ".zip",
+   "sha256": "525351412b5d5e07fcdec89e033f309fdfde6ddad467f95379a3b79f6c49ec14"
+  },
+  "intel": {
+   "at": "Service-Check-Mac-Intel-1.2.0.zip",
+   "ext": ".zip",
+   "sha256": "4f1d231662a852daf14dbf01dd8601ba52d2ebc24f5898059a4f1881d56c7077"
+  }
+ }
+}
