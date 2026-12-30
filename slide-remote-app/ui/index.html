@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#0F1216"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Slide Remote">
+<title>Slide Remote</title><link rel="manifest" href="app.webmanifest"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="stylesheet" href="style.css"></head>
+<body>
+<div id="app" hidden>
+  <aside id="side">
+    <div id="screens" role="group" aria-label="Which ProPresenter" hidden></div>
+    <button id="pick" class="pick" aria-haspopup="dialog"><small>Service</small><b id="pickname">Loading…</b><i aria-hidden="true"></i></button>
+    <nav id="items" aria-label="What's in this service"></nav>
+    <div class="sidefoot"><button id="find">Find a song</button><button id="gear">Settings</button><button id="lock" hidden>Lock</button></div>
+  </aside>
+  <main>
+    <header>
+      <button id="menu" class="onlysmall" aria-label="Show the service list"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+      <div class="ttl"><small id="which" hidden></small><h1 id="title"></h1></div>
+      <div class="view" role="group" aria-label="Slide size"><button data-size="s" aria-label="Small slides">S</button><button data-size="m" aria-label="Medium slides">M</button><button data-size="l" aria-label="Large slides">L</button></div>
+    </header>
+    <p id="bad" role="alert" hidden></p>
+    <div id="slides" tabindex="-1"></div>
+    <footer>
+      <button id="prev" class="big">Back</button>
+      <div class="now"><button id="live"><small id="nowsay">Nothing is up</small><b id="nowtext"></b><span id="nexttext"></span></button></div>
+      <button id="next" class="big go">Next</button>
+      <div class="clears"><button id="cwords">Clear words</button><button id="call">Clear all</button></div>
+    </footer>
+  </main>
+  <div id="shade" hidden></div>
+</div>
+<div id="gate" hidden></div>
+<dialog id="box"></dialog>
+<div id="note" role="status"></div>
+<script src="app.js"></script></body></html>

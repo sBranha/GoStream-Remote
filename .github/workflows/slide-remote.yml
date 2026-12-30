@@ -1,0 +1,154 @@
+name: Slide Remote
+# Builds, scans and tests everything, then puts it on a release tagged slide-remote-v<version>. Never marked "latest":
+# that one belongs to GoStream Remote. To release: change the version in slide-remote-app/main.go and NOTES.md.
+on:
+  push:
+    branches: [main, 'try/slide-remote']
+    paths: ["slide-remote-app/**", ".github/workflows/slide-remote.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: slide-remote
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: slide-remote-app
+    shell: bash
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.24", cache: false }
+      - name: Build
+        run: |
+          V=$(sed -n 's/^const version = "\(.*\)"/\1/p' main.go); echo "V=$V" >> $GITHUB_ENV
+          sed -i "s/0\.1\.0/$V/g" winres.json; go run github.com/tc-hib/go-winres@v0.3.3 make --in winres.json --arch amd64
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui" -o Slide-Remote.exe .
+          I="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"; [ -f "$I" ] || choco install innosetup -y --no-progress | tail -3
+          MSYS2_ARG_CONV_EXCL='*' "$I" /Q "/DV=$V" installer.iss; ls -l *.exe
+      - name: Scan with Microsoft Defender
+        shell: powershell
+        run: |
+          $mp = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName; if (-not $mp) { $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" }
+          $ErrorActionPreference = 'Continue'; & $mp -SignatureUpdate | Select-Object -Last 1
+          $bad = 0; foreach ($f in Get-ChildItem Slide-Remote*.exe) { $o = & $mp -Scan -ScanType 3 -File $f.FullName -DisableRemediation; "SCAN $($f.Name): exit $LASTEXITCODE - $(($o | Select-Object -Last 1) -join ' ')"; if ($LASTEXITCODE) { $bad = 1 } }
+          exit $bad
+      - run: npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1.49.1 && npx playwright install chromium
+      - run: node test/test.js ./Slide-Remote.exe
+      - name: Install it, open it, take it off
+        shell: powershell
+        run: |
+          $bad = 0; function Ok($n, $v) { if ($v) { "PASS $n" } else { "FAIL $n"; $script:bad++ } }; function Up { try { (Invoke-WebRequest http://127.0.0.1:8755/who -UseBasicParsing -TimeoutSec 2).Content -like 'slide-remote*' } catch { $false } }
+          $env:SLIDE_REMOTE_QUIET = '1'; $s = (Get-Item Slide-Remote-Setup-*.exe).FullName; $exe = "$env:LOCALAPPDATA\Programs\Slide Remote\Slide Remote.exe"
+          Start-Process $s '/VERYSILENT' -Wait; Ok 'installs' (Test-Path $exe); Ok 'desktop icon' (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Slide Remote.lnk")
+          Start-Process $exe; Start-Sleep 5; Ok 'opens' (Up); Start-Process $exe; Start-Sleep 3; Ok 'a second double-click uses the one already open' (@(Get-Process 'Slide Remote').Count -eq 1)
+          Start-Process $s '/VERYSILENT' -Wait; Ok 'installs over itself while running' ((Test-Path $exe) -and -not (Up)); Start-Process $exe; Start-Sleep 5; Ok 'opens again' (Up)
+          Start-Process "$env:LOCALAPPDATA\Programs\Slide Remote\unins000.exe" '/VERYSILENT' -Wait; Start-Sleep 3; Ok 'comes off clean' (-not (Test-Path $exe) -and -not (Up)); exit $bad
+      - name: It updates itself
+        run: |
+          mkdir new && cp installer.iss icon.ico new/; sed 's/^const version = .*/const version = "9.9.9"/' main.go > m && cp main.go keep && cp m main.go
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui" -o new/Slide-Remote.exe .; cp keep main.go; rm m keep
+          (cd new && MSYS2_ARG_CONV_EXCL='*' "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" /Q "/DV=9.9.9" installer.iss)
+          E="$LOCALAPPDATA/Programs/Slide Remote/Slide Remote.exe"; export SLIDE_REMOTE_QUIET=1
+          for how in "" auto; do MSYS2_ARG_CONV_EXCL='*' ./Slide-Remote-Setup-*.exe /VERYSILENT; sleep 4; node test/update.js "$E" new/Slide-Remote-Setup-9.9.9.exe 9.9.9 $how; sleep 2; done
+          "$LOCALAPPDATA/Programs/Slide Remote/unins000.exe" //VERYSILENT; rm -rf new
+      - name: Hand over the files
+        if: success()
+        run: mkdir ../out && cp Slide-Remote-Setup-*.exe ../out/ && ls -l ../out
+      - uses: actions/upload-artifact@v4
+        with: { name: slide-remote-windows, path: out/*, retention-days: 3 }
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.24", cache: false }
+      - name: Build
+        run: |
+          V=$(sed -n 's/^const version = "\(.*\)"/\1/p' main.go); mkdir i.iconset; for n in 16 32 128 256 512; do sips -z $n $n ui/icon.png --out i.iconset/icon_${n}x$n.png >/dev/null; done; iconutil -c icns i.iconset -o icon.icns
+          for a in arm64 amd64; do
+            d="$a/Slide Remote.app/Contents"; mkdir -p "$d/MacOS" "$d/Resources"; cp icon.icns "$d/Resources/"
+            CGO_ENABLED=0 GOARCH=$a go build -trimpath -ldflags "-s -w" -o "$d/MacOS/Slide Remote" .
+            printf '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.techboothapps.slideremote</string><key>CFBundleName</key><string>Slide Remote</string><key>CFBundleExecutable</key><string>Slide Remote</string><key>CFBundleIconFile</key><string>icon</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>%s</string><key>CFBundleVersion</key><string>%s</string><key>LSMinimumSystemVersion</key><string>11.0</string><key>LSUIElement</key><true/><key>NSHumanReadableCopyright</key><string>Built by Steven Branham, techboothapps.com</string><key>NSLocalNetworkUsageDescription</key><string>Slide Remote talks to ProPresenter and to the iPads on your network.</string></dict></plist>' $V $V > "$d/Info.plist"; plutil -lint "$d/Info.plist"
+            codesign --force -s - "$a/Slide Remote.app"; codesign --verify --strict "$a/Slide Remote.app"
+            n=$([ $a = arm64 ] && echo Apple-Silicon || echo Intel); (cd $a && ditto -c -k --keepParent "Slide Remote.app" "../Slide-Remote-Mac-$n-$V.zip"); done; ls -l *.zip
+      - run: npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1.49.1 && npx playwright install chromium
+      - run: node test/test.js "arm64/Slide Remote.app/Contents/MacOS/Slide Remote"
+      - name: Open it like a person would
+        run: |
+          open "arm64/Slide Remote.app"; sleep 6; curl -sf http://127.0.0.1:8755/who | grep slide-remote && echo "PASS opens"; open "arm64/Slide Remote.app"; sleep 3; [ $(pgrep -f 'Slide Remote --serve' | wc -l) -eq 1 ] && echo "PASS only one runs"
+          softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1; pkill -f 'Slide Remote --serve'; sleep 1; "amd64/Slide Remote.app/Contents/MacOS/Slide Remote" --serve & sleep 6; curl -sf http://127.0.0.1:8755/who | grep slide-remote && echo "PASS the Intel one runs"
+      - name: It updates itself
+        run: |
+          pkill -f 'Slide Remote --serve' || true; mkdir -p new; ditto "arm64/Slide Remote.app" "new/Slide Remote.app"; cp main.go keep; sed -i '' 's/^const version = .*/const version = "9.9.9"/' main.go
+          CGO_ENABLED=0 GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o "new/Slide Remote.app/Contents/MacOS/Slide Remote" .; cp keep main.go; rm keep; codesign --force -s - "new/Slide Remote.app"; (cd new && ditto -c -k --keepParent "Slide Remote.app" new.zip)
+          for how in "" auto; do rm -rf "/Applications/Slide Remote.app"; ditto "arm64/Slide Remote.app" "/Applications/Slide Remote.app"; node test/update.js "/Applications/Slide Remote.app/Contents/MacOS/Slide Remote" new/new.zip 9.9.9 $how; pkill -f 'Slide Remote --serve' || true; sleep 2; done
+          ls -A /Applications | grep -c '^.update-' | grep -qx 0 && echo "PASS nothing left behind"; rm -rf new
+      - name: Hand over the files
+        if: success()
+        run: mkdir ../out && cp Slide-Remote-Mac-*.zip ../out/ && ls -l ../out
+      - uses: actions/upload-artifact@v4
+        with: { name: slide-remote-mac, path: out/*, retention-days: 3 }
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.7" }
+      - name: Build
+        env: { KEYSTORE_B64: "${{ secrets.ANDROID_KEYSTORE_B64 }}", ANDROID_KEYSTORE_PASSWORD: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" }
+        run: |
+          O=android/app/build/outputs/apk/release/app-release.apk; V=$(sed -n 's/^const version = "\(.*\)"/\1/p' main.go)
+          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"; export ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore; else echo "no signing key"; [ "$GITHUB_REF" != refs/heads/main ] || exit 1; fi
+          SLIDE_REMOTE_TEST_PRO=10.0.2.2:1025 gradle -q -p android assembleRelease --no-daemon && cp $O test.apk
+          gradle -q -p android assembleRelease --no-daemon && cp $O Slide-Remote-Android-$V.apk; ls -l *.apk
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Room for the pretend phone
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/lib/android/sdk/ndk /usr/share/swift; df -h /
+      - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 14
+        with:
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader -noaudio -no-boot-anim -camera-back none -no-snapshot
+          api-level: 34
+          disk-size: 3000M
+          target: google_apis
+          cores: 2
+          ram-size: 3072M
+          arch: x86_64
+          profile: pixel_6
+          working-directory: slide-remote-app
+          script: bash -o pipefail -c 'timeout -k 5 420 node test/android.js test.apk 2>&1 | tee phone-log.txt'
+      - name: Hand over the files
+        if: success()
+        run: mkdir ../out && cp Slide-Remote-Android-*.apk ../out/ && ls -l ../out
+      - uses: actions/upload-artifact@v4
+        with: { name: slide-remote-android, path: out/*, retention-days: 3 }
+      - name: Pictures
+        if: always()
+        run: mkdir ../pics; touch phone-none; cp phone-* ../pics/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: slide-remote-pictures, path: pics/*, retention-days: 3 }
+  release:
+    needs: [windows, mac, android]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    defaults: { run: { working-directory: . } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "slide-remote-*", merge-multiple: true, path: files }
+      - run: |
+          V=$(sed -n 's/^const version = "\(.*\)"/\1/p' slide-remote-app/main.go); TAG=slide-remote-v$V; ls -l files; cd files; sha256sum *.exe *.zip *.apk 2>/dev/null; cd ..
+          gh release view "$TAG" >/dev/null 2>&1 && { echo "$TAG is already out"; exit 0; }
+          gh release create "$TAG" --latest=false --target "$GITHUB_SHA" --title "Slide Remote $V" --notes-file slide-remote-app/NOTES.md $(ls files/*.exe files/*.zip files/*.apk 2>/dev/null)

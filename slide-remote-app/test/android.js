@@ -1,0 +1,16 @@
+// The phone app on a real Android system: does it load by itself, and does a tap get to ProPresenter? node test/android.js <apk>
+const { execFileSync: x, spawn } = require('child_process'), fs = require('fs'); let bad = 0;
+const adb = (...a) => x('adb', a, { encoding: 'utf8', maxBuffer: 3e7, timeout: 25000 }), wait = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (n, v) => { if (!v) bad++; console.log((v ? 'PASS ' : 'FAIL ') + n); };
+const pic = (n) => fs.writeFileSync(n, x('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 3e7 })), log = () => { try { return fs.readFileSync('fake-log.txt', 'utf8'); } catch (e) { return ''; } };
+function find(re) { let t = ''; try { adb('shell', 'uiautomator', 'dump', '/sdcard/w.xml'); t = adb('shell', 'cat', '/sdcard/w.xml'); } catch (e) { return null; } for (const m of t.matchAll(/<node [^>]*>/g)) { const g = (k) => (new RegExp(' ' + k + '="([^"]*)"').exec(m[0]) || [])[1] || ''; if (re.test(g('text')) || re.test(g('content-desc'))) { const b = /\[(\d+),(\d+)\]\[(\d+),(\d+)\]/.exec(g('bounds')); if (b && +b[4] > +b[2]) return [(+b[1] + +b[3]) >> 1, (+b[2] + +b[4]) >> 1]; } } return null; }
+const until = async (f, n = 40) => { for (let i = 0; i < n; i++) { const v = await f(); if (v) return v; await wait(1000); } return null; };
+(async () => {
+  const f = spawn('node', [__dirname + '/fake-pro.js', '1025'], { stdio: 'inherit' }); adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1'); await wait(15000); adb('install', '-r', process.argv[2]); adb('shell', 'am', 'start', '-W', '-n', 'com.techboothapps.slideremote/.MainActivity');
+  const tap = async (n, re) => { const at = await until(() => find(re), 8); if (!at) { ok('finds ' + n, false); return false; } adb('shell', 'input', 'tap', ...at.map(String)); await wait(1200); return true; };
+  ok('reads the services by itself', await until(() => /v1\/playlists/.test(log()) && /thumbnail/.test(log())));
+  await wait(2500); pic('phone-1.png'); await tap('the menu button', /Show the service list/); pic('phone-2.png'); await tap('a song', /^River Song$|^Morning Song/); await tap('a slide', /slide 2:/); await wait(1500);
+  ok('a tap sends the slide', /presentation\/[^/]+\/1\/trigger/.test(log())); pic('phone-3.png'); await tap('Next', /^Next$/); ok('Next', await until(() => /v1\/trigger\/next/.test(log()), 5)); await tap('Clear words', /^Clear words$/); ok('Clear words', await until(() => /clear\/layer\/slide/.test(log()), 5));
+  await tap('the menu button', /Show the service list/); await tap('Settings', /^Settings$/); ok('Settings asks for an Admin PIN', !!(await until(() => find(/Make an Admin PIN/), 8))); pic('phone-4.png');
+  ok('the app never froze or crashed', !/(ANR in|FATAL EXCEPTION[\s\S]{0,200}Process:) com\.techboothapps/.test(adb('logcat', '-d', '-s', 'ActivityManager:E', 'AndroidRuntime:E')));
+  ok('still running', /slideremote/.test(adb('shell', 'dumpsys', 'activity', 'activities'))); if (bad) { console.log(log().split('\n').slice(-15).join('\n')); console.log(adb('logcat', '-d', '-s', 'chromium:*', 'AndroidRuntime:*').slice(-3000)); } f.kill(); console.log(bad ? bad + ' failed' : 'all good'); process.exit(bad ? 1 : 0);
+})().catch((e) => { console.log('FAIL ' + e.stack); process.exit(1); });

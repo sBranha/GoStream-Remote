@@ -1,0 +1,102 @@
+name: Service Check
+# Builds, scans and tests both, then puts them on a release tagged service-check-v<version>. Never marked "latest":
+# that one belongs to GoStream Remote. To release: change the version (see service-check-app/README.md) and NOTES.md.
+on:
+  push:
+    branches: [main, 'try/service-check']
+    paths: ["service-check-app/**", ".github/workflows/service-check.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: service-check
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: service-check-app
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          $n = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+          & "$n\csc.exe" /nologo /codepage:65001 /target:winexe /optimize /out:Service-Check.exe /win32icon:icon.ico /win32manifest:app.manifest /resource:icon.ico,icon.ico /r:"$n\WPF\PresentationFramework.dll" /r:"$n\WPF\PresentationCore.dll" /r:"$n\WPF\WindowsBase.dll" /r:"$n\WPF\UIAutomationTypes.dll" /r:System.Xaml.dll /r:System.Web.Extensions.dll /r:System.Core.dll Core.cs Updater.cs App.cs
+          if ($LASTEXITCODE) { exit 1 }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"; if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Select-Object -Last 3 }
+          & $iscc /Q installer.iss; if ($LASTEXITCODE) { exit 1 }
+          # the same thing called 9.9.9, for the test of it updating itself
+          mkdir new | Out-Null; (Get-Content App.cs -Raw -Encoding UTF8).Replace('"1.2.0"', '"9.9.9"').Replace('"1.2.0.0"', '"9.9.9.0"') | Set-Content new\App.cs -Encoding UTF8; (Get-Content installer.iss -Raw).Replace('1.2.0', '9.9.9').Replace('"icon.ico"', '"..\icon.ico"').Replace('=icon.ico', '=..\icon.ico') | Set-Content new\installer.iss
+          & "$n\csc.exe" /nologo /codepage:65001 /target:winexe /optimize /out:new\Service-Check.exe /win32icon:icon.ico /win32manifest:app.manifest /resource:icon.ico,icon.ico /r:"$n\WPF\PresentationFramework.dll" /r:"$n\WPF\PresentationCore.dll" /r:"$n\WPF\WindowsBase.dll" /r:"$n\WPF\UIAutomationTypes.dll" /r:System.Xaml.dll /r:System.Web.Extensions.dll /r:System.Core.dll Core.cs Updater.cs new\App.cs
+          & $iscc /Q new\installer.iss; if ($LASTEXITCODE) { exit 1 }
+      - name: Scan with Microsoft Defender
+        run: |
+          $mp = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName; if (-not $mp) { $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" }
+          $ErrorActionPreference = 'Continue'; & $mp -SignatureUpdate | Select-Object -Last 2 | % { "SCAN update: $_" }
+          $eicar = Join-Path $env:TEMP 'eicar.txt'; Set-Content $eicar ('X5O!P%@AP[4\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*') -NoNewline -Encoding ascii
+          & $mp -Scan -ScanType 3 -File $eicar -DisableRemediation | Out-Null; "SCAN harmless test virus (should be 2): $LASTEXITCODE"
+          $bad = 0; foreach ($f in Get-ChildItem Service-Check*.exe) { $o = & $mp -Scan -ScanType 3 -File $f.FullName -DisableRemediation; "SCAN $($f.Name): exit $LASTEXITCODE - $(($o | Select-Object -Last 3) -join ' ')"; if ($LASTEXITCODE) { $bad = 1 } }
+          exit $bad
+      - name: Test on real windows
+        run: ./test.ps1 -Exe ./Service-Check.exe -Setup (Get-Item ./Service-Check-Setup-*.exe).FullName
+      - name: Hand over the files
+        if: always()
+        shell: bash
+        run: |
+          mkdir ../out && cp Service-Check-Setup-*.exe shot-*.png ../out/; ls -l ../out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: service-check-windows, path: out/*, retention-days: 3 }
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: service-check-app/mac
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.24", cache: false }
+      - name: Build
+        run: |
+          V=$(sed -n 's/^const version = "\(.*\)"/\1/p' main.go); grep -q "Version = \"$V\"" ../App.cs || { echo "Windows and Mac have different versions"; exit 1; }
+          mkdir i.iconset; for n in 16 32 128 256 512; do sips -z $n $n ui/icon.png --out i.iconset/icon_${n}x$n.png >/dev/null; done; iconutil -c icns i.iconset -o icon.icns
+          app() { d="$2/Service Check.app/Contents"; mkdir -p "$d/MacOS" "$d/Resources"; cp icon.icns "$d/Resources/"; CGO_ENABLED=0 GOARCH=$1 go build -trimpath -ldflags "-s -w" -o "$d/MacOS/Service Check" .
+            printf '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.techboothapps.servicecheck</string><key>CFBundleName</key><string>Service Check</string><key>CFBundleExecutable</key><string>Service Check</string><key>CFBundleIconFile</key><string>icon</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>%s</string><key>CFBundleVersion</key><string>%s</string><key>LSMinimumSystemVersion</key><string>11.0</string><key>LSUIElement</key><true/><key>NSHumanReadableCopyright</key><string>Built by Steven Branham, techboothapps.com</string><key>NSLocalNetworkUsageDescription</key><string>Service Check asks the boards, cameras and ProPresenter if they are on.</string></dict></plist>' $3 $3 > "$d/Info.plist"; plutil -lint "$d/Info.plist"; codesign --force -s - "$2/Service Check.app"; codesign --verify --strict "$2/Service Check.app"; (cd $2 && ditto -c -k --keepParent "Service Check.app" "../Service-Check-Mac-$4-$3.zip"); }
+          app arm64 arm64 $V Apple-Silicon; app amd64 amd64 $V Intel; cp main.go keep; sed -i '' 's/^const version = .*/const version = "9.9.9"/' main.go; app arm64 new 9.9.9 New; cp keep main.go; rm keep; ls -l *.zip
+      - run: npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1.49.1 && npx playwright install chromium
+      - run: mkdir pics && node test/test.js "arm64/Service Check.app/Contents/MacOS/Service Check" pics
+      - name: Open it, and let it update itself
+        run: |
+          U=http://127.0.0.1:8757; ver() { curl -sf -XPOST -H 'X-Service-Check: 1' -d '{"op":"home"}' $U/api | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'; }; ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; exit 1; fi; }
+          X="/Applications/Service Check.app"; ditto "arm64/Service Check.app" "$X"; V=$(sed -n 's/^const version = "\(.*\)"/\1/p' main.go); export SERVICE_CHECK_DIR=$PWD/set
+          open "$X"; sleep 6; ok "opens" '[ "$(ver)" = "$V" ]'; open "$X"; sleep 3; ok "only one runs" '[ $(pgrep -f "Service Check --serve" | wc -l) -eq 1 ]'; pkill -f 'Service Check --serve'; sleep 1
+          export SERVICE_CHECK_FEED=http://127.0.0.1:8091/; Z=$PWD/Service-Check-Mac-New-9.9.9.zip; E="$X/Contents/MacOS/Service Check"
+          node ../feed.js 8091 "$Z" 9.9.9 damaged & F=$!; sleep 2; "$E" --serve & sleep 5; curl -s -XPOST $U/bye; sleep 9; ok "a damaged update is thrown away" '! defaults read "$X/Contents/Info" CFBundleShortVersionString | grep -q 9.9.9'; kill $F
+          node ../feed.js 8091 "$Z" 9.9.9 & F=$!; sleep 2; "$E" --serve & sleep 5; ok "keeps running while it gets the update" '[ "$(ver)" = "$V" ]'; curl -s -XPOST $U/bye; sleep 10; ok "updates itself when it is closed" 'defaults read "$X/Contents/Info" CFBundleShortVersionString | grep -q 9.9.9'; ok "and stays closed" '! pgrep -f "Service Check --serve"'
+          "$E" --serve & sleep 3; ok "the new one opens" '[ "$(ver)" = 9.9.9 ]'; pkill -f 'Service Check --serve'; kill $F; ok "nothing left behind" '! ls -A /Applications | grep -q "^.update-"'
+          softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1; unset SERVICE_CHECK_FEED; "amd64/Service Check.app/Contents/MacOS/Service Check" --serve & sleep 6; ok "the Intel one runs" '[ "$(ver)" = "$V" ]'; pkill -f 'Service Check --serve'; rm -f *-New-*.zip
+      - name: Hand over the files
+        if: success()
+        run: |
+          mkdir ../../out && cp Service-Check-Mac-*.zip pics/*.png ../../out/; ls -l ../../out
+      - uses: actions/upload-artifact@v4
+        with: { name: service-check-mac, path: out/*, retention-days: 3 }
+  release:
+    needs: [build, mac]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    defaults: { run: { working-directory: . } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "service-check-*", merge-multiple: true, path: files }
+      - run: |
+          V=$(sed -n 's/^const version = "\(.*\)"/\1/p' service-check-app/mac/main.go); TAG=service-check-v$V; ls -l files; cd files; sha256sum *.exe *.zip *.apk 2>/dev/null; cd ..
+          gh release view "$TAG" >/dev/null 2>&1 && { echo "$TAG is already out"; exit 0; }
+          gh release create "$TAG" --latest=false --target "$GITHUB_SHA" --title "Service Check $V" --notes-file service-check-app/NOTES.md $(ls files/*.exe files/*.zip files/*.apk 2>/dev/null)

@@ -1,0 +1,110 @@
+//go:build !windows
+
+package main
+
+import (
+	"errors"
+	"fmt"
+	"html"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+)
+
+func itoa(n int) string  { return strconv.Itoa(n) }
+func detach(c *exec.Cmd) { c.SysProcAttr = &syscall.SysProcAttr{Setsid: true} }
+func tell(m string) {
+	fmt.Fprintln(os.Stderr, m)
+	if runtime.GOOS == "darwin" {
+		exec.Command("osascript", "-e", "display alert \"Slide Remote\" message "+strconv.Quote(m)).Run()
+	}
+}
+func openWindow(u string) {
+	if runtime.GOOS != "darwin" {
+		return
+	}
+	if _, err := os.Stat("/Applications/Google Chrome.app"); err == nil {
+		if exec.Command("open", "-na", "Google Chrome", "--args", "--app="+u).Run() == nil {
+			return
+		}
+	}
+	exec.Command("open", u).Run()
+}
+
+// apply puts the new app where this one is, then starts it. If anything goes wrong the old one stays.
+func apply(file string) error {
+	me, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if me, err = filepath.EvalSymlinks(me); err != nil {
+		return err
+	}
+	if runtime.GOOS != "darwin" { // only for the tests
+		if err := os.Rename(file, me); err != nil {
+			return err
+		}
+		return again(`sleep 1; exec "$0" "$@"`, append([]string{me}, os.Args[1:]...)...)
+	}
+	app := filepath.Dir(filepath.Dir(filepath.Dir(me)))
+	if !strings.HasSuffix(app, ".app") || strings.Contains(app, "/AppTranslocation/") {
+		return errors.New("Drag " + strings.TrimSuffix(filepath.Base(app), ".app") + " into the Applications folder and open it from there. Then it can update itself.")
+	}
+	tmp, err := os.MkdirTemp(filepath.Dir(app), ".update-") // same disk, so the swap is quick
+	if err != nil {
+		return errors.New("This Mac account isn't allowed to change that folder. Download the new one from techboothapps.com.")
+	}
+	defer os.RemoveAll(tmp)
+	if exec.Command("/usr/bin/ditto", "-x", "-k", file, tmp).Run() != nil {
+		return errors.New("The update wouldn't open.")
+	}
+	fresh := filepath.Join(tmp, filepath.Base(app))
+	if exec.Command("/usr/bin/codesign", "--verify", "--strict", fresh).Run() != nil {
+		return errors.New("The update looks damaged, so it was left alone.")
+	}
+	old := filepath.Join(tmp, "old.app")
+	if err := os.Rename(app, old); err != nil {
+		return errors.New("This Mac account isn't allowed to change that app. Download the new one from techboothapps.com.")
+	}
+	if err := os.Rename(fresh, app); err != nil {
+		os.Rename(old, app)
+		return err
+	}
+	return again(`sleep 1; exec "$0" "$@"`, append([]string{filepath.Join(app, "Contents", "MacOS", filepath.Base(me))}, os.Args[1:]...)...)
+}
+func again(how string, args ...string) error {
+	c := exec.Command("/bin/sh", append([]string{"-c", how}, args...)...)
+	detach(c)
+	if err := c.Start(); err != nil {
+		return err
+	}
+	go func() { time.Sleep(300 * time.Millisecond); os.Exit(0) }()
+	return nil
+}
+func setStartup(on bool) error {
+	if runtime.GOOS != "darwin" {
+		return nil
+	}
+	h, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	f := filepath.Join(h, "Library", "LaunchAgents", "com.techboothapps.slideremote.plist")
+	if !on {
+		if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+	me, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	os.MkdirAll(filepath.Dir(f), 0o755)
+	return os.WriteFile(f, []byte(`<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>Label</key><string>com.techboothapps.slideremote</string><key>ProgramArguments</key><array><string>`+html.EscapeString(me)+`</string><string>--serve</string></array><key>RunAtLoad</key><true/></dict></plist>`), 0o644)
+}
