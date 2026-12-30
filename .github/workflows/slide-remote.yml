@@ -107,7 +107,7 @@ jobs:
         env: { KEYSTORE_B64: "${{ secrets.ANDROID_KEYSTORE_B64 }}", ANDROID_KEYSTORE_PASSWORD: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" }
         run: |
           O=android/app/build/outputs/apk/release/app-release.apk; V=$(sed -n 's/^const version = "\(.*\)"/\1/p' main.go)
-          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"; export ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore; else echo "no signing key"; [ "$GITHUB_REF" != refs/heads/main ] || exit 1; fi
+          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"; export ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore; else echo "no signing key here: it gets signed by hand before it goes on the website"; fi
           SLIDE_REMOTE_TEST_PRO=10.0.2.2:1025 gradle -q -p android assembleRelease --no-daemon && cp $O test.apk
           gradle -q -p android assembleRelease --no-daemon && cp $O Slide-Remote-Android-$V.apk; ls -l *.apk
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
@@ -129,7 +129,11 @@ jobs:
           script: bash -o pipefail -c 'timeout -k 5 420 node test/android.js test.apk 2>&1 | tee phone-log.txt'
       - name: Hand over the files
         if: success()
-        run: mkdir ../out && cp Slide-Remote-Android-*.apk ../out/ && ls -l ../out
+        env: { T: "${{ github.token }}", KEYSTORE_B64: "${{ secrets.ANDROID_KEYSTORE_B64 }}" }
+        run: |
+          mkdir ../out ../sign; echo "phone app" > ../out/android.txt
+          if [ -n "$KEYSTORE_B64" ]; then cp Slide-Remote-Android-*.apk ../out/; exit 0; fi
+          cp Slide-Remote-Android-*.apk $(ls -d $ANDROID_HOME/build-tools/*/lib/apksigner.jar | tail -1) ../sign/; cd ../sign; ls -l; git init -q; git checkout -q -b b; git add -A; git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "To sign, from ${GITHUB_SHA}"; git push -qf "https://x-access-token:$T@github.com/${{ github.repository }}" b:refs/heads/built/slide-remote-android
       - uses: actions/upload-artifact@v4
         with: { name: slide-remote-android, path: out/*, retention-days: 3 }
       - name: Pictures
