@@ -8,4 +8,5 @@ Runs ProPresenter from a computer, an iPad or a phone. Free, from https://techbo
 - `test/`: a pretend ProPresenter and the tests. `go build -o slide-remote . && node test/test.js ./slide-remote`
 
 It starts blank. Addresses are only typed in Settings, behind the Admin PIN, and stay on that computer.
+
 To release: change the version in `main.go` and the notes in `NOTES.md`. Not made or supported by Renewed Vision.
