@@ -46,7 +46,7 @@
 <div class="bl">
   <p id="wait">Loading…</p>
   <form class="login" id="login" hidden>
-    <label>Password<input type="password" id="pw" autocomplete="current-password" autocapitalize="none" required></label>
+    <label>Password<input type="text" id="pw" name="k" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" style="-webkit-text-security:disc" required></label>
     <div><button class="btn primary" type="submit">Sign in</button></div>
   </form>
   <div id="app" hidden>
@@ -59,9 +59,10 @@
     </form>
     <div id="lists"></div>
   </div>
-  <div class="foot" id="foot" hidden><button class="btn" id="out" type="button">Sign out</button></div>
+  <div class="foot" id="foot" hidden><button class="btn" id="out" type="button">Lock it</button> <span style="color:var(--muted);font-size:15px;margin-left:10px">It locks by itself when you close it, or after 10 minutes away.</span></div>
   <p class="formmsg err" id="msg" role="status"></p>
 </div></div></section>
+<script src="/booth-lock.js"></script>
 <script>
 (function () {
   var $ = function (i) { return document.getElementById(i); }, items = [], pages = [], open = null, queue = Promise.resolve(), waiting = 0, editing = null;
@@ -134,7 +135,7 @@
   $('login').onsubmit = function (e) {
     e.preventDefault(); say(''); var b = this.querySelector('button'); b.disabled = true;
     api({ op: 'login', password: $('pw').value }).then(function (d) {
-      if (d.items) { $('pw').value = ''; items = d.items; pages = d.pages || []; home(); }
+      if (d.items) { boothLock.on(); $('pw').value = ''; items = d.items; pages = d.pages || []; home(); }
       else say(d.status === 401 ? 'That\'s not the password.' : d.status === 429 ? 'Too many tries. Wait 15 minutes.' : 'Something went wrong. Try again in a minute.');
     }).catch(function () { say('Couldn\'t reach the site. Check the internet.'); }).then(function () { b.disabled = false; });
   };
@@ -143,9 +144,10 @@
     $('text').value = ''; $('text').focus();
     var g = $('group').value.replace(/\s+/g, ' ').trim() || 'To do'; change({ op: 'add', text: t, group: g }).then(function (ok) { if (!ok) { if (!$('text').value) $('text').value = t; } else if (open !== g) go(g); });
   };
-  $('out').onclick = function () { api({ op: 'logout' }).then(function () { items = []; pages = []; $('lists').textContent = $('tiles').textContent = ''; show('login'); }).catch(function () { say('Couldn\'t sign out. Check the internet.'); }); };
+  $('out').onclick = function () { api({ op: 'logout' }).then(function () { boothLock.off(); items = []; pages = []; $('lists').textContent = $('tiles').textContent = ''; show('login'); }).catch(function () { say('Couldn\'t sign out. Check the internet.'); }); };
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('foot').hidden && !waiting && !editing) reload(); });
-  api().then(function (d) { if (d.items) { items = d.items; pages = d.pages || []; home(); } else { show('login'); if (d.status !== 401) say('Something went wrong. Try again in a minute.'); } })
+  // a new tab always asks, even if somebody was just signed in on this computer
+  (boothLock.mine ? api() : api({ op: 'logout' }).then(function () { return { status: 401 }; })).then(function (d) { if (d.items) { items = d.items; pages = d.pages || []; home(); } else { show('login'); if (d.status !== 401) say('Something went wrong. Try again in a minute.'); } })
     .catch(function () { show('login'); say('Couldn\'t reach the site. Check the internet.'); });
 })();
 </script>

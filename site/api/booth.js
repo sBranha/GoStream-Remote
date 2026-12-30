@@ -4,7 +4,7 @@
 // The list is stored encrypted. Every save is a new file, because overwriting one can serve an old copy for a minute.
 const { put, list, del } = require('@vercel/blob');
 const crypto = require('crypto');
-const PRE = 'booth/', DAYS = 90, KEEP = 5, MAX_ITEMS = 500, MAX_TEXT = 500, MAX_GROUP = 60;
+const PRE = 'booth/', AWAY = 10 * 6e4 /* it locks itself this long after the page is left */, KEEP = 5, MAX_ITEMS = 500, MAX_TEXT = 500, MAX_GROUP = 60;
 const fails = new Map();
 
 const key = () => Buffer.from(process.env.BOOTH_KEY, 'hex');
@@ -23,8 +23,10 @@ function unseal(s) {
 }
 function signedIn(req) {
   const m = /(?:^|;\s*)booth=(\d{10,16})\.([A-Za-z0-9_-]{43})(?:;|$)/.exec(req.headers.cookie || '');
-  return !!m && +m[1] > Date.now() && same(Buffer.from(m[2], 'base64url'), sign(m[1]));
+  return !!m && +m[1] > Date.now() && +m[1] < Date.now() + AWAY + 6e4 && same(Buffer.from(m[2], 'base64url'), sign(m[1]));
 }
+// Gone when the browser closes, and good for only a few minutes at a time. Every visit starts the few minutes over.
+function letIn(res) { const t = String(Date.now() + AWAY); res.setHeader('Set-Cookie', `booth=${t}.${sign(t).toString('base64url')}; Path=/api/booth; HttpOnly; Secure; SameSite=Strict`); }
 // Pages that aren't public yet (booth/[page].js serves them)
 // Each bundle has its own key, so one can be replaced without the others. One that won't open is skipped.
 const BUNDLES = [['PREVIEW_KEY', () => require('./_preview.js')], ['PREVIEW_KEY_3', () => require('./_preview3.js')], ['PREVIEW_KEY_4', () => require('./_preview4.js')], ['PREVIEW_KEY_5', () => require('./_preview5.js')], ['PREVIEW_KEY_5', () => require('./_preview6.js')]];
@@ -76,12 +78,11 @@ function apply(items, b) {   // returns the new list, or null if the request mak
 }
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Robots-Tag', 'noindex'); res.setHeader('X-Content-Type-Options', 'nosniff');
-  const cookie = (v, age) => res.setHeader('Set-Cookie', `booth=${v}; Path=/api/booth; Max-Age=${age}; HttpOnly; Secure; SameSite=Strict`);
   try {
     if (!process.env.BOOTH_KEY || !process.env.BOOTH_PASS) return res.status(503).json({ error: 'not set up' });
     if (req.method === 'GET') {
       if (!signedIn(req)) return res.status(401).json({ error: 'sign in' });
-      return res.status(200).json({ items: (await load()).items, pages: pages() });
+      letIn(res); return res.status(200).json({ items: (await load()).items, pages: pages() });
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'no' });
     if (!/^application\/json/i.test(req.headers['content-type'] || '')) return res.status(415).json({ error: 'no' });
@@ -98,16 +99,17 @@ module.exports = async (req, res) => {
         f.push(now); fails.set(ip, f); return res.status(401).json({ error: 'wrong' });
       }
       fails.delete(ip);
-      const t = String(now + DAYS * 864e5); cookie(t + '.' + sign(t).toString('base64url'), DAYS * 86400);
+      letIn(res);
       return res.status(200).json({ items: (await load()).items, pages: pages() });
     }
-    if (b.op === 'logout') { cookie('', 0); return res.status(200).json({ ok: true }); }
+    if (b.op === 'logout') { res.setHeader('Set-Cookie', 'booth=; Path=/api/booth; Max-Age=0; HttpOnly; Secure; SameSite=Strict'); return res.status(200).json({ ok: true }); }
     if (!signedIn(req)) return res.status(401).json({ error: 'sign in' });
+    letIn(res); if (b.op === 'stay') return res.status(200).json({ ok: true });
     const cur = await load(), next = apply(cur.items, b);
     if (!next) return res.status(400).json({ error: 'bad', items: cur.items });
     await save(next, cur.all);
     return res.status(200).json({ items: next });
   } catch (e) { console.error(e); return res.status(500).json({ error: 'server' }); }
 };
-module.exports.signedIn = signedIn;
+module.exports.signedIn = signedIn; module.exports.letIn = letIn;
 module.exports.preview = preview;
