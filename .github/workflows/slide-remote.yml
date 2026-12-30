@@ -140,7 +140,6 @@ jobs:
         with: { name: slide-remote-pictures, path: pics/*, retention-days: 3 }
   release:
     needs: [windows, mac, android]
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
     defaults: { run: { working-directory: . } }
@@ -150,5 +149,8 @@ jobs:
         with: { pattern: "slide-remote-*", merge-multiple: true, path: files }
       - run: |
           V=$(sed -n 's/^const version = "\(.*\)"/\1/p' slide-remote-app/main.go); TAG=slide-remote-v$V; ls -l files; cd files; sha256sum *.exe *.zip *.apk 2>/dev/null; cd ..
+          # the same tested files on a branch of their own, for checking them and for the website's pictures
+          cd files && git init -q && git checkout -q -b b && git add -A && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Built from ${GITHUB_SHA}" && git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO" b:refs/heads/built/slide-remote && rm -rf .git && cd ..
+          [ "$GITHUB_REF" = refs/heads/main ] || exit 0
           gh release view "$TAG" >/dev/null 2>&1 && { echo "$TAG is already out"; exit 0; }
           gh release create "$TAG" --latest=false --target "$GITHUB_SHA" --title "Slide Remote $V" --notes-file slide-remote-app/NOTES.md $(ls files/*.exe files/*.zip files/*.apk 2>/dev/null)

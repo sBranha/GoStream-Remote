@@ -88,7 +88,6 @@ jobs:
         with: { name: service-check-mac, path: out/*, retention-days: 3 }
   release:
     needs: [build, mac]
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
     defaults: { run: { working-directory: . } }
@@ -98,5 +97,8 @@ jobs:
         with: { pattern: "service-check-*", merge-multiple: true, path: files }
       - run: |
           V=$(sed -n 's/^const version = "\(.*\)"/\1/p' service-check-app/mac/main.go); TAG=service-check-v$V; ls -l files; cd files; sha256sum *.exe *.zip *.apk 2>/dev/null; cd ..
+          # the same tested files on a branch of their own, for checking them and for the website's pictures
+          cd files && git init -q && git checkout -q -b b && git add -A && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Built from ${GITHUB_SHA}" && git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO" b:refs/heads/built/service-check && rm -rf .git && cd ..
+          [ "$GITHUB_REF" = refs/heads/main ] || exit 0
           gh release view "$TAG" >/dev/null 2>&1 && { echo "$TAG is already out"; exit 0; }
           gh release create "$TAG" --latest=false --target "$GITHUB_SHA" --title "Service Check $V" --notes-file service-check-app/NOTES.md $(ls files/*.exe files/*.zip files/*.apk 2>/dev/null)
