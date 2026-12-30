@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.14
+- **On Mac again.** 1.9.13 never got its Mac download, so Macs stayed on 1.9.12. This one has everything from 1.9.13 for Windows, Mac, Android and Stream Deck.
+- **Cleaner sample text** on one of the lower-third templates in Graphics.
+
 ## 1.9.13
 - **Fixed: ProPresenter lyrics said "Can't reach the ProPresenter computer" when it was connected.** That happened when no slide was live yet, like right after ProPresenter is opened. It now says it's connected, with no words on the live slide.
 - **Better at getting back to a slow or restarted ProPresenter.** It waits longer for an answer, starts a new connection when the old one goes dead, and says which problem it is.
@@ -139,7 +143,7 @@
 
 ## 1.8.12 (test build, Windows only)
 - **Fixed:** the Edit cameras list was rebuilt every time the screen refreshed (many times a second), so it jumped while you used it and a click could land on "Remove Camera 1". It is now only rebuilt when something in it changes, and keeps its scroll place.
-- **Removing a camera asks first** ("Remove the camera "Camera 1" (192.168.70.173)?"). Removed cameras are kept, with their settings and presets, under **Recently removed** at the bottom of Edit cameras, with **Put back**.
+- **Removing a camera asks first**. Removed cameras are kept, with their settings and presets, under **Recently removed** at the bottom of Edit cameras, with **Put back**.
 - Deleting a saved lower-third page or a saved Multi Source layout now asks first too, and is written to the same removed log (last 30).
 
 ## 1.8.11 (test build, Windows only)

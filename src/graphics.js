@@ -125,7 +125,7 @@ function defaults(kind) {
   const S = L.style;
   switch (kind) {
     case 'lower':
-      Object.assign(L, { x: 96, y: 800, w: 1100, h: 160, anim: 'slide-left', autoHide: 6, layout: 'classic', text: { line1: 'Pastor John Smith', line2: 'Lead pastor' } });
+      Object.assign(L, { x: 96, y: 800, w: 1100, h: 160, anim: 'slide-left', autoHide: 6, layout: 'classic', text: { line1: 'Pastor Alex Smith', line2: 'Lead pastor' } });
       break;
     case 'text':
       Object.assign(L, { x: 96, y: 96, w: 900, h: 120, text: { line1: 'Welcome', line2: '' } });

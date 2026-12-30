@@ -482,7 +482,7 @@ test('1.8.5: a new graphics setup is see-through; a saved green setting is kept'
 test('1.8.21: a missing linked file can be forgotten; graphics using it keep everything else', async () => {
   const d = tmp();
   const g = createGraphics({ file: path.join(d, 'g.json'), dir: path.join(d, 'img'), linkEvery: 80 });
-  const fp = path.join(d, 'Compassion City Church-854x480-avc1-opus.mp4');
+  const fp = path.join(d, 'Sunday Service-854x480-avc1-opus.mp4');
   fs.writeFileSync(fp, PNG);
   const id = g.addLink(fp).id;
   const L = g.command({ op: 'add', kind: 'image', patch: { image: id, name: 'Intro' } });

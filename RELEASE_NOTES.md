@@ -1,4 +1,9 @@
-GoStream Remote 1.9.13
+GoStream Remote 1.9.14
+
+**What's new in 1.9.14**
+
+- **On Mac again.** 1.9.13 never got its Mac download, so Macs stayed on 1.9.12. This one has everything from 1.9.13 for Windows, Mac, Android and Stream Deck.
+- **Cleaner sample text** on one of the lower-third templates in Graphics.
 
 **What's new in 1.9.13**
 
