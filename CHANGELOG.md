@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.15
+- **Fixed: a Mac could say GoStream Remote "is damaged and can't be opened" after downloading it.** The Mac app is signed properly now. A Mac will still ask the first time: open System Settings, then Privacy & Security, and click Open Anyway.
+
 ## 1.9.14
 - **On Mac again.** 1.9.13 never got its Mac download, so Macs stayed on 1.9.12. This one has everything from 1.9.13 for Windows, Mac, Android and Stream Deck.
 - **Cleaner sample text** on one of the lower-third templates in Graphics.

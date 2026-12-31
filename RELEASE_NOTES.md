@@ -1,4 +1,8 @@
-GoStream Remote 1.9.14
+GoStream Remote 1.9.15
+
+**What's new in 1.9.15**
+
+- **Fixed: a Mac could say GoStream Remote "is damaged and can't be opened" after downloading it.** The Mac app is signed properly now. A Mac will still ask the first time: open System Settings, then Privacy & Security, and click Open Anyway.
 
 **What's new in 1.9.14**
 
