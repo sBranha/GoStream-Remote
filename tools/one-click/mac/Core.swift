@@ -62,7 +62,7 @@ enum Core {
             let program = a.bundleIdentifier ?? a.localizedName ?? ""
             for w in ws {
                 AXUIElementSetMessagingTimeout(w, 0.6)
-                let kind = text(w, kAXSubroleAttribute); if kind != kAXStandardWindowSubrole && !(kind == kAXDialogSubrole && ws.count == 1) { continue }
+                let kind = text(w, kAXSubroleAttribute); if kind != kAXStandardWindowSubrole && !(kind == kAXDialogSubrole && (ws.count == 1 || flag(w, kAXMinimizedAttribute))) { continue }   // a minimized one calls itself a dialog
                 guard let r = whereIs(w), r.width > 40, r.height > 40 else { continue }
                 let t = text(w, kAXTitleAttribute).trimmingCharacters(in: .whitespacesAndNewlines), name = t.isEmpty ? (a.localizedName ?? "Window") : t
                 l.append(Win(app: a, pid: a.processIdentifier, ax: w, now: Spot(name: name, program: program, path: a.bundleURL?.path ?? "", via: opener(name, program), x: Double(r.minX), y: Double(r.minY), w: Double(r.width), h: Double(r.height), full: flag(w, "AXFullScreen"))))
