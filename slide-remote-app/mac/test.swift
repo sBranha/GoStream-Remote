@@ -13,6 +13,7 @@ func all(_ e: AXUIElement, _ d: Int = 0) -> [AXUIElement] { return d > 40 ? [] :
 func sh(_ c: String) -> String { let p = Process(), o = Pipe(); p.launchPath = "/bin/sh"; p.arguments = ["-c", c]; p.standardOutput = o; p.launch(); let d = o.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit(); return String(decoding: d, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) }
 var app: NSRunningApplication? { return NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == "com.techboothapps.slideremote" && $0.activationPolicy == .regular } }
 var win: AXUIElement? { guard let a = app else { return nil }; return (raw(AXUIElementCreateApplication(a.processIdentifier), "AXWindows") as? [AXUIElement])?.first { text($0, "AXTitle") == "Slide Remote" } }
+var isFull: Bool? { return win.flatMap { raw($0, "AXFullScreen") as? Bool } }   // the window is gone for a moment on its way in and out
 func tree() -> [AXUIElement] { return win.map { all($0) } ?? [] }
 func button(_ t: String) -> AXUIElement? { return tree().first { text($0, "AXRole") == "AXButton" && said($0).hasPrefix(t) } }
 @discardableResult func press(_ t: String) -> Bool { guard until(8, { button(t) != nil }), let b = button(t) else { return false }; return AXUIElementPerformAction(b, "AXPress" as CFString) == .success }
@@ -27,7 +28,7 @@ let one = tree().first { text($0, "AXRole") == "AXButton" && said($0).contains("
 var o = CGPoint(x: 140, y: 80), z = CGSize(width: 860, height: 600); AXUIElementSetAttributeValue(win!, "AXPosition" as CFString, AXValueCreate(.cgPoint, &o)!); AXUIElementSetAttributeValue(win!, "AXSize" as CFString, AXValueCreate(.cgSize, &z)!); rest(1)
 var z2 = CGSize.zero; AXValueGetValue(raw(win!, "AXSize") as! AXValue, .cgSize, &z2); ok("goes where it’s put", z2 == z, z2)
 _ = sh("screencapture -x /tmp/sr-window.png")
-ok("Full screen", press("Full screen") && until(8) { (raw(win!, "AXFullScreen") as? Bool) == true } && sees("Exit full screen"), dump()); rest(2); press("Exit full screen"); ok("and back", until(8) { (raw(win!, "AXFullScreen") as? Bool) == false }); rest(1.5)
+ok("Full screen", press("Full screen") && until(8) { isFull == true } && sees("Exit full screen"), dump()); rest(2); press("Exit full screen"); ok("and back", until(8) { isFull == false }); rest(1.5)
 // Settings, and a setup file out and back in
 press("Settings"); if until(8, { tree().contains { text($0, "AXSubrole") == "AXSecureTextField" } }) { let f = tree().first { text($0, "AXSubrole") == "AXSecureTextField" }!; AXUIElementSetAttributeValue(f, "AXValue" as CFString, "4321" as CFString); press("OK") }
 ok("Settings opens", sees("Setup file"), dump()); _ = sh("rm -f ~/Downloads/Slide-Remote-setup.json"); press("Save my setup")
@@ -35,5 +36,5 @@ func sheet(_ b: String) -> AXUIElement? { return tree().first { text($0, "AXRole
 let hasSheet = until(12) { sheet("Save") != nil }; ok("asks where to save the setup", hasSheet, dump()); if hasSheet { AXUIElementPerformAction(sheet("Save")!, "AXPress" as CFString); ok("and saves it", until(8) { sh("cat ~/Downloads/Slide-Remote-setup.json 2>/dev/null").contains("slide-remote") }) }
 rest(1); press("Load a setup file"); let hasOpen = until(12) { sheet("Open") != nil }; ok("lets you pick a setup file", hasOpen, dump()); if hasOpen, let c = sheet("Cancel") { AXUIElementPerformAction(c, "AXPress" as CFString) }
 rest(1); press("Done"); rest(0.5); _ = sh("open '\(bundle)'"); rest(2); ok("clicked again: still just the one", NSWorkspace.shared.runningApplications.filter { $0.bundleIdentifier == "com.techboothapps.slideremote" && $0.activationPolicy == .regular }.count == 1)
-AXUIElementPerformAction(raw(win!, "AXCloseButton") as! AXUIElement, "AXPress" as CFString); ok("closing the window closes it", until(8) { app == nil }); rest(1); ok("and the iPads keep working", sh("curl -s http://127.0.0.1:\(port)/who") == "slide-remote")
+_ = until(8) { win != nil }; AXUIElementPerformAction(raw(win!, "AXCloseButton") as! AXUIElement, "AXPress" as CFString); ok("closing the window closes it", until(8) { app == nil }); rest(1); ok("and the iPads keep working", sh("curl -s http://127.0.0.1:\(port)/who") == "slide-remote")
 print(bad == 0 ? "all good" : "\(bad) failed"); exit(bad == 0 ? 0 : 1)
