@@ -52,7 +52,7 @@
         }
       ],
       "icon": "build/icon.png",
-      "identity": "-",
+      "identity": null,
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
       "category": "public.app-category.music",
@@ -63,6 +63,7 @@
     "dmg": {
       "artifactName": "Mix-Tag-${version}-${arch}.dmg",
       "format": "UDBZ"
-    }
+    },
+    "afterPack": "tools/sign-mac.js"
   }
 }
