@@ -1,20 +1,20 @@
 {
- "version": "0.2.5",
+ "version": "0.2.6",
  "files": {
   "win": {
-   "at": "Slide-Remote-Setup-0.2.5.exe",
+   "at": "Slide-Remote-Setup-0.2.6.exe",
    "ext": ".exe",
-   "sha256": "dbfe4879eadd8673ee077d59eb4cb093a4da9b59ee36e765c5508c872cc3836c"
+   "sha256": "ffe483345c278b7ec966e84e80d92bf9f505a7d9281cea0ee8669a7a08900a38"
   },
   "mac": {
-   "at": "Slide-Remote-Mac-Apple-Silicon-0.2.5.zip",
+   "at": "Slide-Remote-Mac-Apple-Silicon-0.2.6.zip",
    "ext": ".zip",
-   "sha256": "7015fcacbc400ddf8a8a8cc65a552d9f07e82e027f43ddb782de8dc333609d37"
+   "sha256": "b3058d9f0fe7c2f44d00fecba04ba87c4b10208f6f6dd4e256bed1475145af6a"
   },
   "intel": {
-   "at": "Slide-Remote-Mac-Intel-0.2.5.zip",
+   "at": "Slide-Remote-Mac-Intel-0.2.6.zip",
    "ext": ".zip",
-   "sha256": "7947c5326e8a1e59dbb25678ab7debed696ce495fe8cbc3ccd0fa5fd9639315c"
+   "sha256": "ee6dc85b0f3fc93634facc197e56b5a407f6fbae6998643b31cdd531a301a3fb"
   }
  }
 }
