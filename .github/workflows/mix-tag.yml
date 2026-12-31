@@ -38,9 +38,9 @@ jobs:
           function Ver { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Mix Tag' -ErrorAction SilentlyContinue).DisplayVersion }
           $mp = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName; if (-not $mp) { $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" }
           $new = (Get-Item Mix-Tag-Setup-*.exe).FullName; & $mp -Scan -ScanType 3 -File $new -DisableRemediation | Select-Object -Last 1; Ok 'Defender finds nothing' ($LASTEXITCODE -eq 0)
-          curl.exe -sSfL -o old.exe https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.34.exe
-          $exe = "$env:LOCALAPPDATA\Programs\Mix Tag\Mix Tag.exe"; Start-Process .\old.exe '/S' -Wait; Ok 'the last version installs' ((Ver) -eq '0.1.34'); Start-Process $exe
-          Ok 'and opens' ((Page) -match 'VER="0\.1\.34"'); $f = "$env:APPDATA\mix-tag\data\settings.json"; if (-not (Test-Path $f)) { $f = (Get-ChildItem $env:APPDATA -Recurse -Filter settings.json | Where-Object FullName -match 'mix' | Select-Object -First 1).FullName }; $f; $code = (Get-Content $f -Raw | ConvertFrom-Json).code
+          curl.exe -sSfL -o old.exe https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.35.exe
+          $exe = "$env:LOCALAPPDATA\Programs\Mix Tag\Mix Tag.exe"; Start-Process .\old.exe '/S' -Wait; Ok 'the last version installs' ((Ver) -eq '0.1.35'); Start-Process $exe
+          Ok 'and opens' ((Page) -match 'VER="0\.1\.35"'); $f = "$env:APPDATA\mix-tag\data\settings.json"; if (-not (Test-Path $f)) { $f = (Get-ChildItem $env:APPDATA -Recurse -Filter settings.json | Where-Object FullName -match 'mix' | Select-Object -First 1).FullName }; $f; $code = (Get-Content $f -Raw | ConvertFrom-Json).code
           $p = Start-Process $new '/S --force-run' -PassThru; if (-not $p.WaitForExit(180000)) { 'installer still running' }; Start-Sleep 5; Ok 'the new one goes over it while it runs' ((Ver) -eq $env:V)
           Ok 'and opens by itself' ((Page) -match ('VER="' + [regex]::Escape($env:V) + '"')); Ok 'with the same settings' ($code -and (Get-Content $f -Raw | ConvertFrom-Json).code -eq $code)
           Start-Process "$env:LOCALAPPDATA\Programs\Mix Tag\Uninstall Mix Tag.exe" '/S' -Wait; Start-Sleep 8; Ok 'comes off clean' (-not (Test-Path $exe) -and -not (Ver)); exit $bad
