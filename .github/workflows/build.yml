@@ -19,6 +19,8 @@ on:
       - 'service-check-app/**'
       - 'mix-tag-app/**'
       - '.github/workflows/service-check.yml'
+      - '.github/workflows/android.yml'
+      - '.github/workflows/one-click-mac.yml'
       - '**.md'
   workflow_dispatch:
 
@@ -40,8 +42,12 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      have: ${{ steps.names.outputs.have }}
     steps:
       - uses: actions/checkout@v4
+      - id: names
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: echo "have=$(gh api "repos/${{ github.repository }}/releases/tags/v$(node -p "require('./package.json').version")" -q '[.assets[].name]|join(" ")' 2>/dev/null | grep -v '"message"' || true)" >> $GITHUB_OUTPUT
       - id: version
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - uses: softprops/action-gh-release@v2
@@ -61,24 +67,34 @@ jobs:
       matrix:
         # Test builds (test/* branches) are Windows only; everything is built for real releases (main)
         include: ${{ fromJSON(github.ref == 'refs/heads/main' && '[{"os":"windows-latest","target":"--win","files":"dist/*.exe"},{"os":"macos-latest","target":"--mac","files":"dist/*.dmg"}]' || '[{"os":"windows-latest","target":"--win","files":"dist/*.exe"}]') }}
-    runs-on: ${{ matrix.os }}
+    # don't wait in line for a Mac or a Windows computer when there's nothing for it to build
+    runs-on: ${{ contains(needs.release.outputs.have, matrix.target == '--win' && '.exe' || '.dmg') && 'ubuntu-latest' || matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install --no-audit --no-fund
-      - run: npx electron-builder ${{ matrix.target }} --publish never
+      # Only what this version is still missing: a phone fix doesn't rebuild the computers' installers
+      - id: have
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: EXT=${{ matrix.target == '--win' && 'exe' || 'dmg' }}; N=$(gh api "repos/${{ github.repository }}/releases/tags/v$(node -p "require('./package.json').version")" -q '.assets[].name' 2>/dev/null | grep -c "\.${EXT}$" || true); echo "yes=$([ "$N" -gt 0 ] && echo 1 || echo 0)" >> $GITHUB_OUTPUT
+      - if: steps.have.outputs.yes != '1'
+        run: npm install --no-audit --no-fund
+      - if: steps.have.outputs.yes != '1'
+        run: npx electron-builder ${{ matrix.target }} --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
-      - uses: actions/upload-artifact@v4
+      - if: steps.have.outputs.yes != '1'
+        uses: actions/upload-artifact@v4
         # extra copy only (installers go on the release); a full artifact store must not stop the release
         continue-on-error: true
         with:
           name: installer-${{ matrix.os }}
           path: ${{ matrix.files }}
           if-no-files-found: error
-      - uses: softprops/action-gh-release@v2
+      - if: steps.have.outputs.yes != '1'
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ needs.release.outputs.version }}
           files: ${{ matrix.files }}
@@ -90,31 +106,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
-      - name: Load signing key (if the secret is set)
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      - name: Take the signed phone apps
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
-            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
-          else
-            echo "::warning::ANDROID_KEYSTORE_B64 secret not set; APK is signed with a temporary debug key."
-          fi
-      - run: gradle -p android assembleRelease --no-daemon --stacktrace
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      - run: |
-          V=$(node -p "require('./package.json').version")
-          mkdir -p apk
-          cp android/app/build/outputs/apk/release/app-release.apk "apk/GoStream-Remote-Android-$V.apk"
-          cp android/switcher/build/outputs/apk/release/switcher-release.apk "apk/GoStream-Switch-Android-$V.apk"
+          V=$(node -p "require('./package.json').version"); J=$(ls -d $ANDROID_HOME/build-tools/*/lib/apksigner.jar | tail -1); mkdir -p apk; cp android/signed/*-Android-$V.apk apk/
+          for f in apk/*.apk; do java -jar "$J" verify --print-certs "$f" | grep -q 964c1f094f7703113e36488302381837f073439ddd0594b17308a0b903962d20 && echo "PASS $f has the permanent signature" || { echo "FAIL $f isn't signed with the permanent key"; exit 1; }; done; [ $(ls apk | wc -l) -eq 2 ]
       - uses: actions/upload-artifact@v4
         # extra copy only (installers go on the release); a full artifact store must not stop the release
         continue-on-error: true
