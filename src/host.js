@@ -20,6 +20,7 @@
  *  Recording Manager (event 'rec'): FTP runs here on the booth computer only; FTP passwords never leave it.
  */
 const http = require('http');
+const { createPinGate } = require('./pin-gate');
 const https = require('https');
 const os = require('os');
 const crypto = require('crypto');
@@ -92,7 +93,6 @@ function createHost(opts) {
   const clients = new Set();
   let camVideo = null; // live camera video readers (Follow a person)
   let persons = null; // the person finder (Follow a person, 1.8.22)
-  const failedPins = new Map();
   let found = [];
   let scanning = false;
   let store = {};
@@ -369,21 +369,11 @@ function createHost(opts) {
     const ip = req.socket.remoteAddress || '';
     return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
   }
+  const pins = createPinGate(opts.getPin);
   function pinOk(req, url) {
-    const pin = opts.getPin ? String(opts.getPin() || '') : '';
-    if (!pin) return true;
     const ip = req.socket.remoteAddress || '';
-    if (ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1') return true; // the booth computer itself
-    const f = failedPins.get(ip);
-    if (f && f.until > Date.now()) return false;
-    const given = String(req.headers['x-pin'] || url.searchParams.get('pin') || '');
-    if (given === pin) {
-      failedPins.delete(ip);
-      return true;
-    }
-    const count = (f ? f.count : 0) + 1;
-    failedPins.set(ip, { count, until: count >= 5 ? Date.now() + 30000 : 0 });
-    return false;
+    if (isLocal(req)) return true; // the booth computer itself
+    return pins.ok(ip, req.headers['x-pin'] || url.searchParams.get('pin'));
   }
 
   function send(res, status, body, type) {
@@ -587,7 +577,7 @@ function createHost(opts) {
       return send(res, 200, simpleState());
     }
     if (req.method === 'GET' && p === '/api/check') {
-      return pinOk(req, url) ? send(res, 200, { ok: true }) : send(res, 401, { error: 'wrong PIN' });
+      return pinOk(req, url) ? send(res, 200, { ok: true }) : send(res, 401, { error: 'wrong PIN', wait: pins.wait(req.socket.remoteAddress || '') });
     }
     if (req.method === 'GET' && p === '/api/events') {
       if (!pinOk(req, url)) return send(res, 401, { error: 'wrong PIN' });
