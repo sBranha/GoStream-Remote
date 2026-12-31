@@ -1,0 +1,2 @@
+- Mac version, for Apple chip and Intel.
+- Plainer wording for everybody.

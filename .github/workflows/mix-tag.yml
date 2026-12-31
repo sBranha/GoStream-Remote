@@ -1,0 +1,82 @@
+name: Mix Tag
+# Builds and tries out the Windows and Mac installers, then leaves them on built/mix-tag. They go out from the Software-Updates page.
+on:
+  push:
+    branches: ['try/mix-tag']
+    paths: ["mix-tag-app/**", ".github/workflows/mix-tag.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: mix-tag
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: mix-tag-app
+    shell: bash
+env:
+  CSC_IDENTITY_AUTO_DISCOVERY: false
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund && node --test --test-force-exit test/*.test.js
+      - name: Build
+        run: |
+          V=$(node -p "require('./package.json').version"); echo "V=$V" >> $GITHUB_ENV; npx electron-builder --win --publish never
+          M="/c/Program Files (x86)/NSIS/makensis.exe"; [ -f "$M" ] || choco install nsis -y --no-progress | tail -2
+          MSYS2_ARG_CONV_EXCL='*' "$M" /V2 "/DVER=$V" "/DAPP=$(cygpath -w "$PWD/dist/win-unpacked")" "/DICO=$(cygpath -w "$PWD/build/icon.ico")" "/DOUT=$(cygpath -w "$PWD/Mix-Tag-Setup-$V.exe")" tools/installer.nsi; ls -l *.exe
+      - name: Scan it, put it over the last one, open it, take it off
+        shell: powershell
+        run: |
+          $bad = 0; function Ok($n, $v) { if ($v) { "PASS $n" } else { "FAIL $n"; $script:bad++ } }
+          function Page { foreach ($i in 1..30) { try { return (Invoke-WebRequest http://127.0.0.1:8740/ -UseBasicParsing -TimeoutSec 3).Content } catch { Start-Sleep 1 } }; '' }
+          function Ver { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Mix Tag' -ErrorAction SilentlyContinue).DisplayVersion }
+          $mp = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName; if (-not $mp) { $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" }
+          $new = (Get-Item Mix-Tag-Setup-*.exe).FullName; & $mp -Scan -ScanType 3 -File $new -DisableRemediation | Select-Object -Last 1; Ok 'Defender finds nothing' ($LASTEXITCODE -eq 0)
+          curl.exe -sSfL -o old.exe https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/windows/Mix-Tag-Setup-0.1.34.exe
+          $exe = "$env:LOCALAPPDATA\Programs\Mix Tag\Mix Tag.exe"; Start-Process .\old.exe '/S' -Wait; Ok 'the last version installs' ((Ver) -eq '0.1.34'); Start-Process $exe
+          Ok 'and opens' ((Page) -match 'VER="0\.1\.34"'); $f = "$env:APPDATA\mix-tag\data\settings.json"; if (-not (Test-Path $f)) { $f = (Get-ChildItem $env:APPDATA -Recurse -Filter settings.json | Where-Object FullName -match 'mix' | Select-Object -First 1).FullName }; $f; $code = (Get-Content $f -Raw | ConvertFrom-Json).code
+          Start-Process $new '/S --force-run' -Wait; Start-Sleep 3; Ok 'the new one goes over it while it runs' ((Ver) -eq $env:V)
+          Ok 'and opens by itself' ((Page) -match ('VER="' + [regex]::Escape($env:V) + '"')); Ok 'with the same settings' ($code -and (Get-Content $f -Raw | ConvertFrom-Json).code -eq $code)
+          Start-Process "$env:LOCALAPPDATA\Programs\Mix Tag\Uninstall Mix Tag.exe" '/S' -Wait; Start-Sleep 8; Ok 'comes off clean' (-not (Test-Path $exe) -and -not (Ver)); exit $bad
+      - uses: actions/upload-artifact@v4
+        with: { name: mix-tag-windows, path: mix-tag-app/Mix-Tag-Setup-*.exe, retention-days: 3 }
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund && node --test --test-force-exit test/*.test.js
+      - run: npx electron-builder --mac --publish never; ls -l dist/*.dmg
+      - name: Open it like a person would
+        run: |
+          V=$(node -p "require('./package.json').version"); ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; exit 1; fi; }; page() { for i in $(seq 1 30); do curl -sf http://127.0.0.1:8740/ && return; sleep 1; done; }
+          softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1 || true
+          for a in arm64 x64; do
+            hdiutil attach -nobrowse -readonly -mountpoint /tmp/mt dist/Mix-Tag-$V-$a.dmg >/dev/null; rm -rf "/Applications/Mix Tag.app"; ditto "/tmp/mt/Mix Tag.app" "/Applications/Mix Tag.app"; ls /tmp/mt; hdiutil detach /tmp/mt >/dev/null
+            X="/Applications/Mix Tag.app"; ok "$a signature is whole" 'codesign --verify --deep --strict "$X"'; lipo -archs "$X/Contents/MacOS/Mix Tag"
+            open "$X"; page > p.html; ok "$a opens" 'grep -q "VER=\"$V\"" p.html'; sleep 2; screencapture -x ../mac-$a.png || true
+            open "$X"; sleep 3; ok "$a opening it twice is fine" '[ $(pgrep -x "Mix Tag" | wc -l) -eq 1 ]'
+            osascript -e 'tell application "Mix Tag" to quit' || pkill -x "Mix Tag"; sleep 4; ok "$a quits" '! pgrep -x "Mix Tag"'
+          done; cat "$HOME/Library/Application Support/mix-tag/errors.txt" 2>/dev/null || cat "$HOME/Library/Application Support/Mix Tag/errors.txt" 2>/dev/null || echo "no errors written"
+      - uses: actions/upload-artifact@v4
+        with: { name: mix-tag-mac, path: "mix-tag-app/dist/*.dmg", retention-days: 3 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures-mac, path: "mac-*.png", retention-days: 3 }
+  hand-over:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: . } }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true, path: files }
+      - run: cd files && ls -l && sha256sum * && git init -q && git checkout -q -b b && git add -A && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Built from ${GITHUB_SHA}" && git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO" b:refs/heads/built/mix-tag
