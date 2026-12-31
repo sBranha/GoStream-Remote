@@ -24,6 +24,7 @@ func tell(m string) {
 		exec.Command("osascript", "-e", "display alert \"Slide Remote\" message "+strconv.Quote(m)).Run()
 	}
 }
+func taskbar() (o [2]float64) { return } // only Windows has one that gets in the way
 func openWindow(u string) {
 	if runtime.GOOS != "darwin" {
 		return

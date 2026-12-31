@@ -395,10 +395,19 @@ document.addEventListener('visibilitychange', () => {
   if (me.lock && key && away && Date.now() - away > 7500) return lockUp(); if (on) look();
 });
 
+// The taskbar on Windows: while it shows, everything stops at the top of it. When it hides, the page fills the screen again.
+let barOn = false;
+function barAt(b) {
+  const s = window.screen, other = s.availLeft !== 0 || s.availTop !== 0, part = (b || [])[other ? 1 : 0] || 0, top = other ? s.availTop : 0, end = top + s.height;
+  const over = part ? Math.min(end, document.fullscreenElement ? end : window.screenY + window.outerHeight) - (end - s.height * part) : 0, zoom = window.outerWidth / window.innerWidth;
+  document.documentElement.style.setProperty('--bar', (over > 12 ? Math.ceil(over / (zoom > 1.1 || zoom < 0.9 ? zoom : 1)) : 0) + 'px');
+}
+async function watchBar() { if (barOn || A || !me.here || !/Windows/.test(navigator.userAgent)) return; barOn = true; for (;;) { if (!document.hidden) try { barAt((await api({ op: 'bar' })).bar); } catch (e) {} await new Promise((r) => setTimeout(r, 300)); } }
+
 async function begin() {
   size(keep.get('size', 'm'));
   try { me = await api({ op: 'hello' }); } catch (e) { me = { in: true }; }
-  if (!me.in) return gate(); $('lock').hidden = !me.lock;
+  watchBar(); if (!me.in) return gate(); $('lock').hidden = !me.lock;
   $('app').hidden = false; screens(me.screens); await look();
   if (S.ok) await loadLists().catch(trouble); if (!S.ok) { S.list = null; $('pickname').textContent = 'Not connected'; if (me.screens && me.screens.length) showEmpty('Trying again in a moment.'); else { $('pickname').textContent = 'Not set up yet'; $('slides').innerHTML = '<div class="empty"><h2>Welcome to Slide Remote</h2><p>Tell it where your ProPresenter is. It needs the address and port from ProPresenter’s settings, under Network.</p><button class="main" id="hello">Set it up</button></div>'; } }
   loop();

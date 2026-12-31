@@ -48,6 +48,15 @@ jobs:
           Start-Process $exe; Start-Sleep 5; Ok 'opens' (Up); Start-Process $exe; Start-Sleep 3; Ok 'a second double-click uses the one already open' (@(Get-Process 'Slide Remote').Count -eq 1)
           Start-Process $s '/VERYSILENT' -Wait; Ok 'installs over itself while running' ((Test-Path $exe) -and -not (Up)); Start-Process $exe; Start-Sleep 5; Ok 'opens again' (Up)
           Start-Process "$env:LOCALAPPDATA\Programs\Slide Remote\unins000.exe" '/VERYSILENT' -Wait; Start-Sleep 3; Ok 'comes off clean' (-not (Test-Path $exe) -and -not (Up)); exit $bad
+      - name: It sees the real taskbar come and go
+        shell: powershell
+        run: |
+          $env:SLIDE_REMOTE_QUIET = '1'; $env:SLIDE_REMOTE_DIR = "$env:RUNNER_TEMP\bar"; $p = Start-Process (Get-Item Slide-Remote.exe).FullName '--serve','--port=8757' -PassThru; Start-Sleep 5
+          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Tray { [StructLayout(LayoutKind.Sequential)] public struct D { public int cb; public IntPtr h; public uint m; public uint e; public int l, t, r, b; public IntPtr p; } [DllImport("shell32.dll")] public static extern UIntPtr SHAppBarMessage(uint m, ref D d); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string n); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); public static void Hide(bool on) { var d = new D(); d.cb = Marshal.SizeOf(d); d.h = FindWindow("Shell_TrayWnd", null); d.p = (IntPtr)(on ? 1 : 2); SHAppBarMessage(10, ref d); } }'
+          function Bar { $r = Invoke-RestMethod http://127.0.0.1:8757/api -Method Post -Headers @{ 'X-Slide-Remote' = '1' } -Body '{"op":"bar"}'; [double]$r.bar[0] }
+          [Tray]::SetCursorPos(300, 200) | Out-Null; $bad = 0; $a = Bar; "showing: $a"; [Tray]::Hide($true); Start-Sleep 4; $b = Bar; "hidden: $b"; [Tray]::Hide($false); Start-Sleep 4; $c = Bar; "back: $c"
+          if ($a -gt 0.02 -and $a -lt 0.15) { 'PASS sees the taskbar' } else { 'FAIL sees the taskbar'; $bad = 1 }; if ($b -eq 0) { 'PASS knows when it hides' } else { 'FAIL knows when it hides'; $bad = 1 }; if ($c -eq $a) { 'PASS and when it comes back' } else { 'FAIL and when it comes back'; $bad = 1 }
+          Stop-Process $p; exit $bad
       - name: It updates itself
         run: |
           mkdir new && cp installer.iss icon.ico new/; sed 's/^const version = .*/const version = "9.9.9"/' main.go > m && cp main.go keep && cp m main.go

@@ -474,6 +474,13 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 		}
 		out(w, 200, map[string]any{"screens": l, "ok": true, "in": s.signedIn(r), "here": here, "admin": cur.Admin.set(), "pin": cur.Pin.set(), "lock": here && cur.Lock, "version": version})
 		return
+	case "bar": // is the taskbar on top of this window's bottom edge?
+		var bar [2]float64
+		if here {
+			bar = taskbar()
+		}
+		out(w, 200, map[string]any{"ok": true, "bar": bar})
+		return
 	case "lockup": // this window is done
 		if here {
 			s.mu.Lock()

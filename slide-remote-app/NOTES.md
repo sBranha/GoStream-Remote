@@ -1,3 +1,2 @@
-- **Full screen:** a new button at the top. It covers the taskbar, so nothing sits on top of Back and Next.
-- **Clear slide:** that's the new name for Clear words, the same as in ProPresenter. It takes the words off and leaves the background playing.
-- **Clear media:** new. It takes down the video or picture and leaves the words up.
+- **The taskbar doesn't cover anything up now.** While it shows, everything stops at the top of it. When it hides, Slide Remote fills the screen again.
+- New in 0.2.1: a Full screen button, Clear slide (the new name for Clear words) and Clear media.
