@@ -1,4 +1,8 @@
-GoStream Remote 1.9.17
+GoStream Remote 1.9.18
+
+**What's new in 1.9.18**
+
+- **Updates on a Mac are quicker.** The new version is copied while you keep working, so Restart and update only has to switch over. On a slow Mac, the old one could come back if you opened it too soon.
 
 **What's new in 1.9.17**
 
