@@ -50,7 +50,7 @@ Section
     Sleep 700
   ${Loop}
   SetOutPath "$INSTDIR"
-  File /r "${APP}/*"
+  File /r "${APP}\*.*"
   WriteUninstaller "$INSTDIR\Uninstall Mix Tag.exe"
   CreateShortcut "$SMPROGRAMS\Mix Tag.lnk" "$INSTDIR\Mix Tag.exe"
   CreateShortcut "$DESKTOP\Mix Tag.lnk" "$INSTDIR\Mix Tag.exe"
