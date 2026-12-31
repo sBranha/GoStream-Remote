@@ -71,7 +71,7 @@
       "permanent": false
     },
     {
-      "source": "/get/:app(hog-remote|wing-easy-mode)/:os/:file",
+      "source": "/get/:app(hog-remote|wing-easy-mode|mix-tag)/:os/:file",
       "destination": "https://raw.githubusercontent.com/sBranha/Software-Updates/main/:app/:os/:file",
       "permanent": false
     },
