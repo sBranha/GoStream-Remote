@@ -17,14 +17,14 @@ func tree() -> [AXUIElement] { return win.map { all($0) } ?? [] }
 func button(_ t: String) -> AXUIElement? { return tree().first { text($0, "AXRole") == "AXButton" && said($0).hasPrefix(t) } }
 @discardableResult func press(_ t: String) -> Bool { guard until(8, { button(t) != nil }), let b = button(t) else { return false }; return AXUIElementPerformAction(b, "AXPress" as CFString) == .success }
 func sees(_ t: String, _ s: Double = 10) -> Bool { return until(s) { tree().contains { said($0).contains(t) } } }
-func dump() -> String { return tree().map { text($0, "AXRole") + ":" + said($0) }.filter { !$0.hasSuffix(":") }.prefix(60).joined(separator: " | ") }
+func dump() -> String { return tree().map { text($0, "AXRole") + ":" + said($0) }.filter { !$0.hasSuffix(":") }.suffix(14).joined(separator: " | ") }
 print("allowed", AXIsProcessTrusted())
 ok("opens its own window", until(30) { win != nil }, NSWorkspace.shared.runningApplications.map { $0.localizedName ?? "" }); if win == nil { exit(1) }
 ok("with its own icon in the Dock", app?.localizedName == "Slide Remote", app?.localizedName ?? "")
 ok("shows the service", sees("slide 1", 20), dump())
 ok("no browser", sh("pgrep -x 'Google Chrome' || pgrep -x Safari").isEmpty)
-let one = tree().first { text($0, "AXRole") == "AXButton" && said($0).contains("slide 2:") }; ok("tap a slide", one != nil && AXUIElementPerformAction(one!, "AXPress" as CFString) == .success); ok("and it goes up", sees("On the screen"), dump())
-var o = CGPoint(x: 140, y: 80), z = CGSize(width: 760, height: 560); AXUIElementSetAttributeValue(win!, "AXPosition" as CFString, AXValueCreate(.cgPoint, &o)!); AXUIElementSetAttributeValue(win!, "AXSize" as CFString, AXValueCreate(.cgSize, &z)!); rest(1)
+let one = tree().first { text($0, "AXRole") == "AXButton" && said($0).contains("First line of") }; ok("tap a slide", one != nil && AXUIElementPerformAction(one!, "AXPress" as CFString) == .success); ok("and it goes up", sees("On the screen"), dump())
+var o = CGPoint(x: 140, y: 80), z = CGSize(width: 860, height: 600); AXUIElementSetAttributeValue(win!, "AXPosition" as CFString, AXValueCreate(.cgPoint, &o)!); AXUIElementSetAttributeValue(win!, "AXSize" as CFString, AXValueCreate(.cgSize, &z)!); rest(1)
 var z2 = CGSize.zero; AXValueGetValue(raw(win!, "AXSize") as! AXValue, .cgSize, &z2); ok("goes where it’s put", z2 == z, z2)
 _ = sh("screencapture -x /tmp/sr-window.png")
 ok("Full screen", press("Full screen") && until(8) { (raw(win!, "AXFullScreen") as? Bool) == true } && sees("Exit full screen"), dump()); rest(2); press("Exit full screen"); ok("and back", until(8) { (raw(win!, "AXFullScreen") as? Bool) == false }); rest(1.5)
