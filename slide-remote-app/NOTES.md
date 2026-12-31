@@ -1,3 +1,4 @@
+- **Fixed: putting a new one over an old one.** If an older Slide Remote is still running when you open this one, it shuts the old one down and takes over.
 - **Its own app on a Mac.** Slide Remote opens in its own window with its own icon in the Dock. It doesn't use Chrome anymore.
 - **Older Macs:** the Intel version works on macOS 10.15 Catalina and newer.
 - **An icon by the clock on Windows.** Click it to open Slide Remote, or to bring it to the front when it's behind something.

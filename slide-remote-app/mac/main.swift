@@ -4,6 +4,7 @@ import Cocoa
 import WebKit
 
 let port = CommandLine.arguments.compactMap { $0.hasPrefix("--port=") ? Int($0.dropFirst(7)) : nil }.first ?? 8755
+let myVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
 let home = URL(string: "http://localhost:\(port)/")!
 
 final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
@@ -45,6 +46,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     // ---------- the window ----------
     func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { return true }   // the iPads keep working
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows v: Bool) -> Bool {
+        // a newer one was put in its place while this window was open: hand over to it
+        if let d = NSDictionary(contentsOf: Bundle.main.bundleURL.appendingPathComponent("Contents/Info.plist")), let v = d["CFBundleShortVersionString"] as? String, v != myVersion {
+            let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", Bundle.main.bundlePath]; if (try? p.run()) != nil { NSApp.terminate(nil); return false }
+        }
         if win.isMiniaturized { win.deminiaturize(nil) }; win.makeKeyAndOrderFront(nil)
         answers { if !$0 { self.start() } }; return true   // it was stopped in Settings, and now somebody wants it again
     }

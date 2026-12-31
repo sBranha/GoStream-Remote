@@ -10,6 +10,12 @@ import (
 )
 
 func itoa(n int) string { return strconv.Itoa(n) }
+// stopOld ends any other Slide Remote on this computer. The installer does this too.
+func stopOld(port int) {
+	c := exec.Command("taskkill", "/F", "/IM", "Slide Remote.exe", "/FI", "PID ne "+itoa(os.Getpid()))
+	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	c.Run()
+}
 func detach(c *exec.Cmd) {
 	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x00000008 | 0x00000200} // on its own, no console
 }
