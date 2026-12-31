@@ -36,7 +36,12 @@ final class Main: NSObject, NSApplicationDelegate, NSWindowDelegate {
     static let goNow = Notification.Name("com.techboothapps.oneclick.go")
     // The icon was clicked again: open everything again
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows v: Bool) -> Bool { again(); return false }
-    @objc func again() { if !Core.allowed { permission() } else if win.isVisible || Core.load().isEmpty { if !win.isVisible { home("") }; front() } else { go() } }
+    /// A newer One Click was put in place of this one while it was running: close, and let that one open.
+    func handOver() -> Bool {
+        guard let d = NSDictionary(contentsOf: Bundle.main.bundleURL.appendingPathComponent("Contents/Info.plist")), let now = d["CFBundleShortVersionString"] as? String, let mine = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String, now != mine else { return false }
+        let p = Process(); p.launchPath = "/bin/sh"; p.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", Bundle.main.bundlePath]; p.launch(); NSApp.terminate(nil); return true
+    }
+    @objc func again() { if handOver() { return }; if !Core.allowed { permission() } else if win.isVisible || Core.load().isEmpty { if !win.isVisible { home("") }; front() } else { go() } }
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { return false }
     func front() { NSApp.activate(ignoringOtherApps: true); if !win.isVisible { win.center() }; win.makeKeyAndOrderFront(nil) }
 
