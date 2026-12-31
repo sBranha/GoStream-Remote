@@ -82,7 +82,7 @@ jobs:
       - name: Open it like a person would
         run: |
           open "arm64/Slide Remote.app"; sleep 6; curl -sf http://127.0.0.1:8755/who | grep slide-remote && echo "PASS opens"; open "arm64/Slide Remote.app"; sleep 3; [ $(pgrep -f 'Slide Remote --serve' | wc -l) -eq 1 ] && echo "PASS only one runs"
-          softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1; pkill -f 'Slide Remote --serve'; sleep 1; "amd64/Slide Remote.app/Contents/MacOS/Slide Remote" --serve & sleep 6; curl -sf http://127.0.0.1:8755/who | grep slide-remote && echo "PASS the Intel one runs"
+          softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1; pkill -f 'Slide Remote --serve'; sleep 1; "amd64/Slide Remote.app/Contents/MacOS/Slide Remote" --serve & for n in $(seq 30); do sleep 1; curl -sf http://127.0.0.1:8755/who >/dev/null && break; done; curl -sf http://127.0.0.1:8755/who | grep slide-remote && echo "PASS the Intel one runs"
       - name: It updates itself
         run: |
           pkill -f 'Slide Remote --serve' || true; mkdir -p new; ditto "arm64/Slide Remote.app" "new/Slide Remote.app"; cp main.go keep; sed -i '' 's/^const version = .*/const version = "9.9.9"/' main.go
@@ -138,7 +138,9 @@ jobs:
         with: { name: slide-remote-android, path: out/*, retention-days: 3 }
       - name: Pictures
         if: always()
-        run: mkdir ../pics; touch phone-none; cp phone-* ../pics/
+        env: { T: "${{ github.token }}" }
+        run: |
+          mkdir ../pics; touch phone-none; cp phone-* ../pics/; cp -r ../pics ../pics-git; cd ../pics-git; git init -q; git checkout -q -b b; git add -A; git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Test pictures from ${GITHUB_SHA}"; git push -qf "https://x-access-token:$T@github.com/${{ github.repository }}" b:refs/heads/built/slide-remote-pictures
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: slide-remote-pictures, path: pics/*, retention-days: 3 }
