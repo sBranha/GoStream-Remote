@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-const version = "0.2.5"
+const version = "0.2.6"
 
 //go:embed ui
 var uiFiles embed.FS
@@ -71,7 +71,12 @@ func main() {
 	serve := flag.Bool("serve", false, "run quietly, no window")
 	port := flag.Int("port", 8755, "")
 	pro := flag.String("pro", "", "use this ProPresenter address (testing)")
+	say := flag.Bool("version", false, "say the version and stop")
 	flag.Parse()
+	if *say {
+		fmt.Println(version)
+		return
+	}
 	home := fmt.Sprintf("http://localhost:%d/", *port)
 	if !*serve {
 		// A different version is still on in the background: this one was just put in its place, so that one stops.

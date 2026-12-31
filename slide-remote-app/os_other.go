@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"html"
@@ -58,6 +59,14 @@ func openWindow(u string) {
 	exec.Command("open", u).Run()
 }
 
+// runs starts the new program just long enough for it to say its version
+func runs(bin string) bool {
+	ctx, stop := context.WithTimeout(context.Background(), 40*time.Second)
+	defer stop()
+	b, err := exec.CommandContext(ctx, bin, "--version").Output()
+	return err == nil && verRe.MatchString(strings.TrimSpace(string(b)))
+}
+
 // apply puts the new app where this one is, then starts it. If anything goes wrong the old one stays.
 func apply(file string) error {
 	me, err := os.Executable()
@@ -86,8 +95,10 @@ func apply(file string) error {
 		return errors.New("The update wouldn't open.")
 	}
 	fresh := filepath.Join(tmp, filepath.Base(app))
-	if exec.Command("/usr/bin/codesign", "--verify", "--strict", fresh).Run() != nil {
-		return errors.New("The update looks damaged, so it was left alone.")
+	// The download already matched its fingerprint. Now see that it really runs on this Mac, before it takes over.
+	// (An older Mac's codesign turns down apps signed on a newer one, even though they run fine.)
+	if !runs(filepath.Join(fresh, "Contents", "MacOS", filepath.Base(me))) {
+		return errors.New("The update wouldn't run on this Mac, so it was left alone.")
 	}
 	old := filepath.Join(tmp, "old.app")
 	if err := os.Rename(app, old); err != nil {

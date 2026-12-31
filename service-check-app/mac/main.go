@@ -61,7 +61,12 @@ func older(port int) bool {
 func main() {
 	serve := flag.Bool("serve", false, "run quietly, no window")
 	port := flag.Int("port", 8757, "")
+	say := flag.Bool("version", false, "say the version and stop")
 	flag.Parse()
+	if *say {
+		fmt.Println(version)
+		return
+	}
 	if !*serve {
 		if older(*port) { // this one was just put in its place, so that one stops
 			stopOld(*port)
