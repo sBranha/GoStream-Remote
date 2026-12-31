@@ -179,7 +179,7 @@ jobs:
         with: { go-version: "1.24", cache: false }
       - name: The page in an old Safari, like the one inside macOS 10.15
         run: |
-          CGO_ENABLED=0 go build -o /tmp/sr .; node test/pro.js 18760 /tmp/set & sleep 1; SLIDE_REMOTE_DIR=/tmp/set /tmp/sr --serve --port=8760 & sleep 2; mkdir -p /tmp/o/p; cp test/old.js /tmp/o/; R=1
+          CGO_ENABLED=0 go build -o /tmp/sr .; node test/pro.js 18760 /tmp/set & until [ -s /tmp/set/settings.json ]; do sleep 0.2; done; sleep 1; SLIDE_REMOTE_DIR=/tmp/set /tmp/sr --serve --port=8760 & sleep 2; mkdir -p /tmp/o/p; cp test/old.js /tmp/o/; R=1
           for t in v1.2.0-bionic v1.4.0-bionic v1.8.0-focal v1.10.0-focal; do docker pull -q mcr.microsoft.com/playwright:$t || continue; V=${t#v}; docker run --rm --ipc=host --network host -v /tmp/o:/o mcr.microsoft.com/playwright:$t sh -c "mkdir /w; cd /w; npm init -y >/dev/null; PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i playwright@${V%-*} >/dev/null 2>&1; cp /o/old.js .; node old.js http://localhost:8760/ /o/p" && R=0 || R=1; echo "ran $t: $R"; break; done
           cd /tmp/o/p; git init -q; git checkout -q -b b; git add -A; git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Pictures" || true; git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" b:refs/heads/built/slide-remote-old-pictures || true; exit $R
   release:
