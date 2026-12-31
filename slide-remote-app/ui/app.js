@@ -1,5 +1,6 @@
 'use strict';
 const $ = (id) => document.getElementById(id), A = window.SlideRemoteAndroid;
+const M = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app;   // the Mac app's own window
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const keep = { get(k, d) { try { return localStorage.getItem('sr-' + k) || d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('sr-' + k, v); } catch (e) {} } };
 // follow: when somebody moves to another song, go along. Off while you're looking ahead at a different one.
@@ -8,6 +9,15 @@ let screen = { ID: keep.get('screen', '') };   // which ProPresenter computer th
 let noteT = 0, token = '', me = {}, key = '', away = 0, awake = false, dead = false;   // dead: Stop was pressed, there's nothing left on the page
 function note(t) { $('note').textContent = t; $('note').classList.add('on'); clearTimeout(noteT); noteT = setTimeout(() => $('note').classList.remove('on'), 2600); }
 
+// Older Macs: their Safari has no dialog, and no gap between things in a row
+(() => {
+  const d = document.createElement('div'); d.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute'; d.innerHTML = '<i></i><i></i>'; document.body.appendChild(d); if (d.scrollHeight !== 1) document.documentElement.classList.add('nogap'); d.remove();
+  const b = $('box'); if (b.showModal) return; document.documentElement.classList.add('nodialog'); let u = null;
+  Object.defineProperty(b, 'open', { get: () => b.hasAttribute('open') });
+  b.close = () => { if (!b.open) return; b.removeAttribute('open'); u.remove(); b.dispatchEvent(new Event('close')); };
+  b.showModal = () => { u = document.createElement('div'); u.id = 'under'; u.onclick = () => b.close(); document.body.appendChild(u); b.setAttribute('open', ''); };
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') b.close(); });
+})();
 const put = (el, t) => { if (el.textContent !== t) el.textContent = t; };   // only touch the page when something is new
 
 // ---------- talking to the program ----------
@@ -175,7 +185,7 @@ const pics = new Map(), docs = new Map(), again = [300, 700, 1500, 4000, 12000],
 let jobs = [], busy = 0, sentAt = 0;
 const hash = (t) => { let h = 5381; for (let k = 0; k < t.length; k++) h = ((h * 33) ^ t.charCodeAt(k)) >>> 0; return h.toString(36); };
 const slideKey = (pres, k, s) => pres + '/' + k + '/' + hash(JSON.stringify([s.text, s.label, s.size]));   // new words, new picture
-async function gray(b) { try { const m = await createImageBitmap(b), c = document.createElement('canvas'); c.width = 32; c.height = 18; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(m, 0, 0, 32, 18); m.close(); const d = x.getImageData(0, 0, 32, 18).data; for (let k = 0; k < d.length; k += 4) if (Math.max(d[k], d[k + 1], d[k + 2]) - Math.min(d[k], d[k + 1], d[k + 2]) > 12) return false; return true; } catch (e) { return false; } }
+async function gray(b) { try { const m = await (window.createImageBitmap ? createImageBitmap(b) : new Promise((f, no) => { const i = new Image(), u = URL.createObjectURL(b); i.close = () => URL.revokeObjectURL(u); i.onload = () => f(i); i.onerror = no; i.src = u; })), c = document.createElement('canvas'); c.width = 32; c.height = 18; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(m, 0, 0, 32, 18); m.close(); const d = x.getImageData(0, 0, 32, 18).data; for (let k = 0; k < d.length; k += 4) if (Math.max(d[k], d[k + 1], d[k + 2]) - Math.min(d[k], d[k + 1], d[k + 2]) > 12) return false; return true; } catch (e) { return false; } }
 function want(key, media, now, n = 0) {
   const have = pics.get(key), j = jobs.find((x) => x.key === key); if (have && !have.gray && Date.now() - have.t < OLD) return;
   if (j) { if (now) j.now = true; } else jobs.push({ key, media, now, n }); pump();
@@ -312,7 +322,8 @@ function settings(v) {
 }
 /** The ProPresenters in a file, for the next computer. Never a PIN. */
 function saveSetup() {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'slide-remote', screens: shown.screens.map((x) => ({ Name: x.Name, Pro: x.Pro })) }, null, 1)], { type: 'application/json' })); a.download = 'Slide-Remote-setup.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); note('Saved to your Downloads');
+  const t = JSON.stringify({ app: 'slide-remote', screens: shown.screens.map((x) => ({ Name: x.Name, Pro: x.Pro })) }, null, 1); if (M) return M.postMessage({ save: t });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/json' })); a.download = 'Slide-Remote-setup.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); note('Saved to your Downloads');
 }
 async function loadSetup(f) {
   let j; try { if (f.size > 100000) throw 0; j = JSON.parse((await f.text()).replace(/^\uFEFF/, '')); if (j.app !== 'slide-remote' || !Array.isArray(j.screens) || !j.screens.length) throw 0; } catch (e) { $('why').textContent = 'That isn’t a Slide Remote setup file.'; $('box').querySelector('.scroll').scrollTop = 0; return; }
@@ -374,7 +385,8 @@ async function groups() {
 }
 $('own').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { S.hold = null; go('/v1/clear/group/' + b.dataset.own + '/trigger'); } });
 // a big window can still have the taskbar on top of Back and Next. Full screen covers it.
-if (document.fullscreenEnabled) { $('full').hidden = false; tap('full', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => note('Press F11 for full screen'))); document.addEventListener('fullscreenchange', () => put($('full'), document.fullscreenElement ? 'Exit full screen' : 'Full screen')); }
+if (M) { $('full').hidden = false; tap('full', () => M.postMessage({ full: 1 })); window.srFull = (y) => put($('full'), y ? 'Exit full screen' : 'Full screen'); }
+else if (document.fullscreenEnabled) { $('full').hidden = false; tap('full', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => note('Press F11 for full screen'))); document.addEventListener('fullscreenchange', () => put($('full'), document.fullscreenElement ? 'Exit full screen' : 'Full screen')); }
 tap('call', async () => { S.hold = null; if (await go(...['slide', 'media', 'props', 'messages', 'announcements', 'audio'].map((l) => '/v1/clear/layer/' + l))) note('Everything is cleared'); });
 tap('live', () => { if (S.med) { const i = liveItem(); if (i) { goTo(i, true); mark(true); } return; } const a = S.at || S.last; if (!a) return; const i = placeOf(a); if (i) { goTo(i, true); mark(true); } else if (S.solo && S.solo.pres === a.pres) mark(true); else { openSolo({ kind: 'presentation', name: a.name, pres: a.pres }); S.follow = true; mark(true); } });
 tap('pick', pickBox); tap('find', () => { drawer(false); findBox(); }); tap('gear', gearBox); tap('menu', () => drawer(true)); tap('shade', () => drawer(false));

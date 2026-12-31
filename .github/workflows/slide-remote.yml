@@ -90,8 +90,9 @@ jobs:
             d="$a/Slide Remote.app/Contents"; mkdir -p "$d/MacOS" "$d/Resources"; cp icon.icns "$d/Resources/"
             T=local; M=11.0; [ $a = amd64 ] && T=go1.22.12 && M=10.15   # the last Go that works on macOS 10.15
             CGO_ENABLED=0 GOARCH=$a GOTOOLCHAIN=$T go build -trimpath -ldflags "-s -w" -o "$d/MacOS/Slide Remote" .; go version "$d/MacOS/Slide Remote"
-            printf '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.techboothapps.slideremote</string><key>CFBundleName</key><string>Slide Remote</string><key>CFBundleExecutable</key><string>Slide Remote</string><key>CFBundleIconFile</key><string>icon</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>%s</string><key>CFBundleVersion</key><string>%s</string><key>LSMinimumSystemVersion</key><string>%s</string><key>LSUIElement</key><true/><key>NSHumanReadableCopyright</key><string>Built by Steven Branham, techboothapps.com</string><key>NSLocalNetworkUsageDescription</key><string>Slide Remote talks to ProPresenter and to the iPads on your network.</string></dict></plist>' $V $V $M > "$d/Info.plist"; plutil -lint "$d/Info.plist"
-            codesign --force -s - "$a/Slide Remote.app"; codesign --verify --strict "$a/Slide Remote.app"
+            S=arm64; [ $a = amd64 ] && S=x86_64; swiftc -O -swift-version 5 -target $S-apple-macos$M mac/main.swift -o "$d/MacOS/Slide Remote Window"; otool -L "$d/MacOS/Slide Remote Window" | grep -i swift | grep -v /usr/lib/swift && { echo "FAIL needs extra files"; exit 1; }
+            printf '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.techboothapps.slideremote</string><key>CFBundleName</key><string>Slide Remote</string><key>CFBundleExecutable</key><string>Slide Remote Window</string><key>CFBundleIconFile</key><string>icon</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>%s</string><key>CFBundleVersion</key><string>%s</string><key>LSMinimumSystemVersion</key><string>%s</string><key>NSPrincipalClass</key><string>NSApplication</string><key>NSHighResolutionCapable</key><true/><key>LSApplicationCategoryType</key><string>public.app-category.productivity</string><key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict><key>NSHumanReadableCopyright</key><string>Built by Steven Branham, techboothapps.com</string><key>NSLocalNetworkUsageDescription</key><string>Slide Remote talks to ProPresenter and to the iPads on your network.</string></dict></plist>' $V $V $M > "$d/Info.plist"; plutil -lint "$d/Info.plist"
+            codesign --force -s - "$d/MacOS/Slide Remote"; codesign --force -s - "$a/Slide Remote.app"; codesign --verify --deep --strict "$a/Slide Remote.app" && echo "PASS signed whole"
             n=$([ $a = arm64 ] && echo Apple-Silicon || echo Intel); (cd $a && ditto -c -k --keepParent "Slide Remote.app" "../Slide-Remote-Mac-$n-$V.zip"); done; ls -l *.zip
       - run: npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1.49.1 && npx playwright install chromium
       - run: node test/test.js "arm64/Slide Remote.app/Contents/MacOS/Slide Remote"
@@ -103,10 +104,15 @@ jobs:
         run: |
           open "arm64/Slide Remote.app"; sleep 6; curl -sf http://127.0.0.1:8755/who | grep slide-remote && echo "PASS opens"; open "arm64/Slide Remote.app"; sleep 3; [ $(pgrep -f 'Slide Remote --serve' | wc -l) -eq 1 ] && echo "PASS only one runs"
           softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1; pkill -f 'Slide Remote --serve'; sleep 1; "amd64/Slide Remote.app/Contents/MacOS/Slide Remote" --serve & for n in $(seq 30); do sleep 1; curl -sf http://127.0.0.1:8755/who >/dev/null && break; done; curl -sf http://127.0.0.1:8755/who | grep slide-remote && echo "PASS the Intel one runs"
+      - name: Its own window, used the way a person would
+        run: |
+          pkill -x "Slide Remote Window" || true; pkill -f 'Slide Remote --serve' || true; sleep 2; swiftc -swift-version 5 mac/test.swift -o /tmp/wtest; mkdir -p ../wpics; R=0
+          for a in arm64 amd64; do P=875$([ $a = arm64 ] && echo 8 || echo 9); D=$(mktemp -d); node test/pro.js 1${P} "$D" & N=$!; sleep 1; echo "== $a"; SLIDE_REMOTE_DIR="$D" "$a/Slide Remote.app/Contents/MacOS/Slide Remote Window" --port=$P & sleep 4; /tmp/wtest $P "$PWD/$a/Slide Remote.app" || R=1; cp /tmp/sr-window.png ../wpics/window-$a.png || true; screencapture -x ../wpics/end-$a.png || true; pkill -x "Slide Remote Window" || true; pkill -f 'Slide Remote --serve' || true; kill $N; sleep 2; done
+          cd ../wpics; git init -q; git checkout -q -b b; git add -A; git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Pictures"; git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" b:refs/heads/built/slide-remote-mac-pictures; exit $R
       - name: It updates itself
         run: |
           pkill -f 'Slide Remote --serve' || true; mkdir -p new; ditto "arm64/Slide Remote.app" "new/Slide Remote.app"; cp main.go keep; sed -i '' 's/^const version = .*/const version = "9.9.9"/' main.go
-          CGO_ENABLED=0 GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o "new/Slide Remote.app/Contents/MacOS/Slide Remote" .; cp keep main.go; rm keep; codesign --force -s - "new/Slide Remote.app"; (cd new && ditto -c -k --keepParent "Slide Remote.app" new.zip)
+          CGO_ENABLED=0 GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o "new/Slide Remote.app/Contents/MacOS/Slide Remote" .; cp keep main.go; rm keep; codesign --force -s - "new/Slide Remote.app/Contents/MacOS/Slide Remote"; codesign --force -s - "new/Slide Remote.app"; (cd new && ditto -c -k --keepParent "Slide Remote.app" new.zip)
           for how in "" auto; do rm -rf "/Applications/Slide Remote.app"; ditto "arm64/Slide Remote.app" "/Applications/Slide Remote.app"; node test/update.js "/Applications/Slide Remote.app/Contents/MacOS/Slide Remote" new/new.zip 9.9.9 $how; pkill -f 'Slide Remote --serve' || true; sleep 2; done
           ls -A /Applications | grep -c '^.update-' | grep -qx 0 && echo "PASS nothing left behind"; rm -rf new
       - name: Hand over the files
@@ -164,8 +170,20 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: slide-remote-pictures, path: pics/*, retention-days: 3 }
+  oldsafari:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.24", cache: false }
+      - name: The page in an old Safari, like the one inside macOS 10.15
+        run: |
+          CGO_ENABLED=0 go build -o /tmp/sr .; node test/pro.js 18760 /tmp/set & sleep 1; SLIDE_REMOTE_DIR=/tmp/set /tmp/sr --serve --port=8760 & sleep 2; mkdir -p /tmp/o/p; cp test/old.js /tmp/o/; R=1
+          for t in v1.2.0-bionic v1.4.0-bionic v1.8.0-focal v1.10.0-focal; do docker pull -q mcr.microsoft.com/playwright:$t || continue; V=${t#v}; docker run --rm --ipc=host --network host -v /tmp/o:/o mcr.microsoft.com/playwright:$t sh -c "mkdir /w; cd /w; npm init -y >/dev/null; PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i playwright@${V%-*} >/dev/null 2>&1; cp /o/old.js .; node old.js http://localhost:8760/ /o/p" && R=0 || R=1; echo "ran $t: $R"; break; done
+          cd /tmp/o/p; git init -q; git checkout -q -b b; git add -A; git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Pictures" || true; git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" b:refs/heads/built/slide-remote-old-pictures || true; exit $R
   release:
-    needs: [windows, mac, android]
+    needs: [windows, mac, android, oldsafari]
     runs-on: ubuntu-latest
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
     defaults: { run: { working-directory: . } }

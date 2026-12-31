@@ -1,3 +1,4 @@
+- **Its own app on a Mac.** Slide Remote opens in its own window with its own icon in the Dock. It doesn't use Chrome anymore.
 - **Older Macs:** the Intel version works on macOS 10.15 Catalina and newer.
 - **An icon by the clock on Windows.** Click it to open Slide Remote, or to bring it to the front when it's behind something.
 - **Your own clear buttons:** if you made clear buttons in ProPresenter, turn them on in Settings and they take the place of Clear slide and Clear media. Clear all stays.
