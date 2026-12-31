@@ -11,19 +11,19 @@
   const GROUPS = [
     ['singers', 'Singers', /^(VOX|VOC|SINGER|BGV|CHOIR)/],
     ['click', 'Click', /CLICK|METRO|CUE/],
-    ['talk', 'Talkbacks', /^TB\b|TALK/],
+    ['talk', 'Talkbacks', /^TB\b|TALK|^TLK/],
     ['keys', 'Keys', /KEY|PIANO|NORD|ORGAN|SYNTH/],
     ['eg', 'Electric', /^EG|ELEC|^GTR|GUITAR/],
     ['acc', 'Acoustic', /^AC/],
     ['bass', 'Bass', /BASS/],
     ['drums', 'Drums', /KICK|SNARE|HAT|TOM|OVR|OVH|OVER|DRUM|CYM|RIDE|PERC|^PAD$|\bSPD/],
-    ['tracks', 'Tracks', /PAD|IPOD|TRACK|SIDE|MUSIC|COMP/],
+    ['tracks', 'Tracks', /PAD|IPOD|TRACK|SIDE|MUSIC|COMP|^USB\b/],
     ['pastor', 'Pastor', /./],
   ];
   /** Mr. B's singer starter. */
   const SING = { singers: -10, click: -10, talk: -5, keys: -30, eg: -30, acc: -30, bass: -30, drums: -30, tracks: -30 };
   /** Board shorthand a singer wouldn't know. */
-  const nice = (s) => norm(s).replace(/^(OVR|OVH|OH|OVERHEADS?)\b/, 'CYMBALS').replace(/^TB (.+)$/, '$1 TALKBACK').replace(/LIVE ?STR\w*/, 'STREAM');
+  const nice = (s) => norm(s).replace(/^(OVR|OVH|OH|OVERHEADS?)\b/, 'CYMBALS').replace(/^TB (.+)$/, '$1 TALKBACK').replace(/^TLK ?BK\b/, 'TALKBACK').replace(/LIVE ?STR\w*/, 'STREAM');
   const groupOf = (name) => GROUPS.find((g) => g[2].test(norm(name)))[0];
   const r1 = (x) => Math.round(x * 10) / 10;
   const clampLvl = (x) => (x <= FLOOR ? OFF : Math.min(10, r1(x)));

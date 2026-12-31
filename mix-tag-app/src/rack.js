@@ -1,10 +1,20 @@
 'use strict';
 /* Keeps Mix Tag's picture of the in-ear board fresh and makes sure every move really lands on it. */
 const { open, same } = require('./board');
+const x32 = require('./x32');
 const { sendPath } = require('./mix');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { Meters } = require('./meters');
 const LEAVES = ['on', 'lvl', 'pan'];
+/** Everything that's different from one kind of board to the next. A WING shows every name it has. */
+const wing = (ip, port) => {
+  const names = [];
+  for (let i = 1; i <= 16; i++) names.push(`/bus/${i}/name`);
+  for (let i = 1; i <= 40; i++) names.push(`/ch/${i}/name`, `/ch/${i}/col`);
+  for (let i = 1; i <= 8; i++) names.push(`/aux/${i}/name`, `/aux/${i}/col`);
+  return Object.assign(open('wing', ip, port), { names, leaves: LEAVES, same: (p, a, b) => same('wing', p, a, b), hidden: () => new Set(), guess: () => ({}) });
+};
+const up = (s) => String(s).trim().toUpperCase();
 
 class Rack {
   constructor(room, onChange) {
@@ -17,6 +27,8 @@ class Rack {
     this.want = new Map();
     this.miss = 0;
     this.meters = new Meters();
+    this.shownAs = {}; // board name -> what Mix Tag calls it. The board itself keeps its own.
+    this.called = []; // [{board, name}] for every pack
   }
   /** One read at a time. */
   read(paths) {
@@ -26,12 +38,12 @@ class Rack {
     return p;
   }
   packPaths(bus) {
-    return ['/bus/' + bus + '/fdr', ...Object.keys(this.room.board.ch).flatMap((c) => LEAVES.map((l) => sendPath(+c, bus, l)))];
+    return ['/bus/' + bus + '/fdr', ...Object.keys(this.room.board.ch).flatMap((c) => this.link.leaves.map((l) => sendPath(+c, bus, l)))];
   }
-  async connect(ip, port, meterPort) {
+  async connect(ip, port, meterPort, kind) {
     this.stop();
     this.where = [ip, meterPort];
-    this.link = open('wing', ip, port);
+    this.link = kind === 'x32' ? x32.open(ip, port) : wing(ip, port);
     const link = this.link;
     this.pump(link);
     this.poll(link);
@@ -39,32 +51,37 @@ class Rack {
     return this.online;
   }
   async names() {
-    const p = [];
-    for (let i = 1; i <= 16; i++) p.push(`/bus/${i}/name`);
-    for (let i = 1; i <= 40; i++) p.push(`/ch/${i}/name`, `/ch/${i}/col`);
-    for (let i = 1; i <= 8; i++) p.push(`/aux/${i}/name`, `/aux/${i}/col`);
-    return this.read(p);
+    return this.link ? this.read(this.link.names) : {};
   }
   async fetchAll() {
+    const link = this.link;
     const n = await this.names();
+    if (!link || link !== this.link) return;
     const bus = {};
     const ch = {};
-    if (Object.keys(n).length !== 112) return this.setOnline(false);
+    if (Object.keys(n).length !== link.names.length) return this.setOnline(false);
+    const hide = link.hidden(n);
+    const packs = Object.keys(n).filter((p) => /^\/bus\/\d+\/name$/.test(p) && String(n[p]).trim() && !hide.has(p)).map((p) => n[p]);
+    const as = { ...link.guess(packs), ...this.shownAs };
+    const call = (v) => (Object.prototype.hasOwnProperty.call(as, up(v)) ? as[up(v)] : String(v));
+    this.called = packs.map((v) => ({ board: String(v).trim(), name: call(v) }));
     for (const [p, v] of Object.entries(n)) {
       const k = p.split('/');
-      if (k[3] === 'col' || !String(v).trim()) continue;
-      if (k[1] === 'bus') bus[k[2]] = { name: String(v), fdr: -144 };
-      else ch[k[1] === 'aux' ? +k[2] + 40 : k[2]] = { name: String(v), col: +n[p.replace(/name$/, 'col')] || 1, send: {} };
+      if (k[3] !== 'name' || !String(v).trim() || hide.has(p)) continue;
+      if (k[1] === 'bus') bus[k[2]] = { name: call(v), fdr: -144 };
+      else ch[k[1] === 'aux' ? +k[2] + 40 : k[2]] = { name: call(v), col: +n[p.replace(/name$/, 'col')] || 1, send: {} };
     }
-    const paths = Object.keys(bus).flatMap((b) => ['/bus/' + b + '/fdr', ...Object.keys(ch).flatMap((c) => LEAVES.map((l) => sendPath(+c, b, l)))]);
+    const paths = Object.keys(bus).flatMap((b) => ['/bus/' + b + '/fdr', ...Object.keys(ch).flatMap((c) => link.leaves.map((l) => sendPath(+c, b, l)))]);
     const v = await this.read(paths);
+    if (link !== this.link) return;
     if (paths.some((p) => !(p in v))) return this.setOnline(false);
     for (const c of Object.values(ch)) for (const b of Object.keys(bus)) c.send[b] = { on: 0, lvl: -144, pan: 0 };
     this.sig = JSON.stringify(n);
     this.room.setBoard({ bus, ch });
     this.room.learn(v);
     this.room.settle();
-    this.meters.start(this.where[0], Object.keys(ch).map(Number), Object.keys(bus).map(Number), this.where[1]);
+    if (link.listen) this.meters.follow(link);
+    else this.meters.start(this.where[0], Object.keys(ch).map(Number), Object.keys(bus).map(Number), this.where[1]);
     this.setOnline(true);
   }
   setOnline(v) {
@@ -105,7 +122,7 @@ class Rack {
           const seen = await this.read(due.map((d) => d[0]));
           for (const [path, w] of due) {
             if (this.want.get(path) !== w) continue; // moved again since
-            if (path in seen && same('wing', path, w.v, seen[path])) this.want.delete(path);
+            if (path in seen && link.same(path, w.v, seen[path])) this.want.delete(path);
             else if (++w.n > 4) this.want.delete(path); // give up. The next look shows what the board really has.
             else {
               w.t = Date.now();
@@ -125,10 +142,10 @@ class Rack {
         if (!this.online) await this.fetchAll();
         else if (++round % 10 === 0) {
           const n = await this.names();
-          if (Object.keys(n).length === 112 && JSON.stringify(n) !== this.sig && !this.room.inUse().length) await this.fetchAll();
+          if (Object.keys(n).length === link.names.length && JSON.stringify(n) !== this.sig && !this.room.inUse().length) await this.fetchAll();
         } else {
           const held = this.room.inUse().filter((b) => !this.room.busyPacks.has(+b));
-          const v = await this.read(held.length ? held.flatMap((b) => this.packPaths(b)) : ['/bus/1/fdr']);
+          const v = await this.read(held.length ? held.flatMap((b) => this.packPaths(b)) : [`/bus/${Object.keys(this.room.board.bus)[0] || 1}/fdr`]);
           if (this.link !== link) return;
           if (Object.keys(v).length) {
             this.miss = 0;

@@ -50,10 +50,10 @@ findRoute();
 function info() {
   const o = {
     version: app.getVersion(), mac: MAC, online: host.rack.online, practice: host.set.practice, want, ready: !!(host.set.board || host.set.practice), pinIsTest: host.pinIsTest(), unlocked, update: upd,
-    packs: host.room.packList(),
+    packs: host.room.packList(), kind: host.kind(),
   };
   // Addresses, the band code and names to delete only show once Admin is unlocked.
-  if (unlocked) Object.assign(o, { packs: o.packs.map((p) => (p.who ? { ...p, phone: host.room.phone(p.bus) } : p)), listen: host.ear.view(), board: host.set.board, code: host.set.code, links: addresses().map((a) => ({ url: `http://${a.ip}:${port}`, card: a.card, vpn: a.vpn })), people: host.room.names(), autostart: autostart(), snag, site: host.cloud.info(), secure: host.secure.info(), front: host.getFront(), icon: host.getName(), logo: host.getLogo() ? 'data:image/png;base64,' + host.getLogo().toString('base64') : '' });
+  if (unlocked) Object.assign(o, { packs: o.packs.map((p) => (p.who ? { ...p, phone: host.room.phone(p.bus) } : p)), listen: host.ear.view(), board: host.set.board, called: host.kind() === 'x32' ? host.rack.called : [], code: host.set.code, links: addresses().map((a) => ({ url: `http://${a.ip}:${port}`, card: a.card, vpn: a.vpn })), people: host.room.names(), autostart: autostart(), snag, site: host.cloud.info(), secure: host.secure.info(), front: host.getFront(), icon: host.getName(), logo: host.getLogo() ? 'data:image/png;base64,' + host.getLogo().toString('base64') : '' });
   return o;
 }
 const push = () => {
@@ -160,11 +160,12 @@ handle('lock', () => {
 }, true);
 handle('update', () => updater.install(), true);
 handle('check', () => updater.check(), true);
-handle('find', async () => (await find()).filter((b) => b.kind === 'wing').map((b) => ({ ip: b.ip, name: b.name, model: b.model })));
+handle('find', async () => (await find()).filter((b) => b.kind === 'wing' || b.kind === 'x32').map((b) => ({ ip: b.ip, name: b.name, model: b.kind === 'wing' ? 'WING' : /^M/i.test(b.model) ? 'M32' : 'X32' })));
 handle('use', (ip) => {
   if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(ip)) throw new Error('That address doesn’t look right. It’s four numbers with dots.');
   return host.use(ip);
 });
+handle('callpack', (a) => host.callPack(String((a && a.from) || ''), a && a.to));
 handle('practice', (on) => host.practice(on));
 handle('free', (bus) => host.room.free(+bus));
 handle('freeall', () => host.room.freeAll());
@@ -192,7 +193,7 @@ handle('unlisten', () => host.ear.stop());
 handle('jack', (id) => host.ear.pick(String(id)));
 let heard = 0;
 setInterval(() => {
-  if (!unlocked || !host || !host.rack.online || host.ear.busy || Date.now() - heard < (host.ear.jacks ? 10000 : 1500)) return;
+  if (!unlocked || !host || host.kind() === 'x32' || !host.rack.online || host.ear.busy || Date.now() - heard < (host.ear.jacks ? 10000 : 1500)) return;
   heard = Date.now();
   host.ear.look().catch(() => {});
 }, 1000).unref();
@@ -256,7 +257,8 @@ function show() {
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => show());
-  app.on('activate', () => host && port && show()); // the Mac's dock icon
+  const { handOver } = require('./handover'); // a newer one was put in its place while this one was running
+  app.on('activate', () => host && port && !handOver(app) && show()); // the Mac's dock icon
   app.whenReady().then(async () => {
     if (MAC && app.getLoginItemSettings().wasOpenedAtLogin) HIDDEN = true;
     host = createHost({ dir: path.join(app.getPath('userData'), 'data'), onChange: push, find, address: () => (addresses().find((a) => !a.vpn) || {}).ip, vault });

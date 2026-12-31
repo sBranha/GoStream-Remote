@@ -1,2 +1,3 @@
-- Mac version, for Apple chip and Intel.
-- Plainer wording for everybody.
+- Works with the Behringer X32 and Midas M32 too, not just the WING.
+- On an X32 or M32 you can rename a pack in Mix Tag. The board keeps its own names.
+- A newly installed Mix Tag shuts down an older one that's still running.

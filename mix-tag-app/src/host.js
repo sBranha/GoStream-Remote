@@ -117,7 +117,13 @@ function createHost({ dir, onChange, find, siteUrl, vault, address, secureOpts }
       write('settings', set);
     },
   });
-  const setMono = () => (room.mono = !!mics.pans().length);
+  const kind = () => (set.practice ? 'wing' : (set.board || {}).kind || 'wing');
+  // an X32 pack is one cable, so Mix Tag leaves left and right alone there
+  const setMono = () => (room.mono = kind() === 'x32' || !!mics.pans().length);
+  const join = (b) => {
+    rack.shownAs = (set.shownAs || {})[b.ip] || {};
+    return rack.connect(b.ip, b.port, undefined, b.kind);
+  };
   setMono();
   const server = createServer({ getName, booth, pins, getLogo: () => logo, getFront, getSecure: () => secure, room, rack, page: require('./page')(), getCode: () => set.code, devices, saveDevices: () => write('devices', devices) });
   const sweeping = setInterval(() => room.sweep() && onChange && onChange(), 60000);
@@ -127,7 +133,7 @@ function createHost({ dir, onChange, find, siteUrl, vault, address, secureOpts }
   server.requestTimeout = 15000;
   const pinHash = (p) => crypto.scryptSync(String(p), 'mix-tag', 32).toString('hex');
   return {
-    room, rack, server, set, cloud, secure, pins, mics, ear, setMono, putLogo, getFront,
+    room, rack, server, set, cloud, secure, pins, mics, ear, setMono, putLogo, getFront, kind,
     putFront(f) {
       useFront(f);
       cloud.soon(500);
@@ -144,7 +150,7 @@ function createHost({ dir, onChange, find, siteUrl, vault, address, secureOpts }
       cloud.start();
       secure.start();
       if (set.practice) return this.practice(true);
-      if (set.board) return rack.connect(set.board.ip);
+      if (set.board) return join(set.board);
     },
     async practice(on) {
       room.packs = {};
@@ -165,11 +171,11 @@ function createHost({ dir, onChange, find, siteUrl, vault, address, secureOpts }
         if (!fake.port) await fake.listen();
         return rack.connect('127.0.0.1', fake.port, fake.meterPort);
       }
-      return set.board ? rack.connect(set.board.ip) : false;
+      return set.board ? join(set.board) : false;
     },
     async use(ip) {
-      const f = (await find({ ip })).find((b) => b.kind === 'wing');
-      if (!f) throw new Error('No WING answered at that address.');
+      const f = (await find({ ip })).find((b) => b.kind === 'wing' || b.kind === 'x32');
+      if (!f) throw new Error('No WING or X32 answered at that address.');
       if (set.practice) room.starters = read('starters', {});
       set.practice = false;
       real = null;
@@ -177,15 +183,29 @@ function createHost({ dir, onChange, find, siteUrl, vault, address, secureOpts }
       ear.clear();
       room.packs = {};
       room.people = read('people', {});
-      if (!(await rack.connect(ip))) throw new Error('I found it, but it didn’t answer everything I asked. Try again, on a cable if you can.');
+      const b = { ip, name: f.name, ...(f.kind === 'x32' ? { kind: 'x32', ...(f.port ? { port: f.port } : {}) } : {}) };
+      if (!(await join(b))) throw new Error('I found it, but it didn’t answer everything I asked. Try again, on a cable if you can.');
       if (!room.packList().length) {
         rack.stop();
         throw new Error('That board has no named mixes, so I don’t think it’s the in-ear rack.');
       }
-      set.board = { ip, name: f.name };
+      set.board = b;
       write('settings', set);
       setMono();
       return true;
+    },
+    /** What Mix Tag calls a pack (and the mic with the same name). Only here: nothing on the board changes. */
+    async callPack(from, to) {
+      if (kind() !== 'x32' || set.practice) throw new Error('That’s only for an X32 or M32.');
+      const was = rack.called.find((p) => p.board === from);
+      if (!was) throw new Error('I can’t find that pack.');
+      to = String(to || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16) || from;
+      if (rack.called.some((p) => p !== was && p.name.toUpperCase() === to.toUpperCase())) throw new Error('Another pack already has that name.');
+      set.shownAs = { ...set.shownAs, [set.board.ip]: { ...rack.shownAs, [from.toUpperCase()]: to } };
+      write('settings', set);
+      rack.shownAs = set.shownAs[set.board.ip];
+      await rack.fetchAll();
+      onChange && onChange();
     },
     /** A one-time key for a window on this computer that opens one person's sliders. Never written down. */
     peek(bus) {

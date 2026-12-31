@@ -21,6 +21,23 @@ class Meters {
     const run = (this.run = { ip, port: port || 2222, ch: chans.filter((c) => c <= 40), aux: chans.filter((c) => c > 40).map((c) => c - 40), bus: buses });
     this.open(run);
   }
+  /** An X32 sends its levels over the link that's already open. */
+  follow(link) {
+    this.stop();
+    const run = (this.run = { x32: true });
+    link.listen((v) => {
+      if (!v || this.run !== run) return;
+      const now = Date.now();
+      Object.assign(this.ch, v.ch);
+      Object.assign(this.bus, v.bus);
+      for (const [c, x] of Object.entries(v.ch)) {
+        if (x > -65) this.heard[c] = now;
+        const p = this.pk[c];
+        if (!p || x >= p.v || now - p.t > 2500) this.pk[c] = { v: x, t: now };
+      }
+      this.at = now;
+    });
+  }
   open(run) {
     const u = (run.udp = dgram.createSocket('udp4'));
     u.on('error', () => {});
@@ -80,7 +97,7 @@ class Meters {
     this.at = 0;
     this.pk = {};
     this.heard = {};
-    if (!r) return;
+    if (!r || r.x32) return;
     clearInterval(r.keep);
     clearTimeout(r.again);
     if (r.tcp) r.tcp.destroy();

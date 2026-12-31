@@ -1,7 +1,7 @@
 {
   "name": "mix-tag",
   "productName": "Mix Tag",
-  "version": "0.1.35",
+  "version": "0.1.36",
   "description": "Everybody's own in-ear mix, on any pack.",
   "main": "src/main.js",
   "author": "sBranha",
