@@ -1,0 +1,40 @@
+{
+  "electron": "~32.3.0",
+  "build": {
+    "appId": "com.sbranha.wingeasymode",
+    "productName": "WING Easy Mode",
+    "files": [
+      "src/**/*",
+      "ui/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "afterPack": "sign-mac.js",
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "category": "public.app-category.music",
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "WING Easy Mode uses the local network to talk to the sound board and to let phones and iPads use it."
+      }
+    },
+    "dmg": {
+      "artifactName": "WING-Easy-Mode-${version}-${arch}.dmg",
+      "format": "UDBZ"
+    }
+  }
+}

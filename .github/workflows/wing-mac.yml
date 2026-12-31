@@ -1,0 +1,36 @@
+name: WING Easy Mode for Mac
+# Packs the released WING Easy Mode for Macs, from the same app files that are in the released Windows installer.
+on:
+  push: { branches: ['try/wing-mac'] }
+permissions: { contents: write }
+concurrency: { group: wing-mac, cancel-in-progress: true }
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env: { CSC_IDENTITY_AUTO_DISCOVERY: false }
+    defaults: { run: { shell: bash, working-directory: wing-mac } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Get the released app files
+        run: |
+          F=https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode; curl -sSf $F/windows/latest.json > w.json; V=$(node -p "require('./w.json').version"); echo "V=$V" >> $GITHUB_ENV
+          curl -sSfL -o w.exe "$(node -p "require('./w.json').installerUrl")"; echo "$(node -p "require('./w.json').sha256")  w.exe" | shasum -a 256 -c
+          which 7zz || brew install sevenzip >/dev/null; 7zz x -y -ow w.exe >/dev/null; 7zz x -y -oa "$(find w -name app-64.7z)" >/dev/null; npx --yes @electron/asar@3.2.17 extract a/resources/app.asar app; ls app; mkdir -p app/build; cp icon.png app/build/; cp sign-mac.js app/
+          node -e "const fs=require('fs'),c=require('./config.json'),p=require('./app/package.json');p.build=c.build;p.devDependencies={electron:c.electron,'electron-builder':'25.1.8'};fs.writeFileSync('app/package.json',JSON.stringify(p,null,2));console.log(p.version)"
+      - run: cd app && npm install --no-audit --no-fund && npx electron-builder --mac --publish never && ls -l dist/*.dmg
+      - name: Open it like a person would
+        run: |
+          ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; exit 1; fi; }; st() { for i in $(seq 1 100); do curl -sf http://127.0.0.1:8734/api/state && return; sleep 1; done; }; N="WING Easy Mode"; X="/Applications/$N.app"
+          put() { hdiutil attach -nobrowse -readonly -mountpoint /tmp/mt "$1" >/dev/null; rm -rf "$X"; ditto "/tmp/mt/$N.app" "$X"; hdiutil detach /tmp/mt >/dev/null; }; bye() { osascript -e "tell application \"$N\" to quit" || pkill -x "$N"; sleep 4; pkill -x "$N" || true; sleep 1; }
+          softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1 || true
+          for a in arm64 x64; do rm -rf "$HOME/Library/Application Support/"*[Ww][Ii][Nn][Gg]*; put app/dist/WING-Easy-Mode-$V-$a.dmg; ok "$a signature is whole" 'codesign --verify --deep --strict "$X"'; open "$X"; st > s.json
+            ok "$a opens" '[ "$(node -p "require(\"./s.json\").version")" = "$V" ]'; ok "$a starts empty" '[ "$(node -p "const s=JSON.parse(fs.readFileSync(\"s.json\"));s.link.none+\" \"+s.front.cards.length")" = "true 0" ]'; bye; done
+          rm -rf "$HOME/Library/Application Support/"*[Ww][Ii][Nn][Gg]*; curl -sSfL -o old.dmg https://raw.githubusercontent.com/sBranha/Software-Updates/main/wing-easy-mode/macos/WING-Easy-Mode-0.3.2-arm64.dmg; put old.dmg; codesign --verify --deep --strict "$X" && echo "old one: whole" || echo "old one: signature was not whole"; codesign --force --deep -s - "$X"; open "$X"; st > s.json; node -p "const s=JSON.parse(fs.readFileSync('s.json'));'old '+s.version+' buttons '+s.front.cards.map(c=>c.title)"
+          T=$(curl -sf -XPOST -H 'Content-Type: application/json' -d '{"pin":"4321"}' http://127.0.0.1:8734/api/admin/first-pin | node -p "JSON.parse(fs.readFileSync(0)).token"); curl -sf -H "X-Admin: $T" http://127.0.0.1:8734/api/admin/setup | node -p "const s=JSON.parse(fs.readFileSync(0));s.front.title='Kept title';JSON.stringify({front:s.front})" > b.json; curl -sf -XPOST -H "X-Admin: $T" -H 'Content-Type: application/json' -d @b.json http://127.0.0.1:8734/api/admin/setup; echo; bye
+          put app/dist/WING-Easy-Mode-$V-arm64.dmg; open "$X"; st > s.json; ok "an updated copy keeps its board and buttons" '[ "$(node -p "const s=JSON.parse(fs.readFileSync(\"s.json\"));s.version+\" \"+s.link.none+\" \"+s.front.title+\" \"+s.front.cards.length")" = "$V false Kept title 1" ]'; bye
+      - name: Hand over the files
+        env: { T: "${{ github.token }}" }
+        run: mkdir out && cp app/dist/*.dmg out/ && cd out && shasum -a 256 * && git init -q && git checkout -q -b b && git add -A && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Built from ${GITHUB_SHA}" && git push -qf "https://x-access-token:$T@github.com/${{ github.repository }}" b:refs/heads/built/wing-mac
