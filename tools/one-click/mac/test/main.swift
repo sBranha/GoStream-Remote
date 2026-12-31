@@ -28,6 +28,16 @@ if args[1] == "core" {
 } else if args[1] == "seed" {   // a saved layout with nothing open, for the finished program
     sh("open -a TextEdit /tmp/Alpha.txt; open -a Calculator"); _ = until(40) { find("Alpha") != nil && find("Calculator") != nil }; put(get("Alpha"), A); put(get("Calculator"), C); rest(1)
     try! Core.save(Core.open().filter { $0.now.name.contains("Alpha") || $0.now.program == "com.apple.calculator" }.map { $0.now }); Core.locks = true; ok("two saved", Core.load().count == 2, Core.load().map { $0.name }); sh("pkill -x TextEdit; pkill -x Calculator"); rest(2)
+} else if args[1] == "slide" {   // the real Slide Remote, which shows its window in Chrome
+    func all() -> [String] { return Core.open().map { "\($0.now.program) | \($0.now.name) | via \($0.now.via ?? "-") | \(at($0))" } }
+    sh("open '/Applications/Slide Remote.app'"); _ = until(40) { Core.open().contains { $0.now.program.contains("hrome") } }; rest(5); print("WINDOWS", all())
+    let w = Core.open().first { $0.now.via != nil }; ok("knows Slide Remote’s window", w != nil, all()); if w == nil { exit(1) }
+    put(w!, CGRect(x: 120, y: 90, width: 700, height: 520)); rest(1.5); print("PUT", all()); let l = [Core.open().first { $0.now.via != nil }!.now]; try! Core.save(l); Core.locks = true
+    sh("osascript -e 'tell application \"Google Chrome\" to quit'"); rest(4); print("CLOSED", all()); ok("its window is closed", !Core.open().contains { $0.now.via != nil })
+    let r = Runner(l, []); _ = until(80) { r.step() }; rest(1); print("AFTER", all(), "missing", r.missing, "refused", r.refused); let n = Core.pair(l, Core.open())[0]; ok("opens Slide Remote and puts it in its spot", n != nil && Core.near(at(n), l[0].rect), [at(n), l[0].rect])
+    if let n = n { put(n, CGRect(x: 300, y: 200, width: 600, height: 480)); rest(0.5); let k = Keeper(l); _ = until(8) { k.step(); return Core.near(at(Core.pair(l, Core.open())[0]), l[0].rect) }; ok("and the lock holds it there", Core.near(at(Core.pair(l, Core.open())[0]), l[0].rect), all()) }
+    // only the window closed, with Chrome and Slide Remote both still going
+    sh("osascript -e 'tell application \"Google Chrome\" to close every window'"); rest(3); let r2 = Runner(l, []); _ = until(80) { r2.step() }; ok("just the window closed: comes back too", Core.near(at(Core.pair(l, Core.open())[0]), l[0].rect), all())
 } else {   // the finished program was just opened
     let l = Core.load(), t = l.first { $0.program == "com.apple.TextEdit" }!, c = l.first { $0.program == "com.apple.calculator" }!
     ok("opens both programs and puts them in their spots", until(60) { let p = Core.pair(l, Core.open()); return p.count == 2 && l.indices.allSatisfy { abs(at(p[$0]).minX - CGFloat(l[$0].x)) <= 3 && abs(at(p[$0]).minY - CGFloat(l[$0].y)) <= 3 } }, Core.open().map { "\($0.now.name) \(at($0))" })

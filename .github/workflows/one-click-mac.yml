@@ -26,6 +26,10 @@ jobs:
           allow() { for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do sudo sqlite3 "$db" "INSERT OR REPLACE INTO access(service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES('kTCCServiceAccessibility','$1',$2,2,4,1,'UNUSED',0);" 2>&1 || true; done; }
           allow "$PWD/test-arm64" 1; allow "$PWD/test-x86_64" 1; allow com.techboothapps.oneclick 0; sudo pkill tccd || true; sleep 2
           ./test-arm64 core
+      - name: With the real Slide Remote
+        run: |
+          U=$(curl -sf -H "Authorization: Bearer ${{ github.token }}" https://api.github.com/repos/sBranha/GoStream-Remote/releases?per_page=30 | grep -o 'https://[^"]*Slide-Remote-Mac-Apple-Silicon-[^"]*zip' | head -1); echo "$U"; curl -sSfL -o /tmp/sr.zip "$U"; ditto -x -k /tmp/sr.zip /Applications; ls -d "/Applications/Slide Remote.app" "/Applications/Google Chrome.app"; defaults write com.google.Chrome DidShowFirstRun -bool true; mkdir -p "$HOME/Library/Application Support/Google/Chrome"; touch "$HOME/Library/Application Support/Google/Chrome/First Run"
+          mkdir -p out; R=0; ./test-arm64 slide /tmp/oc-slide || R=1; screencapture -x out/shot-slide.png || true; pkill -x "Google Chrome" || true; pkill -f "Slide Remote" || true; exit $R
       - name: The Intel half works too
         run: softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1; ./test-x86_64 core
       - name: The finished program, opened like a person would
