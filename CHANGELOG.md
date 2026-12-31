@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.16
+- **Fixed on a Mac:** an error could pop up if the app was brought to the front while it was still starting.
+
 ## 1.9.15
 - **Android:** On a phone, updates go right over the top from now on. **If you already have the Android app, take it off this one last time,** then install the new one.
 - **Fixed: a Mac could say GoStream Remote "is damaged and can't be opened" after downloading it.** The Mac app is signed properly now. A Mac will still ask the first time: open System Settings, then Privacy & Security, and click Open Anyway.

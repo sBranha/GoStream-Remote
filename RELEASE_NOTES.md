@@ -1,4 +1,8 @@
-GoStream Remote 1.9.15
+GoStream Remote 1.9.16
+
+**What's new in 1.9.16**
+
+- **Fixed on a Mac:** an error could pop up if the app was brought to the front while it was still starting.
 
 **What's new in 1.9.15**
 
