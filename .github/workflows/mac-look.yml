@@ -1,0 +1,18 @@
+name: Look at every Mac download
+on: { push: { branches: ['try/mac-look'] } }
+permissions: { contents: read }
+jobs:
+  look:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env: { T: "${{ github.token }}" }
+    steps:
+      - run: |
+          R=https://github.com/sBranha/GoStream-Remote/releases/download; U=https://raw.githubusercontent.com/sBranha/Software-Updates/main
+          feed() { curl -sf $U/$1/latest.json | sed -n 's/.*"installerUrl": *"\([^"]*\)".*/\1/p'; }
+          V8=$(curl -sf -H "Authorization: Bearer $T" https://api.github.com/repos/sBranha/V8HD-Controller/releases/latest | grep -o 'https://[^"]*\.dmg' | head -2)
+          for u in $R/v1.9.15/GoStream-Remote-1.9.15.dmg $R/stage-designer-v1.5.0/Stage-Designer-1.5.0.dmg $R/pickup-caller-v2.2.0/Pickup-Caller-2.2.0.dmg $R/slide-remote-v0.2.0/Slide-Remote-Mac-Apple-Silicon-0.2.0.zip $R/slide-remote-v0.2.0/Slide-Remote-Mac-Intel-0.2.0.zip https://techboothapps.com/files/Service-Check-Mac-Apple-Silicon-1.2.0.zip https://techboothapps.com/files/Service-Check-Mac-Intel-1.2.0.zip https://github.com/sBranha/Software-Updates/releases/download/capturepace-v0.7.0/CapturePace-0.7.0-mac.dmg $(feed hog-remote/macos) $(feed hog-remote/macos-intel) $(feed mix-tag/macos) $(feed mix-tag/macos-intel) $(feed wing-easy-mode/macos) $(feed wing-easy-mode/macos-intel) $V8; do
+            f=$(basename "$u"); rm -rf x; mkdir x; curl -sSfL -o "$f" "$u" || { echo "LOOK $f: could not download"; continue; }
+            case "$f" in *.dmg) hdiutil attach -nobrowse -readonly -mountpoint /tmp/m "$f" >/dev/null; for a in /tmp/m/*.app; do ditto "$a" "x/$(basename "$a")"; done; hdiutil detach /tmp/m >/dev/null;; *) ditto -x -k "$f" x;; esac
+            for a in x/*.app; do B="$a/Contents/MacOS/$(defaults read "$PWD/$a/Contents/Info" CFBundleExecutable)"; o=$(codesign --verify --deep --strict "$a" 2>&1) && r=WHOLE || r="BROKEN ($(echo "$o" | head -1 | sed 's/.*app: //'))"; echo "LOOK $f: $r, $(lipo -archs "$B"), $(codesign -dv "$a" 2>&1 | grep -E 'Signature|Authority' | head -1)"; done; rm -f "$f"
+          done
