@@ -1,7 +1,7 @@
 {
   "name": "pickup-caller",
   "productName": "Pickup Caller",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Call a child's pickup code from the kids' area to the screens and an iPad.",
   "main": "src/main.js",
   "author": "sBranha",
@@ -17,6 +17,7 @@
   },
   "build": {
     "publish": null,
+    "afterPack": "build/sign-mac.js",
     "appId": "com.sbranha.pickupcaller",
     "productName": "Pickup Caller",
     "files": [
@@ -54,7 +55,7 @@
         }
       ],
       "category": "public.app-category.utilities",
-      "identity": "-",
+      "identity": null,
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
       "minimumSystemVersion": "10.15",
