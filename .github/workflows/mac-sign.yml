@@ -1,0 +1,27 @@
+name: Sign the Mac downloads that weren't signed whole
+on: { push: { branches: ['try/mac-look'] } }
+permissions: { contents: write }
+jobs:
+  sign:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env: { T: "${{ github.token }}" }
+    steps:
+      - run: |
+          ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; exit 1; fi; }
+          softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1 || true
+          U=https://raw.githubusercontent.com/sBranha/Software-Updates/main/hog-remote; mkdir in out
+          V8=$(curl -sf -H "Authorization: Bearer $T" https://api.github.com/repos/sBranha/V8HD-Controller/releases/latest | grep -o 'https://[^"]*\.dmg' | head -1); echo "LOOK $V8"
+          for u in $U/macos/Hog-Remote-0.3.9-arm64.dmg $(curl -sf $U/macos-intel/latest.json | sed -n 's/.*"installerUrl": *"\([^"]*\)".*/\1/p') https://github.com/sBranha/Software-Updates/releases/download/capturepace-v0.7.0/CapturePace-0.7.0-mac.dmg $V8; do
+            f=$(basename "$u"); curl -sSfL -o "in/$f" "$u"; echo "LOOK $f was $(shasum -a 256 "in/$f" | cut -c1-64)"
+            hdiutil convert "in/$f" -format UDRW -o rw.dmg >/dev/null; hdiutil resize -size $(( $(stat -f %z rw.dmg)/1048576 + 80 ))m rw.dmg
+            hdiutil attach -nobrowse -mountpoint /tmp/m rw.dmg >/dev/null; A=$(ls -d /tmp/m/*.app); (cd "$A" && find . -type f ! -path '*_CodeSignature*' ! -perm -u+x -exec shasum {} + | sort) > before.txt
+            codesign --force --deep --sign - "$A"; (cd "$A" && find . -type f ! -path '*_CodeSignature*' ! -perm -u+x -exec shasum {} + | sort) > after.txt; ok "$f same contents" 'cmp before.txt after.txt'
+            for i in 1 2 3 4 5; do hdiutil detach /tmp/m >/dev/null && break; sleep 3; done; hdiutil convert rw.dmg -format UDBZ -o "out/$f" >/dev/null; rm rw.dmg
+            hdiutil attach -nobrowse -readonly -mountpoint /tmp/m "out/$f" >/dev/null; ls -A /tmp/m | tr '\n' ' '; N=$(basename "$(ls -d /tmp/m/*.app)"); rm -rf "/Applications/$N"; ditto "/tmp/m/$N" "/Applications/$N"; hdiutil detach /tmp/m >/dev/null; X="/Applications/$N"
+            ok "$f whole" 'codesign --verify --deep --strict "$X"'; B=$(defaults read "$X/Contents/Info" CFBundleExecutable); open "$X"; sleep 25; ok "$f opens and stays open" 'pgrep -f "$X/Contents/MacOS/$B" >/dev/null'; pkill -f "$X/Contents" || true; sleep 4
+            echo "LOOK $f now $(shasum -a 256 "out/$f" | cut -c1-64) $(stat -f %z "out/$f")"
+          done
+          ls ~/Library/Logs/DiagnosticReports 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        with: { name: signed, path: out/ }
