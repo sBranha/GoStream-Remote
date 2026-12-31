@@ -1,0 +1,40 @@
+name: One Click for Mac
+# Builds it for old and new Macs, tests it on real windows, and leaves the finished file on the branch built/one-click-mac.
+on:
+  push:
+    branches: ['try/one-click-mac']
+    paths: ['tools/one-click/mac/**', '.github/workflows/one-click-mac.yml']
+permissions: { contents: write }
+concurrency: { group: one-click-mac, cancel-in-progress: true }
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    defaults: { run: { shell: bash, working-directory: tools/one-click/mac } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          V=1.4.0; echo "V=$V" >> $GITHUB_ENV; sw_vers; swift --version 2>&1 | head -1; A="One Click.app/Contents"; mkdir -p "$A/MacOS" "$A/Resources" out
+          for a in x86_64:10.15 arm64:11.0; do swiftc -O -swift-version 5 -target ${a%:*}-apple-macos${a#*:} Core.swift App.swift main.swift -o one-${a%:*}; swiftc -swift-version 5 -target ${a%:*}-apple-macos${a#*:} Core.swift test/main.swift -o test-${a%:*}; done
+          lipo -create one-x86_64 one-arm64 -output "$A/MacOS/One Click"; mkdir i.iconset; for n in 16 32 128 256 512; do sips -z $n $n icon.png --out i.iconset/icon_${n}x$n.png >/dev/null; m=$((n*2)); sips -z $m $m icon.png --out i.iconset/icon_${n}x$n@2x.png >/dev/null; done; iconutil -c icns i.iconset -o "$A/Resources/icon.icns"
+          printf '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.techboothapps.oneclick</string><key>CFBundleName</key><string>One Click</string><key>CFBundleExecutable</key><string>One Click</string><key>CFBundleIconFile</key><string>icon</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>%s</string><key>CFBundleVersion</key><string>%s</string><key>LSMinimumSystemVersion</key><string>10.15</string><key>LSUIElement</key><true/><key>NSPrincipalClass</key><string>NSApplication</string><key>NSHighResolutionCapable</key><true/><key>NSHumanReadableCopyright</key><string>Built by Steven Branham, techboothapps.com</string></dict></plist>' $V $V > "$A/Info.plist"; plutil -lint "$A/Info.plist"
+          codesign --force -s - "One Click.app"; codesign --verify --deep --strict "One Click.app" && echo "PASS signed whole"; lipo -archs "$A/MacOS/One Click"; for a in x86_64 arm64; do otool -arch $a -l "$A/MacOS/One Click" | grep -E "minos|version 1" | head -1; done; otool -arch x86_64 -L "$A/MacOS/One Click" | grep -i swift | grep -v "/usr/lib/swift" && echo "FAIL needs extra files" || echo "PASS needs nothing extra"
+          mkdir d; ditto "One Click.app" "d/One Click.app"; ln -s /Applications d/Applications; hdiutil create -quiet -volname "One Click" -srcfolder d -format UDZO "out/One-Click-Mac-$V.dmg"; ls -l out
+      - name: Test on real windows
+        run: |
+          allow() { for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do sudo sqlite3 "$db" "INSERT OR REPLACE INTO access(service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES('kTCCServiceAccessibility','$1',$2,2,4,1,'UNUSED',0);" 2>&1 || true; done; }
+          allow "$PWD/test-arm64" 1; allow "$PWD/test-x86_64" 1; allow com.techboothapps.oneclick 0; sudo pkill tccd || true; sleep 2
+          ./test-arm64 core
+      - name: The Intel half works too
+        run: softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1; ./test-x86_64 core
+      - name: The finished program, opened like a person would
+        run: |
+          L="$HOME/Library/Application Support/One Click"; hdiutil attach -quiet -nobrowse -mountpoint /tmp/oc out/*.dmg; ditto "/tmp/oc/One Click.app" "/Applications/One Click.app"; hdiutil detach -quiet /tmp/oc; pic() { screencapture -x out/$1.png || true; }
+          open "/Applications/One Click.app"; sleep 5; pic shot-new; pgrep -x "One Click" && echo "PASS opens with nothing saved"; pkill -x "One Click"; sleep 1
+          ./test-arm64 seed "$L"; open -a TextEdit /tmp/Alpha.txt; open -a Calculator; sleep 4; open "/Applications/One Click.app" --args --window; sleep 4; pic shot-home; pkill -x "One Click"; pkill -x TextEdit; pkill -x Calculator; sleep 2
+          open "/Applications/One Click.app"; ./test-arm64 finished "$L"; pic shot-done; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i "one click" && { echo "FAIL it crashed"; exit 1; } || echo "PASS no crashes"
+      - name: Hand over the files
+        if: always()
+        env: { T: "${{ github.token }}" }
+        run: cd out && shasum -a 256 * && git init -q && git checkout -q -b b && git add -A && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Built from ${GITHUB_SHA}" && git push -qf "https://x-access-token:$T@github.com/${{ github.repository }}" b:refs/heads/built/one-click-mac
