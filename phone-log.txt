@@ -1,0 +1,9 @@
+PASS reads the services by itself
+tap 1 at 802,628
+PASS a tap sends the slide
+PASS Next
+PASS Clear slide
+PASS Settings asks for an Admin PIN
+PASS the app never froze or crashed
+PASS still running
+all good
