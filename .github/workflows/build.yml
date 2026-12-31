@@ -17,6 +17,7 @@ on:
       - 'slide-remote-app/**'
       - '.github/workflows/slide-remote.yml'
       - 'service-check-app/**'
+      - 'mix-tag-app/**'
       - '.github/workflows/service-check.yml'
       - '**.md'
   workflow_dispatch:

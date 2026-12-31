@@ -1,0 +1,21 @@
+name: Try GoStream Remote on a Mac
+on: { push: { branches: ['try/gostream-mac'] } }
+permissions: { contents: read }
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env: { CSC_IDENTITY_AUTO_DISCOVERY: false }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund && npx electron-builder --mac --publish never && ls -l dist/*.dmg
+      - run: |
+          ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; exit 1; fi; }; X="/Applications/GoStream Remote.app"; put() { hdiutil attach -nobrowse -readonly -mountpoint /tmp/mt "$1" >/dev/null; rm -rf "$X"; ditto "/tmp/mt/GoStream Remote.app" "$X"; hdiutil detach /tmp/mt >/dev/null; }
+          V=$(node -p "require('./package.json').version"); curl -sSfL -o old.dmg https://github.com/sBranha/GoStream-Remote/releases/download/v1.9.14/GoStream-Remote-1.9.14.dmg; put old.dmg; codesign --verify --deep --strict "$X" && echo "OLD was whole" || echo "OLD was not whole"
+          put dist/GoStream-Remote-$V.dmg; ok "signature is whole" 'codesign --verify --deep --strict "$X"'; lipo -archs "$X/Contents/MacOS/GoStream Remote"
+          softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1 || true
+          open "$X"; sleep 20; ok "opens and stays open" 'pgrep -x "GoStream Remote"'; ok "right version" '[ "$(defaults read "$X/Contents/Info" CFBundleShortVersionString)" = "$V" ]'; pkill -x "GoStream Remote"; sleep 4
+          arch -x86_64 "$X/Contents/MacOS/GoStream Remote" & sleep 45; ok "the Intel half opens" 'pgrep -x "GoStream Remote"'; pkill -x "GoStream Remote"
+          for f in $(find "$X/Contents/Resources/app.asar.unpacked" -name ffmpeg -type f | tr ' ' '?'); do $f -version | head -1; done; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i gostream && exit 1 || echo "PASS no crashes"
