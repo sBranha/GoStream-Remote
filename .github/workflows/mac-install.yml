@@ -1,0 +1,11 @@
+name: Mac update test
+on:
+  push:
+    branches: ['try/mac-install']
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test --test-reporter=spec test/mac-install.test.js test/handover.test.js
