@@ -38,11 +38,11 @@ h2{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mute
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   let pin = '';
-  try { pin = new URLSearchParams(location.hash.slice(1)).get('pin') || sessionStorage.getItem('gsr-pin') || ''; } catch (e) {}
+  try { pin = new URLSearchParams(location.hash.slice(1)).get('pin') || localStorage.getItem('gsr-pin') || ''; } catch (e) {}
   let S = null, offset = 0;
   const cmd = (c) => fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-GSR': '1', 'X-PIN': pin }, body: JSON.stringify(Object.assign({ type: 'gfx' }, c)) }).then((r) => (r.status === 401 ? (askPin(), { ok: false }) : r.json())).then((r) => { if (r && r.ok === false && r.error) { $('msg').textContent = r.error; setTimeout(() => ($('msg').textContent = ''), 4000); } return r; }).catch(() => ({ ok: false }));
   function askPin() { $('pin').style.display = 'block'; $('main').style.display = 'none'; }
-  $('pingo').onclick = () => { pin = $('pinin').value.trim(); try { sessionStorage.setItem('gsr-pin', pin); } catch (e) {} $('pin').style.display = 'none'; $('main').style.display = ''; connect(); };
+  $('pingo').onclick = () => { pin = $('pinin').value.trim(); try { localStorage.setItem('gsr-pin', pin); } catch (e) {} $('pin').style.display = 'none'; $('main').style.display = ''; connect(); };
   $('hideall').onclick = () => cmd({ op: 'hideAll' });
   $('retake').onclick = () => cmd({ op: 'retake' });
   $('clearall').onclick = () => cmd({ op: 'clearAll' });

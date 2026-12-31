@@ -3,6 +3,7 @@ GoStream Remote 1.9.17
 **What's new in 1.9.17**
 
 - **Fixed: the right PIN could be turned away.** A screen could get locked out for 30 seconds before anybody typed a PIN, and it didn't say so. Now only real wrong guesses count, and it tells you if a PIN is wrong or how long to wait.
+- **You only type the PIN once on each computer or phone.** It used to forget it every time the window closed.
 - On a Mac, if a new version is put in place while the old one is still running, the old one closes and the new one opens when you click it.
 
 **What's new in 1.9.16**

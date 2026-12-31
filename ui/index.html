@@ -716,7 +716,7 @@ document.title=(PANELS[p]||'Panel')+' · GoStream Remote';
 
 /* ---------- Booth connection (when this page is served by GoStream Remote on the booth computer) ---------- */
 let HOSTED=false,hostInfo=null,boothFound=[],boothScan={scanning:false},boothStatus={connected:false},boothPin='',es=null,pinNeeded=false;
-try{boothPin=sessionStorage.getItem('gsr-pin')||''}catch(e){}
+try{boothPin=localStorage.getItem('gsr-pin')||sessionStorage.getItem('gsr-pin')||''}catch(e){}
 const apiCmd=(cmd)=>fetch('/api/cmd',{method:'POST',headers:{'Content-Type':'application/json','X-GSR':'1','X-PIN':boothPin},body:JSON.stringify(cmd)}).then(r=>r.status===401?(pinNeeded=true,renderConnect(),{ok:false}):r.json()).catch(()=>({ok:false}));
 // the Graphics window (gfx-designer.js) lives outside this block: give it what it needs
 // Only the Duet 8 ISO has a web browser built in (MP2 / MP2K). 'yes', 'hdmi' (Deck, Duet: use a computer on an HDMI input),
@@ -943,7 +943,7 @@ function renderRealConnect(){
   $('pinform').onsubmit=async e=>{e.preventDefault();const p=$('pinbox').value.trim(),say=t=>{if($('pinwhy'))$('pinwhy').textContent=t};if(!p)return say('Type the PIN first.');say('Checking…');
    let no;try{const r=await fetch('/api/check',{headers:{'X-PIN':p}});no=r.ok?null:await r.json()}catch(x){return say('Can’t reach the booth computer. Try again.')}
    if(no)return say(no.wait?'Too many wrong tries. Wait '+no.wait+' seconds, then type it again.':'That PIN isn’t right.');
-   boothPin=p;try{sessionStorage.setItem('gsr-pin',boothPin)}catch(x){}pinNeeded=false;openEvents();renderConnect()};return}
+   boothPin=p;try{localStorage.setItem('gsr-pin',boothPin)}catch(x){}pinNeeded=false;openEvents();renderConnect()};return}
  const st=boothStatus,addrs=(hostInfo&&hostInfo.addresses||[]).map(a=>'http://'+a+':'+hostInfo.port);
  const prog=boothScan.scanning?(boothScan.total?`Searching… ${Math.round(100*boothScan.done/boothScan.total)}%`:'Searching…'):'';
  $('app').innerHTML=`<section style="display:flex;flex-direction:column;gap:16px;max-width:1100px">

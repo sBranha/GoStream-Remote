@@ -45,7 +45,7 @@ input{font:inherit;width:80px;padding:8px;border-radius:10px;border:1px solid #2
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   let pin = '';
-  try { pin = new URLSearchParams(location.hash.slice(1)).get('pin') || sessionStorage.getItem('gsr-pin') || ''; } catch (e) {}
+  try { pin = new URLSearchParams(location.hash.slice(1)).get('pin') || localStorage.getItem('gsr-pin') || ''; } catch (e) {}
   if (!pin && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost') { const p = prompt('PIN (leave empty if there is none)'); if (p) pin = p; }
   let S = null, offset = 0;
   const now = () => Date.now() + offset;
