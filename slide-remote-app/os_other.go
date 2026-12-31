@@ -31,8 +31,9 @@ func openWindow(u string) {
 	if runtime.GOOS != "darwin" {
 		return
 	}
-	if _, err := os.Stat("/Applications/Google Chrome.app"); err == nil {
-		if exec.Command("open", "-na", "Google Chrome", "--args", "--app="+u).Run() == nil {
+	if me, err := os.Executable(); err == nil { // its own window, from the same app
+		app := filepath.Dir(filepath.Dir(filepath.Dir(me)))
+		if _, err := os.Stat(filepath.Join(filepath.Dir(me), "Slide Remote Window")); err == nil && exec.Command("open", app).Run() == nil {
 			return
 		}
 	}
