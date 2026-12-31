@@ -46,11 +46,29 @@ func alive(port int) bool {
 	return string(b) == "service-check"
 }
 
+// older says if a different version is still running in the background
+func older(port int) bool {
+	c := http.Client{Timeout: time.Second}
+	r, err := c.Get(fmt.Sprintf("http://127.0.0.1:%d/who", port))
+	if err != nil {
+		return false
+	}
+	defer r.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(r.Body, 100))
+	return string(b) == "service-check" && r.Header.Get("X-Version") != version
+}
+
 func main() {
 	serve := flag.Bool("serve", false, "run quietly, no window")
 	port := flag.Int("port", 8757, "")
 	flag.Parse()
 	if !*serve {
+		if older(*port) { // this one was just put in its place, so that one stops
+			stopOld(*port)
+			for i := 0; i < 50 && alive(*port); i++ {
+				time.Sleep(100 * time.Millisecond)
+			}
+		}
 		if !alive(*port) {
 			me, _ := os.Executable()
 			c := exec.Command(me, "--serve", fmt.Sprintf("--port=%d", *port))
@@ -163,6 +181,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Path
 	switch {
 	case p == "/who":
+		w.Header().Set("X-Version", version)
 		io.WriteString(w, "service-check")
 	case p == "/open" && r.Method == "GET": // stays connected as long as the window is there
 		hd.Set("Content-Type", "text/event-stream")

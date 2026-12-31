@@ -20,6 +20,24 @@ func tell(m string) {
 		exec.Command("osascript", "-e", "display alert \"Service Check\" message "+strconv.Quote(m)).Run()
 	}
 }
+
+// stopOld ends the Service Check that's listening on this port, and nothing else
+func stopOld(port int) {
+	b, _ := exec.Command("lsof", "-nP", "-a", "-iTCP:"+strconv.Itoa(port), "-sTCP:LISTEN", "-t").Output()
+	for _, w := range strings.Fields(string(b)) {
+		pid, err := strconv.Atoi(w)
+		if err != nil || pid == os.Getpid() {
+			continue
+		}
+		c, _ := exec.Command("ps", "-p", w, "-o", "command=").Output()
+		if !strings.Contains(string(c), "Service Check --serve") {
+			continue
+		}
+		if p, err := os.FindProcess(pid); err == nil {
+			p.Signal(syscall.SIGTERM)
+		}
+	}
+}
 func openWindow(u string) {
 	if runtime.GOOS != "darwin" {
 		return
