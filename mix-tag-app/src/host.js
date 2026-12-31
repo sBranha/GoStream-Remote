@@ -122,6 +122,7 @@ function createHost({ dir, onChange, find, siteUrl, vault, address, secureOpts }
   const setMono = () => (room.mono = kind() === 'x32' || !!mics.pans().length);
   const join = (b) => {
     rack.shownAs = (set.shownAs || {})[b.ip] || {};
+    room.labels = (set.labels || {})[b.ip] || {};
     return rack.connect(b.ip, b.port, undefined, b.kind);
   };
   setMono();
@@ -158,6 +159,7 @@ function createHost({ dir, onChange, find, siteUrl, vault, address, secureOpts }
       real = null;
       write('settings', set);
       rack.stop();
+      room.labels = {};
       mics.clear();
       ear.clear();
       if (on) (pretend = {}), (pretendJack = null);
@@ -205,6 +207,20 @@ function createHost({ dir, onChange, find, siteUrl, vault, address, secureOpts }
       write('settings', set);
       rack.shownAs = set.shownAs[set.board.ip];
       await rack.fetchAll();
+      onChange && onChange();
+    },
+    /** What a slider says. Leave it empty to go back. Practice names are forgotten. */
+    callSlider(id, to) {
+      if (!room.sliders().some((s) => s.id === id)) throw new Error('I can’t find that slider.');
+      to = String(to || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 18);
+      const L = { ...room.labels };
+      delete L[id];
+      if (to && to !== room.sliders().find((s) => s.id === id).plain) L[id] = to;
+      room.labels = L;
+      if (!set.practice && set.board) {
+        set.labels = { ...set.labels, [set.board.ip]: L };
+        write('settings', set);
+      }
       onChange && onChange();
     },
     /** A one-time key for a window on this computer that opens one person's sliders. Never written down. */

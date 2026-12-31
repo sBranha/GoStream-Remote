@@ -53,7 +53,7 @@ function info() {
     packs: host.room.packList(), kind: host.kind(),
   };
   // Addresses, the band code and names to delete only show once Admin is unlocked.
-  if (unlocked) Object.assign(o, { packs: o.packs.map((p) => (p.who ? { ...p, phone: host.room.phone(p.bus) } : p)), listen: host.ear.view(), board: host.set.board, called: host.kind() === 'x32' ? host.rack.called : [], code: host.set.code, links: addresses().map((a) => ({ url: `http://${a.ip}:${port}`, card: a.card, vpn: a.vpn })), people: host.room.names(), autostart: autostart(), snag, site: host.cloud.info(), secure: host.secure.info(), front: host.getFront(), icon: host.getName(), logo: host.getLogo() ? 'data:image/png;base64,' + host.getLogo().toString('base64') : '' });
+  if (unlocked) Object.assign(o, { packs: o.packs.map((p) => (p.who ? { ...p, phone: host.room.phone(p.bus) } : p)), listen: host.ear.view(), board: host.set.board, called: host.kind() === 'x32' ? host.rack.called : [], sliders: host.room.sliders(), code: host.set.code, links: addresses().map((a) => ({ url: `http://${a.ip}:${port}`, card: a.card, vpn: a.vpn })), people: host.room.names(), autostart: autostart(), snag, site: host.cloud.info(), secure: host.secure.info(), front: host.getFront(), icon: host.getName(), logo: host.getLogo() ? 'data:image/png;base64,' + host.getLogo().toString('base64') : '' });
   return o;
 }
 const push = () => {
@@ -166,6 +166,7 @@ handle('use', (ip) => {
   return host.use(ip);
 });
 handle('callpack', (a) => host.callPack(String((a && a.from) || ''), a && a.to));
+handle('callslider', (a) => host.callSlider(String((a && a.id) || ''), a && a.to));
 handle('practice', (on) => host.practice(on));
 handle('free', (bus) => host.room.free(+bus));
 handle('freeall', () => host.room.freeAll());

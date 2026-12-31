@@ -42,6 +42,7 @@ function createUpdater({ onState }) {
       try {
         const r = await net.fetch(url, { cache: 'no-store', headers, signal: AbortSignal.timeout(10000) });
         if (r.ok) return await r.json();
+        if (r.status === 404) return {}; // nothing put out for this one yet
       } catch (e) {}
     return null;
   }

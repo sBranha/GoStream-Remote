@@ -1,3 +1,3 @@
 - Works with the Behringer X32 and Midas M32 too, not just the WING.
-- On an X32 or M32 you can rename a pack in Mix Tag. The board keeps its own names.
+- Name the sliders what your team calls them, in Admin. On an X32 or M32 you can rename packs too. The board keeps its own names.
 - A newly installed Mix Tag shuts down an older one that's still running.

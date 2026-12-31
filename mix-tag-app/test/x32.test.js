@@ -105,3 +105,28 @@ test('two mixes tied together are one pack', async () => {
     assert.deepStrictEqual(h.room.packList().map((p) => p.bus), [1, 3, 4]);
   } finally { h.close(); f.close(); }
 });
+test('sliders can be named, and the names come back after a restart', async () => {
+  const { f, h, make } = await setup();
+  await h.use('127.0.0.1');
+  const tracks = (x) => x.room.sliders().find((s) => s.id === 'tracks');
+  assert.deepStrictEqual(tracks(h), { id: 'tracks', plain: 'Computer', name: 'Computer' });
+  h.callSlider('tracks', '  iPod   and Screen ');
+  assert.throws(() => h.callSlider('nope', 'x'), /find that slider/);
+  assert.strictEqual(tracks(h).name, 'iPod and Screen');
+  const g = h.room.groups(2, 0).find((x) => x.id === 'tracks');
+  assert.deepStrictEqual(g.ch.map((c) => h.room.chName(c, g)), ['iPod and Screen', 'USB L']);
+  assert.strictEqual(f.sets.length, 0);
+  h.close();
+  const h2 = make();
+  try {
+    await h2.start();
+    assert.strictEqual(tracks(h2).name, 'iPod and Screen');
+    await h2.practice(true);
+    assert.strictEqual(tracks(h2).name, tracks(h2).plain);
+    h2.callSlider('drums', 'Kit');
+    await h2.practice(false);
+    assert.deepStrictEqual(h2.room.labels, { tracks: 'iPod and Screen' });
+    h2.callSlider('tracks', '');
+    assert.strictEqual(tracks(h2).name, 'Computer');
+  } finally { h2.close(); f.close(); }
+});

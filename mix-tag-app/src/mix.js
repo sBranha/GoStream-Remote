@@ -67,6 +67,7 @@
       this.watch = {}; // booth windows looking in: dev -> {bus, who}
       this.packs = {}; // bus -> {who, dev, mic, off}
       this.busyPacks = new Set();
+      this.labels = {}; // slider -> what this church calls it
       this.starters = {}; // kind -> {mix, ts}. ts 1 means worked out from the board, not picked by anybody
     }
     setBoard(b) {
@@ -366,7 +367,7 @@
       return {
         who: h.who, bus: h.bus, pack: norm(this.board.bus[h.bus].name), mic: h.mic, singer: groupOf(this.board.bus[h.bus].name) === 'singers',
         logo: this.logo || '', seen: Object.values(this.watch).some((w) => h.who && w.bus === h.bus && w.who === h.who), lock: !!p.lock, grip: !!p.grip, pin: !!p.pin, saved: (earsOf(p)[kind] || {}).when || 0, kind: EARS[kind], kid: kind, ears: Object.entries(earsOf(p)).map(([k, e]) => ({ id: k, name: EARS[k], when: e.when, here: k === kind })), undo: !!h.before, over: !!h.start, starter: !!this.starters[kind], help: !!h.help, busy: this.busyPacks.has(h.bus), vol: r1(this.board.bus[h.bus].fdr), volCol: this.colorOf(h.who, 'vol'),
-        groups: this.shown(h.bus, h.mic).map((g) => ({ id: g.id, label: this.called(g), ...(g.mine ? { mine: true } : {}), by: g.id === 'me' || g.mine ? '' : this.crew(g, h.bus), col: this.colorOf(h.who, g.id, g.ch), lvl: this.top(g.ch, h.bus), mute: g.ch.every((c) => !this.on(c, h.bus)), ch: g.ch.map((c) => ({ ch: c, name: nice(this.board.ch[c].name), ...this.tag(c, h.bus), col: this.colorOf(h.who, 'ch:' + c, [c], g.id), lvl: this.lvl(c, h.bus), mute: !this.on(c, h.bus) })) })),
+        groups: this.shown(h.bus, h.mic).map((g) => ({ id: g.id, label: this.called(g), ...(g.mine ? { mine: true } : {}), by: g.id === 'me' || g.mine ? '' : this.crew(g, h.bus), col: this.colorOf(h.who, g.id, g.ch), lvl: this.top(g.ch, h.bus), mute: g.ch.every((c) => !this.on(c, h.bus)), ch: g.ch.map((c) => ({ ch: c, name: this.chName(c, g), ...this.tag(c, h.bus), col: this.colorOf(h.who, 'ch:' + c, [c], g.id), lvl: this.lvl(c, h.bus), mute: !this.on(c, h.bus) })) })),
       };
     }
     put(bus, ch, lvl) {
@@ -627,7 +628,22 @@
     }
     /** A board that plays its tracks off an iPod calls them that. Everybody else's say Tracks. */
     called(g) {
-      return g.id === 'tracks' && g.ch.some((c) => /IPOD/.test(norm(this.board.ch[c].name))) ? 'iPod' : g.label;
+      return (g.id !== 'me' && this.labels[g.id]) || this.plainName(g);
+    }
+    plainName(g) {
+      if (g.id !== 'tracks') return g.label;
+      const L = g.ch.map((c) => norm(this.board.ch[c].name)).filter((n) => !/^USB\b/.test(n));
+      return L.some((n) => /IPOD/.test(n)) ? 'iPod' : L.length && L.every((n) => /^COMPUTER\b/.test(n)) ? 'Computer' : g.label;
+    }
+    /** One channel on a slider somebody named goes by that name too. The USB returns don't count. */
+    chName(c, g) {
+      const real = g.ch.filter((x) => !/^USB\b/.test(norm(this.board.ch[x].name)));
+      return g.id !== 'me' && g.id !== 'singers' && this.labels[g.id] && real.length === 1 && real[0] === +c ? this.labels[g.id] : nice(this.board.ch[c].name);
+    }
+    /** Every slider this board has, for Admin. */
+    sliders() {
+      const all = Object.keys(this.board.ch).map(Number);
+      return GROUPS.map(([id, label]) => ({ id, label, ch: all.filter((c) => groupOf(this.board.ch[c].name) === id) })).filter((g) => g.ch.length).map((g) => ({ id: g.id, plain: this.plainName(g), name: this.called(g) }));
     }
     /** Who's on this channel today, singer or band. one: it's just their channel, so the slider can go by their name.
      *  A drummer has a whole kit, so those keep saying Kick and Snare with the name under it. Two people it could be: nobody. */
