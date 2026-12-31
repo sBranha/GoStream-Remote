@@ -4,7 +4,9 @@ const path = require('path');
 const { open } = require('./settings'), { createHost } = require('./host'), { createUpdater } = require('./updater');
 const SELF = process.argv.includes('--self-test'), SITE = 'https://techboothapps.com';
 let win = null, host = null, port = 0, quitting = false, held = false, menu = null;
+const { handOver } = require('./handover'); // a newer one was put in its place while this one was running
 if (!app.requestSingleInstanceLock()) app.quit();
+app.on('activate', () => handOver(app));
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
 const startup = (s) => { if (process.platform !== 'linux' && app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!s.startup }); };
 /*

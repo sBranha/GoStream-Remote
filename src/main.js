@@ -18,6 +18,7 @@ const { createUpdater } = require('./updater');
 const UI_DIR = path.join(__dirname, '..', 'ui');
 const DEFAULT_PORT = 8733;
 
+const { handOver } = require('./handover'); // a newer one was put in its place while this one was running
 let settings;
 let started = false; // the first window is on its way up; until then a click on the Dock icon has nothing to bring back
 let win = null;
@@ -636,7 +637,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('window-all-closed', () => app.quit());
   app.on('activate', () => {
-    if (!started || win) return; // a Mac says this while it's still starting too
+    if (!started || handOver(app) || win) return; // a Mac says this while it's still starting too
     if (settings.mode === 'host' && host) {
       createWindow();
       win.loadURL(localPanelUrl());

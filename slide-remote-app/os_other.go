@@ -27,6 +27,24 @@ func tell(m string) {
 func taskbar() (o [2]float64) { return } // only Windows has one that gets in the way
 func tray(home string)        {}         // the icon by the clock is only on Windows
 func trayOff()                {}
+
+// stopOld ends the Slide Remote that's listening on this port, and nothing else
+func stopOld(port int) {
+	b, _ := exec.Command("lsof", "-nP", "-a", "-iTCP:"+itoa(port), "-sTCP:LISTEN", "-t").Output()
+	for _, w := range strings.Fields(string(b)) {
+		pid, err := strconv.Atoi(w)
+		if err != nil || pid == os.Getpid() {
+			continue
+		}
+		c, _ := exec.Command("ps", "-p", w, "-o", "command=").Output()
+		if !strings.Contains(string(c), "Slide Remote --serve") && runtime.GOOS == "darwin" {
+			continue
+		}
+		if p, err := os.FindProcess(pid); err == nil {
+			p.Signal(syscall.SIGTERM)
+		}
+	}
+}
 func openWindow(u string) {
 	if runtime.GOOS != "darwin" {
 		return

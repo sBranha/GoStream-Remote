@@ -10,6 +10,7 @@ const SELF_TEST = process.argv.includes('--self-test');   // the build opens the
 let win = null, ready = false, waiting = null, closing = false;
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
+const { handOver } = require('./handover'); // a newer one was put in its place while this one was running
 if (!app.requestSingleInstanceLock()) app.quit();
 
 const lookIn = (args) => args.slice(1).find((a) => /\.(stagelook|stage\.json)$/i.test(a));
@@ -74,6 +75,6 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((wc, what, cb) => cb(/^clipboard|fullscreen/.test(what)));
   if (SELF_TEST) setTimeout(() => app.exit(2), 60000);
   menu(); waiting = waiting || lookIn(process.argv); createWindow(); updater.start();
-  app.on('activate', () => { if (!win) createWindow(); });
+  app.on('activate', () => { if (!handOver(app) && !win) createWindow(); });
 });
 app.on('window-all-closed', () => app.quit());
