@@ -1,5 +1,5 @@
 'use strict';
-/* Keeps Mix Tag's picture of the in-ear board fresh and makes sure every move really lands on it. */
+/* Keeps X32 Ears's picture of the in-ear board fresh and makes sure every move really lands on it. */
 const { open, same } = require('./board');
 const x32 = require('./x32');
 const { sendPath } = require('./mix');
@@ -27,7 +27,7 @@ class Rack {
     this.want = new Map();
     this.miss = 0;
     this.meters = new Meters();
-    this.shownAs = {}; // board name -> what Mix Tag calls it. The board itself keeps its own.
+    this.shownAs = {}; // board name -> what X32 Ears calls it. The board itself keeps its own.
     this.called = []; // [{board, name}] for every pack
   }
   /** One read at a time. */

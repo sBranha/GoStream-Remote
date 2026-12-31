@@ -1,7 +1,7 @@
 {
-  "name": "mix-tag",
-  "productName": "Mix Tag",
-  "version": "0.1.36",
+  "name": "x32-ears",
+  "productName": "X32 Ears",
+  "version": "0.1.0",
   "description": "Everybody's own in-ear mix, on any pack.",
   "main": "src/main.js",
   "author": "sBranha",
@@ -19,8 +19,8 @@
     "electron-builder": "25.1.8"
   },
   "build": {
-    "appId": "com.sbranha.mixtag",
-    "productName": "Mix Tag",
+    "appId": "com.sbranha.x32ears",
+    "productName": "X32 Ears",
     "files": [
       "src/**/*",
       "ui/**/*",
@@ -57,13 +57,14 @@
       "gatekeeperAssess": false,
       "category": "public.app-category.music",
       "extendInfo": {
-        "NSLocalNetworkUsageDescription": "Mix Tag uses the local network to talk to the sound board and to let phones and iPads use it."
+        "NSLocalNetworkUsageDescription": "X32 Ears uses the local network to talk to the sound board and to let phones and iPads use it."
       }
     },
     "dmg": {
-      "artifactName": "Mix-Tag-${version}-${arch}.dmg",
+      "artifactName": "X32-Ears-${version}-${arch}.dmg",
       "format": "UDBZ"
     },
     "afterPack": "tools/sign-mac.js"
-  }
+  },
+  "only": "x32"
 }

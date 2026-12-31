@@ -1,0 +1,79 @@
+name: X32 Ears
+# Builds and tries out the Windows and Mac installers, then leaves them on built/x32-ears. A test version, linked from the private page.
+on:
+  push:
+    branches: ['try/x32-ears']
+    paths: ["x32-ears-app/**", ".github/workflows/x32-ears.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: x32-ears
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: x32-ears-app
+    shell: bash
+env:
+  CSC_IDENTITY_AUTO_DISCOVERY: false
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund && node --test --test-force-exit test/*.test.js
+      - name: Build
+        run: |
+          V=$(node -p "require('./package.json').version"); echo "V=$V" >> $GITHUB_ENV; npx electron-builder --win --publish never
+          M="/c/Program Files (x86)/NSIS/makensis.exe"; [ -f "$M" ] || choco install nsis -y --no-progress | tail -2
+          MSYS2_ARG_CONV_EXCL='*' "$M" /V2 "/DVER=$V" "/DAPP=$(cygpath -w "$PWD/dist/win-unpacked")" "/DICO=$(cygpath -w "$PWD/build/icon.ico")" "/DOUT=$(cygpath -w "$PWD/X32-Ears-Setup-$V.exe")" tools/installer.nsi; ls -l *.exe
+      - name: Scan it, put it over the last one, open it, take it off
+        shell: powershell
+        run: |
+          $bad = 0; function Ok($n, $v) { if ($v) { "PASS $n" } else { "FAIL $n"; $script:bad++ } }
+          function Page { foreach ($i in 1..30) { try { return (Invoke-WebRequest http://127.0.0.1:8740/ -UseBasicParsing -TimeoutSec 3).Content } catch { Start-Sleep 1 } }; '' }
+          function Ver { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\X32 Ears' -ErrorAction SilentlyContinue).DisplayVersion }
+          $mp = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName; if (-not $mp) { $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" }
+          $new = (Get-Item X32-Ears-Setup-*.exe).FullName; & $mp -Scan -ScanType 3 -File $new -DisableRemediation | Select-Object -Last 1; Ok 'Defender finds nothing' ($LASTEXITCODE -eq 0)
+          $exe = "$env:LOCALAPPDATA\Programs\X32 Ears\X32 Ears.exe"; $p = Start-Process $new '/S --force-run' -PassThru; if (-not $p.WaitForExit(180000)) { 'installer still running' }; Start-Sleep 5; Ok 'it installs' ((Ver) -eq $env:V)
+          Ok 'and opens by itself' ((Page) -match ('VER="' + [regex]::Escape($env:V) + '"'))
+          Start-Process "$env:LOCALAPPDATA\Programs\X32 Ears\Uninstall X32 Ears.exe" '/S' -Wait; Start-Sleep 8; Ok 'comes off clean' (-not (Test-Path $exe) -and -not (Ver)); exit $bad
+      - uses: actions/upload-artifact@v4
+        with: { name: x32-ears-windows, path: x32-ears-app/X32-Ears-Setup-*.exe, retention-days: 3 }
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund && node --test --test-force-exit test/*.test.js
+      - run: npx electron-builder --mac --publish never; ls -l dist/*.dmg
+      - name: Open it like a person would
+        run: |
+          V=$(node -p "require('./package.json').version"); ok() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; exit 1; fi; }; page() { for i in $(seq 1 100); do curl -sf http://127.0.0.1:8740/ && return; sleep 1; done; }
+          softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1 || true
+          for a in arm64 x64; do
+            hdiutil attach -nobrowse -readonly -mountpoint /tmp/mt dist/X32-Ears-$V-$a.dmg >/dev/null; rm -rf "/Applications/X32 Ears.app"; ditto "/tmp/mt/X32 Ears.app" "/Applications/X32 Ears.app"; ls /tmp/mt; hdiutil detach /tmp/mt >/dev/null
+            X="/Applications/X32 Ears.app"; ok "$a signature is whole" 'codesign --verify --deep --strict "$X"'; lipo -archs "$X/Contents/MacOS/X32 Ears"
+            open "$X" || true; page > p.html; [ -s p.html ] || { pgrep -fl "X32 Ears" | head -3; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | tail -3; lsof -nP -iTCP:8740-8750 -sTCP:LISTEN || true; }; ok "$a opens" 'grep -q "VER=\"$V\"" p.html'; sleep 2; screencapture -x ../mac-$a.png || true
+            open "$X"; sleep 3; ok "$a opening it twice is fine" '[ $(pgrep -x "X32 Ears" | wc -l) -eq 1 ]'
+            osascript -e 'tell application "X32 Ears" to quit' || pkill -x "X32 Ears"; sleep 4; ok "$a quits" '! pgrep -x "X32 Ears"'
+          done; cat "$HOME/Library/Application Support/x32-ears/errors.txt" 2>/dev/null || cat "$HOME/Library/Application Support/X32 Ears/errors.txt" 2>/dev/null || echo "no errors written"
+      - uses: actions/upload-artifact@v4
+        with: { name: x32-ears-mac, path: "x32-ears-app/dist/*.dmg", retention-days: 3 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures-mac, path: "mac-*.png", retention-days: 3 }
+  hand-over:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: . } }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true, path: files }
+      - run: cd files && ls -l && sha256sum * && git init -q && git checkout -q -b b && git add -A && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Built from ${GITHUB_SHA}" && git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO" b:refs/heads/built/x32-ears

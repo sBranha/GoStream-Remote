@@ -1,5 +1,5 @@
 'use strict';
-/* Mix Tag on the booth computer. The window here is for the sound booth; singers use the page on their phones. */
+/* X32 Ears on the booth computer. The window here is for the sound booth; singers use the page on their phones. */
 const { app, BrowserWindow, ipcMain, powerSaveBlocker, Menu, Tray, nativeImage, dialog, screen, safeStorage } = require('electron');
 const fs = require('fs');
 const os = require('os');
@@ -78,7 +78,7 @@ function helpBox() {
     if (helpWin.getBounds().height !== box.height) helpWin.setBounds(box);
     return;
   }
-  const w = (helpWin = new BrowserWindow({ ...box, show: false, frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, backgroundColor: '#C92A2F', title: 'Mix Tag', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } }));
+  const w = (helpWin = new BrowserWindow({ ...box, show: false, frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, backgroundColor: '#C92A2F', title: 'X32 Ears', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } }));
   w.setAlwaysOnTop(true, 'screen-saver');
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   w.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -132,7 +132,7 @@ async function openMix(bus) {
   // nobody on it, so nobody has been keeping it fresh
   if (!host.room.packs[+bus]) await host.rack.refresh(+bus);
   const tok = host.peek(bus);
-  const w = (mixWin = new BrowserWindow({ width: 1100, height: 700, minWidth: 700, minHeight: 480, backgroundColor: '#0F1216', title: 'Mix Tag', autoHideMenuBar: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, partition: 'booth-mix' } }));
+  const w = (mixWin = new BrowserWindow({ width: 1100, height: 700, minWidth: 700, minHeight: 480, backgroundColor: '#0F1216', title: 'X32 Ears', autoHideMenuBar: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, partition: 'booth-mix' } }));
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   w.webContents.on('will-navigate', (e) => e.preventDefault());
   w.on('closed', () => {
@@ -236,7 +236,7 @@ function show() {
     return win.focus();
   }
   win = new BrowserWindow({
-    width: 1080, height: 780, minWidth: 420, minHeight: 480, backgroundColor: '#0F1216', title: 'Mix Tag', autoHideMenuBar: true,
+    width: 1080, height: 780, minWidth: 420, minHeight: 480, backgroundColor: '#0F1216', title: 'X32 Ears', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.loadFile(path.join(__dirname, '..', 'ui', 'booth.html'));
@@ -265,7 +265,7 @@ else {
     try {
       port = await host.listen();
     } catch (e) {
-      dialog.showErrorBox('Mix Tag', 'I couldn’t start the page for the phones. Restart the computer and try again.');
+      dialog.showErrorBox('X32 Ears', 'I couldn’t start the page for the phones. Restart the computer and try again.');
       return app.quit();
     }
     if (host.set.first !== false) {
@@ -277,8 +277,8 @@ else {
     try {
       const pic = nativeImage.createFromPath(path.join(__dirname, '..', 'ui', 'tray.png'));
       tray = new Tray(MAC ? pic.resize({ width: 18, height: 18 }) : pic);
-      tray.setToolTip('Mix Tag');
-      tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Mix Tag', click: show }, { type: 'separator' }, { label: 'Quit (singers lose their faders)', click: () => app.quit() }]));
+      tray.setToolTip('X32 Ears');
+      tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open X32 Ears', click: show }, { type: 'separator' }, { label: 'Quit (singers lose their faders)', click: () => app.quit() }]));
       if (!MAC) tray.on('click', show); // on a Mac a click opens the menu
     } catch (e) {
       tray = null;

@@ -9,7 +9,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 
-const BASE = 'https://raw.githubusercontent.com/sBranha/Software-Updates/main/mix-tag/';
+const BASE = 'https://raw.githubusercontent.com/sBranha/Software-Updates/main/x32-ears/';
 const parse = (v) => (/^(\d+)\.(\d+)\.(\d+)$/.exec(String(v)) || []).slice(1).map(Number);
 function newer(a, b) {
   const x = parse(a);
@@ -33,7 +33,7 @@ function createUpdater({ onState }) {
   };
   /** The raw page can hang on to an old answer for 5 minutes, so ask GitHub's API first (it allows 60 an hour). */
   async function latest() {
-    const file = 'mix-tag/' + os + '/latest.json';
+    const file = 'x32-ears/' + os + '/latest.json';
     const tries = [
       ['https://api.github.com/repos/sBranha/Software-Updates/contents/' + file, { Accept: 'application/vnd.github.raw+json' }],
       [BASE + os + '/latest.json?t=' + Date.now(), {}],
@@ -42,6 +42,7 @@ function createUpdater({ onState }) {
       try {
         const r = await net.fetch(url, { cache: 'no-store', headers, signal: AbortSignal.timeout(10000) });
         if (r.ok) return await r.json();
+        if (r.status === 404) return {}; // nothing put out for this one yet
       } catch (e) {}
     return null;
   }
@@ -66,7 +67,7 @@ function createUpdater({ onState }) {
       if (!r.ok) throw new Error('The download didn’t work. Try again.');
       const buf = Buffer.from(await r.arrayBuffer());
       if (crypto.createHash('sha256').update(buf).digest('hex') !== info.sha256.toLowerCase()) throw new Error('The download came through damaged, so I didn’t install it. Try again.');
-      const file = path.join(fs.mkdtempSync(path.join(app.getPath('temp'), 'mix-tag-')), path.basename(new URL(info.installerUrl).pathname));
+      const file = path.join(fs.mkdtempSync(path.join(app.getPath('temp'), 'x32-ears-')), path.basename(new URL(info.installerUrl).pathname));
       fs.writeFileSync(file, buf);
       set({ state: 'installing', version: info.version });
       if (process.platform === 'win32') {
@@ -77,7 +78,7 @@ function createUpdater({ onState }) {
         // a Mac opens the download, and the new one gets dragged over the old one
         set({ state: 'drag', version: info.version });
         const bad = await shell.openPath(file);
-        if (bad) throw new Error('The download wouldn’t open. Get it from techboothapps.com/mix-tag.');
+        if (bad) throw new Error('The download wouldn’t open. Get it from techboothapps.com.');
         return setTimeout(() => app.quit(), 9000);
       }
       setTimeout(() => app.quit(), 500);

@@ -1,7 +1,7 @@
 'use strict';
 /*
  * Keeps saved mixes on the church's website, with a full copy on this computer.
- * Mix Tag always works from the copy here, so a dead internet never stops a Sunday.
+ * X32 Ears always works from the copy here, so a dead internet never stops a Sunday.
  * The newest change to each person wins, one person at a time, so two computers never wipe each other out.
  */
 const crypto = require('crypto');
@@ -120,7 +120,7 @@ class Cloud {
     }
     const j = await r.json().catch(() => null);
     if (r.status === 409) return null;
-    if (!r.ok || !j) throw new Error((j && j.error) || (r.status === 404 ? 'The Mix Tag file isn’t on that website yet.' : 'The website didn’t answer right.'));
+    if (!r.ok || !j) throw new Error((j && j.error) || (r.status === 404 ? 'The X32 Ears file isn’t on that website yet.' : 'The website didn’t answer right.'));
     return j;
   }
   /** Hook up a website. Whatever is there and whatever is here end up in both places. */

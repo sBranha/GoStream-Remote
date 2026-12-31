@@ -71,7 +71,7 @@ function createHost({ dir, onChange, find, siteUrl, vault, address, secureOpts }
     write('settings', set);
   }
   // what phones call it under the icon, so a church and a house can tell theirs apart. Stays on this computer.
-  const getName = () => set.icon || 'Mix Tag';
+  const getName = () => set.icon || 'X32 Ears';
   const getFront = () => (set.front && set.front.lines.length ? { lines: set.front.lines, color: set.front.color, white: set.front.white !== false, logo: room.logo } : null);
   // practice people stay out of it: the website only ever sees the real list
   let real = set.practice ? room.people : null;
@@ -118,7 +118,7 @@ function createHost({ dir, onChange, find, siteUrl, vault, address, secureOpts }
     },
   });
   const kind = () => (set.practice ? 'wing' : (set.board || {}).kind || 'wing');
-  // an X32 pack is one cable, so Mix Tag leaves left and right alone there
+  // an X32 pack is one cable, so X32 Ears leaves left and right alone there
   const setMono = () => (room.mono = kind() === 'x32' || !!mics.pans().length);
   const join = (b) => {
     rack.shownAs = (set.shownAs || {})[b.ip] || {};
@@ -175,7 +175,7 @@ function createHost({ dir, onChange, find, siteUrl, vault, address, secureOpts }
     },
     async use(ip) {
       const f = (await find({ ip })).find((b) => b.kind === 'wing' || b.kind === 'x32');
-      if (!f) throw new Error('No WING or X32 answered at that address.');
+      if (!f) throw new Error('No X32 or M32 answered at that address.');
       if (set.practice) room.starters = read('starters', {});
       set.practice = false;
       real = null;
@@ -194,7 +194,7 @@ function createHost({ dir, onChange, find, siteUrl, vault, address, secureOpts }
       setMono();
       return true;
     },
-    /** What Mix Tag calls a pack (and the mic with the same name). Only here: nothing on the board changes. */
+    /** What X32 Ears calls a pack (and the mic with the same name). Only here: nothing on the board changes. */
     async callPack(from, to) {
       if (kind() !== 'x32' || set.practice) throw new Error('That’s only for an X32 or M32.');
       const was = rack.called.find((p) => p.board === from);

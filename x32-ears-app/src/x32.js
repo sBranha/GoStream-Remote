@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Behringer X32 / Midas M32. The rest of Mix Tag only knows WING-style addresses ("/ch/3/send/2/lvl").
+ * Behringer X32 / Midas M32. The rest of X32 Ears only knows WING-style addresses ("/ch/3/send/2/lvl").
  * This link turns those into X32 ones and back, and it can only ever change three things:
  * a channel's level to a pack, that level's on/off, and a pack's own volume.
  * It only asks (UDP 10023). It never uses /xremote, because the board has few of those and X32-Edit and iPads need them.
@@ -23,10 +23,10 @@ function toPos(d, steps) {
   const f = d < -60 ? (d + 90) / 480 : d < -30 ? (d + 70) / 160 : d < -10 ? (d + 50) / 80 : (d + 30) / 40;
   return Math.max(0, Math.min(1, Math.round(f * steps) / steps));
 }
-/** X32 colors: off, red, green, yellow, blue, pink, cyan, white, then the same again reversed. In Mix Tag's own numbers. */
+/** X32 colors: off, red, green, yellow, blue, pink, cyan, white, then the same again reversed. In X32 Ears's own numbers. */
 const COLOR = [1, 9, 5, 7, 2, 11, 4, 1];
 
-/** Mix Tag's address -> {to: the board's address, kind}. Nothing else gets through. */
+/** X32 Ears's address -> {to: the board's address, kind}. Nothing else gets through. */
 function native(p) {
   let m;
   if ((m = /^\/(ch|aux|bus)\/(\d+)\/(name|col|fdr)$/.exec(p))) {

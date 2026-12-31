@@ -1,5 +1,5 @@
 /*
- * Mix Tag rules, shared by the booth computer and the tap-through demo.
+ * X32 Ears rules, shared by the booth computer and the tap-through demo.
  * One person holds one pack. They can only ever move the levels going to that pack.
  */
 (function (root) {
@@ -265,7 +265,7 @@
       for (const b of Object.keys(this.packs)) if (this.packs[b].dev === dev) Object.assign(this.packs[b], { dev: null, last: Date.now() });
       this.keep();
     }
-    /** Their phone has Mix Tag open right now. */
+    /** Their phone has X32 Ears open right now. */
     here(dev) {
       const p = Object.values(this.packs).find((x) => x.dev === dev);
       if (p) (p.last = Date.now()), delete p.away;

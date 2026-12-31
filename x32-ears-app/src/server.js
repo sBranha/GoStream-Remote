@@ -15,7 +15,7 @@ const STATIC = {
   '/icon-512.png': [ui('icon-512.png'), 'image/png'],
   '/awake.mp4': [ui('awake.mp4'), 'video/mp4'],
   '/awake.webm': [ui('awake.webm'), 'video/webm'],
-  '/manifest.json': [JSON.stringify({ name: 'Mix Tag', short_name: 'Mix Tag', display: 'fullscreen', background_color: '#0F1216', theme_color: '#0F1216', icons: [192, 512].map((s) => ({ src: `/icon-${s}.png`, sizes: `${s}x${s}`, type: 'image/png', purpose: 'any maskable' })) }), 'application/manifest+json'],
+  '/manifest.json': [JSON.stringify({ name: 'X32 Ears', short_name: 'X32 Ears', display: 'fullscreen', background_color: '#0F1216', theme_color: '#0F1216', icons: [192, 512].map((s) => ({ src: `/icon-${s}.png`, sizes: `${s}x${s}`, type: 'image/png', purpose: 'any maskable' })) }), 'application/manifest+json'],
 };
 STATIC['/favicon.ico'] = STATIC['/icon-192.png'];
 const HEAD = { 'X-Mix': require('../package.json').version, 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' };
@@ -118,7 +118,7 @@ function createServer({ room, rack, page, getCode, devices, saveDevices, booth, 
       return finished === true ? room.release(d) : room.leave(d);
     },
   };
-  const label = () => (getName && getName()) || 'Mix Tag';
+  const label = () => (getName && getName()) || 'X32 Ears';
   const handler = async (q, r) => {
     const send = (code, body, type) => {
       r.writeHead(code, { ...HEAD, 'Content-Type': type || 'application/json; charset=utf-8' });
@@ -130,7 +130,7 @@ function createServer({ room, rack, page, getCode, devices, saveDevices, booth, 
       const url = q.url.split('?')[0];
       if (q.method === 'GET' && url === '/') {
         r.setHeader('Content-Security-Policy', `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'${named() ? ' https://' + named() + ' https://' + named() + ':8743' : ''}; img-src data: 'self'; media-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`);
-        return send(200, page.replace('app-title" content="Mix Tag"', () => 'app-title" content="' + label().replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';') + '"').replace('window.FRONT=null', () => 'window.FRONT=' + JSON.stringify((getFront && getFront()) || null).replace(/</g, '\\u003c')), 'text/html; charset=utf-8');
+        return send(200, page.replace('app-title" content="X32 Ears"', () => 'app-title" content="' + label().replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';') + '"').replace('window.FRONT=null', () => 'window.FRONT=' + JSON.stringify((getFront && getFront()) || null).replace(/</g, '\\u003c')), 'text/html; charset=utf-8');
       }
       // Android wants to be told where the app opens. An iPhone keeps the address it was added from, code and all.
       if (q.method === 'GET' && url === '/manifest.json') return send(200, JSON.stringify({ ...JSON.parse(STATIC[url][0]), name: label(), short_name: label(), ...(/Android/.test(q.headers['user-agent'] || '') ? { id: '/', start_url: '/', scope: '/' } : {}) }), STATIC[url][1]);

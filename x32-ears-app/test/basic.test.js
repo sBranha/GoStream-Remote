@@ -5,7 +5,7 @@ const start = async () => { const h = createHost({ dir: fs.mkdtempSync(path.join
 test('a new copy starts empty: no board, no people, no opening page', async () => {
   const { h, port } = await start();
   try {
-    assert.deepStrictEqual([h.set.board, h.room.names(), h.getFront(), h.getName(), h.rack.online], [null, [], null, 'Mix Tag', false]);
+    assert.deepStrictEqual([h.set.board, h.room.names(), h.getFront(), h.getName(), h.rack.online], [null, [], null, 'X32 Ears', false]);
     assert.match(await (await fetch(`http://127.0.0.1:${port}/`)).text(), /window\.VER="\d/);
   } finally { h.close(); }
 });

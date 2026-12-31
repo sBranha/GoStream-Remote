@@ -4,6 +4,8 @@ const dgram = require('dgram');
 const os = require('os');
 const osc = require('./osc');
 
+// a copy made for just one kind of board never shows the others
+const ONLY = require('../package.json').only;
 const PORT = { wing: 2223, x32: 10023 };
 const FIND = { wing: 2222, x32: 10023 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -48,7 +50,7 @@ function find({ ip, ms = 1500, ports = FIND } = {}) {
     s.on('error', () => {});
     s.on('message', (buf, r) => {
       const b = parseFound(buf, r.address);
-      if (b) found.set(b.kind + r.address, b);
+      if (b && (!ONLY || b.kind === ONLY)) found.set(b.kind + r.address, b);
     });
     s.bind(0, () => {
       s.setBroadcast(true);
