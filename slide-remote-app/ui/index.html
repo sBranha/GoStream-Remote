@@ -15,6 +15,7 @@
     <header>
       <button id="menu" class="onlysmall" aria-label="Show the service list"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
       <div class="ttl"><small id="which" hidden></small><h1 id="title"></h1></div>
+      <button id="full" hidden>Full screen</button>
       <div class="view" role="group" aria-label="Slide size"><button data-size="s" aria-label="Small slides">S</button><button data-size="m" aria-label="Medium slides">M</button><button data-size="l" aria-label="Large slides">L</button></div>
     </header>
     <p id="bad" role="alert" hidden></p>
@@ -23,7 +24,7 @@
       <button id="prev" class="big">Back</button>
       <div class="now"><button id="live"><small id="nowsay">Nothing is up</small><b id="nowtext"></b><span id="nexttext"></span></button></div>
       <button id="next" class="big go">Next</button>
-      <div class="clears"><button id="cwords">Clear words</button><button id="call">Clear all</button></div>
+      <div class="clears"><button id="cslide">Clear slide</button><button id="cmedia">Clear media</button><button id="call">Clear all</button></div>
     </footer>
   </main>
   <div id="shade" hidden></div>

@@ -1,6 +1,3 @@
-Runs ProPresenter from a computer, an iPad or a phone.
-
-- **The whole service on one page,** just like it is on the ProPresenter computer. Scroll it, tap a slide, and it's up.
-- **More than one ProPresenter?** Add each one with its own name and switch between them.
-- **Setup file:** set it up once, save it, and load it on the next computer. PINs aren't in the file.
-- **Updates itself** on Windows and Mac when nobody is using it.
+- **Full screen:** a new button at the top. It covers the taskbar, so nothing sits on top of Back and Next.
+- **Clear slide:** that's the new name for Clear words, the same as in ProPresenter. It takes the words off and leaves the background playing.
+- **Clear media:** new. It takes down the video or picture and leaves the words up.

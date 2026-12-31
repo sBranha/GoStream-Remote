@@ -358,7 +358,11 @@ async function step(d) {
   const it = S.last ? placeOf(S.last) || (S.solo && S.solo.pres === S.last.pres && S.solo) || { pres: S.last.pres, name: S.last.name } : S.open && S.open.pres ? S.open : null, i = S.last ? S.last.i + d : 0; if (!it || i < 0 || (!S.last && d < 0)) return note(it ? "That's the first slide." : 'Pick something first.');
   try { await fire(it, i); } catch (e) { note(e.code === 404 ? "That's the last slide." : e.message); }
 }
-tap('next', () => step(1)); tap('prev', () => step(-1)); tap('cwords', () => { S.hold = null; go('/v1/clear/layer/slide'); });
+tap('next', () => step(1)); tap('prev', () => step(-1)); 
+// The same as ProPresenter's own: Clear slide leaves the background playing, Clear media leaves the words up.
+tap('cslide', () => { S.hold = null; go('/v1/clear/layer/slide'); }); tap('cmedia', () => go('/v1/clear/layer/media'));
+// a big window can still have the taskbar on top of Back and Next. Full screen covers it.
+if (document.fullscreenEnabled) { $('full').hidden = false; tap('full', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => note('Press F11 for full screen'))); document.addEventListener('fullscreenchange', () => put($('full'), document.fullscreenElement ? 'Exit full screen' : 'Full screen')); }
 tap('call', async () => { S.hold = null; if (await go(...['slide', 'media', 'props', 'messages', 'announcements', 'audio'].map((l) => '/v1/clear/layer/' + l))) note('Everything is cleared'); });
 tap('live', () => { if (S.med) { const i = liveItem(); if (i) { goTo(i, true); mark(true); } return; } const a = S.at || S.last; if (!a) return; const i = placeOf(a); if (i) { goTo(i, true); mark(true); } else if (S.solo && S.solo.pres === a.pres) mark(true); else { openSolo({ kind: 'presentation', name: a.name, pres: a.pres }); S.follow = true; mark(true); } });
 tap('pick', pickBox); tap('find', () => { drawer(false); findBox(); }); tap('gear', gearBox); tap('menu', () => drawer(true)); tap('shade', () => drawer(false));
