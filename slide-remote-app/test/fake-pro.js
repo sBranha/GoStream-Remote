@@ -13,6 +13,7 @@ const lists = [['Sunday', [pre, 'Worship', s1, s2, 'Message', ser, gone, '#']], 
 const flat = (p) => p.arrangements[0].groups.flatMap((u) => p.groups.find((g) => g.uuid === u).slides);
 let at = null, shown = null, act = null; const layers = { video_input: false, media: false, slide: false, announcements: false, props: false, messages: false, audio: false }, log = [];
 function png(n) { const w = 160, h = 90, raw = Buffer.alloc((w * 3 + 1) * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = y * (w * 3 + 1) + 1 + x * 3, inb = y > 35 && y < 45 && x > 30 && x < 130 - n * 5; raw[o] = inb ? 255 : n < 0 ? 60 : 20 + n * 12; raw[o + 1] = inb ? 255 : n < 0 ? 60 : 30; raw[o + 2] = inb ? 255 : 60; } const T = []; for (let c, k = 0; k < 256; k++) { c = k; for (let j = 0; j < 8; j++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; T[k] = c >>> 0; } const ch = (t, d) => { const b = Buffer.concat([Buffer.from(t), d]); let c = ~0; for (const x of b) c = T[(c ^ x) & 255] ^ (c >>> 8); const l = Buffer.alloc(4), e = Buffer.alloc(4); l.writeUInt32BE(d.length); e.writeUInt32BE(~c >>> 0); return Buffer.concat([l, b, e]); }; const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 2; return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), ch('IHDR', ih), ch('IDAT', zlib.deflateSync(raw)), ch('IEND', Buffer.alloc(0))]); }
+const clears = [['Clear All', ['slide', 'media', 'props', 'messages', 'announcements', 'audio', 'video_input'], col(1, 0, 0)], ['Words and Props', ['slide', 'props'], col(1, 0.6, 0)], ['All But Camera', ['slide', 'media', 'props', 'messages', 'announcements', 'audio'], null]];
 const drawn = new Set();   // like the real one: a gray icon first, the picture after
 function up(uuid, i) { const p = P.get(uuid), s = p && flat(p)[i]; if (!s) return false; const now = (at = { uuid, i }); act = null; setTimeout(() => { if (at === now) shown = now; }, 450); layers.slide = true; if (s.label) layers.media = true; return true; }
 const srv = http.createServer((q, r) => {
@@ -33,7 +34,9 @@ const srv = http.createServer((q, r) => {
   if ((m = /^\/v1\/presentation\/([^/]+)$/.exec(u))) { const p = P.get(m[1]); return p ? J({ presentation: { ...p, total_cues: flat(p).length } }) : no(); }
   if ((m = /^\/v1\/trigger\/(next|previous)$/.exec(u))) { if (at) up(at.uuid, at.i + (m[1] === 'next' ? 1 : -1)); return no(204); }
   if ((m = /^\/v1\/clear\/layer\/(\w+)$/.exec(u))) { layers[m[1]] = false; if (m[1] === 'media') act = null; if (m[1] === 'slide') at = shown = null; return no(204); }   // the real one forgets the spot too
+  if (u === '/v1/clear/groups') return J(clears.map(([name, l, tint], index) => ({ id: { uuid: U(800 + index), name, index }, layers: l, stop_timeline_announcements: false, stop_timeline_presentation: false, clear_next_presentation: false, icon: 'All', tint })));
+  if ((m = /^\/v1\/clear\/group\/([^/]+)\/trigger$/.exec(u))) { const g = clears.find((x, n) => U(800 + n) === m[1]); if (!g) return no(); g[1].forEach((x) => { layers[x] = false; if (x === 'media') act = null; if (x === 'slide') at = shown = null; }); return no(204); }
   no();
 });
-module.exports = { srv, log, layers, lists, P, get at() { return at; }, up, ids: { pre, s1, s2, ser, gone } };
+module.exports = { clears, srv, log, layers, lists, P, get at() { return at; }, up, ids: { pre, s1, s2, ser, gone } };
 if (require.main === module) { srv.listen(process.argv[2] === '0' ? 0 : +process.argv[2] || 1025, '0.0.0.0', () => process.send && process.send({ port: srv.address().port })); setInterval(() => require('fs').writeFileSync('fake-log.txt', log.join('\n')), 300); }

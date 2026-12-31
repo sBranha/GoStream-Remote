@@ -36,7 +36,11 @@ func openWindow(u string) {
 func apply(file string) error {
 	c := exec.Command(file, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/RELAUNCH=1")
 	detach(c)
-	return c.Start()
+	if err := c.Start(); err != nil {
+		return err
+	}
+	trayOff() // or an old one is left behind by the clock
+	return nil
 }
 
 func setStartup(on bool) error {

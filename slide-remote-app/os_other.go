@@ -25,6 +25,8 @@ func tell(m string) {
 	}
 }
 func taskbar() (o [2]float64) { return } // only Windows has one that gets in the way
+func tray(home string)        {}         // the icon by the clock is only on Windows
+func trayOff()                {}
 func openWindow(u string) {
 	if runtime.GOOS != "darwin" {
 		return

@@ -1,7 +1,7 @@
 package main
 
 import (
-	"crypto/pbkdf2"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -26,6 +26,7 @@ type settings struct {
 	Pin     hashed   // lets an iPad or phone in, once
 	Devices []string // the ones that typed it
 	Startup bool
+	Clears  bool `json:",omitempty"` // use the clear buttons made in ProPresenter
 	Lock    bool // the computer it's installed on needs a PIN too
 }
 
@@ -38,9 +39,26 @@ type store struct {
 func random(n int) string { b := make([]byte, n); rand.Read(b); return hex.EncodeToString(b) }
 func sha(t string) string { h := sha256.Sum256([]byte(t)); return hex.EncodeToString(h[:]) }
 
+// stretch is PBKDF2 with SHA-256, one block. Written out because the Go that still works on macOS 10.15 doesn't come with it.
+func stretch(pin, salt string) []byte {
+	m := hmac.New(sha256.New, []byte(pin))
+	m.Write([]byte(salt + "\x00\x00\x00\x01"))
+	u := m.Sum(nil)
+	k := append([]byte(nil), u...)
+	for i := 1; i < 120000; i++ {
+		m.Reset()
+		m.Write(u)
+		u = m.Sum(u[:0])
+		for j := range k {
+			k[j] ^= u[j]
+		}
+	}
+	return k
+}
+
 func hashPin(pin string) hashed {
 	salt := random(16)
-	k, _ := pbkdf2.Key(sha256.New, pin, []byte(salt), 120000, 32)
+	k := stretch(pin, salt)
 	return hashed{salt, hex.EncodeToString(k)}
 }
 func (h hashed) set() bool { return h.Hash != "" }
@@ -48,7 +66,7 @@ func (h hashed) is(pin string) bool {
 	if !h.set() {
 		return false
 	}
-	k, _ := pbkdf2.Key(sha256.New, pin, []byte(h.Salt), 120000, 32)
+	k := stretch(pin, h.Salt)
 	return subtle.ConstantTimeCompare([]byte(hex.EncodeToString(k)), []byte(h.Hash)) == 1
 }
 

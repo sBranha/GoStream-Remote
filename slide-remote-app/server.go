@@ -23,8 +23,8 @@ import (
 // What a remote may look at, and what it may do. Everything else in ProPresenter is out of reach.
 const id = `[A-Za-z0-9-]{1,64}`
 
-var reads = regexp.MustCompile(`^/v1/(playlists|playlist/active|playlist/` + id + `|libraries|library/` + id + `|presentation/slide_index|presentation/` + id + `|presentation/` + id + `/thumbnail/[0-9]{1,4}|media/` + id + `/thumbnail|status/slide|status/layers)$`)
-var acts = regexp.MustCompile(`^/v1/(trigger/(next|previous)|presentation/` + id + `/[0-9]{1,4}/trigger|presentation/active/[0-9]{1,4}/trigger|playlist/` + id + `/[0-9]{1,4}/trigger|clear/layer/(slide|media|props|messages|announcements|audio|video_input))$`)
+var reads = regexp.MustCompile(`^/v1/(playlists|playlist/active|playlist/` + id + `|libraries|library/` + id + `|presentation/slide_index|presentation/` + id + `|presentation/` + id + `/thumbnail/[0-9]{1,4}|media/` + id + `/thumbnail|status/slide|status/layers|clear/groups)$`)
+var acts = regexp.MustCompile(`^/v1/(trigger/(next|previous)|presentation/` + id + `/[0-9]{1,4}/trigger|presentation/active/[0-9]{1,4}/trigger|playlist/` + id + `/[0-9]{1,4}/trigger|clear/layer/(slide|media|props|messages|announcements|audio|video_input)|clear/group/` + id + `/trigger)$`)
 
 var vRe = regexp.MustCompile(`^[a-z0-9]{1,8}$`)
 
@@ -424,7 +424,7 @@ func (s *server) addresses() []string {
 func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		Op, Pin, Admin, Pro, ID, Name string
-		Startup, Lock                 *bool
+		Startup, Lock, Clears         *bool
 		Screens                       []screen
 	}
 	if json.NewDecoder(io.LimitReader(r.Body, 8<<10)).Decode(&b) != nil {
@@ -451,7 +451,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 	}
 	view := func(more map[string]any) {
 		n := s.st.get()
-		m := map[string]any{"ok": true, "screens": append([]screen{}, n.Screens...), "addresses": s.addresses(), "pin": n.Pin.set(), "devices": len(n.Devices), "startup": n.Startup, "lock": n.Lock, "here": here, "os": runtime.GOOS}
+		m := map[string]any{"ok": true, "screens": append([]screen{}, n.Screens...), "addresses": s.addresses(), "pin": n.Pin.set(), "devices": len(n.Devices), "startup": n.Startup, "lock": n.Lock, "clears": n.Clears, "here": here, "os": runtime.GOOS}
 		for k, v := range more {
 			m[k] = v
 		}
@@ -472,7 +472,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 				l = append(l, map[string]string{"ID": x.ID, "Name": x.Name})
 			}
 		}
-		out(w, 200, map[string]any{"screens": l, "ok": true, "in": s.signedIn(r), "here": here, "admin": cur.Admin.set(), "pin": cur.Pin.set(), "lock": here && cur.Lock, "version": version})
+		out(w, 200, map[string]any{"screens": l, "ok": true, "in": s.signedIn(r), "here": here, "admin": cur.Admin.set(), "pin": cur.Pin.set(), "lock": here && cur.Lock, "clears": cur.Clears, "version": version})
 		return
 	case "bar": // is the taskbar on top of this window's bottom edge?
 		var bar [2]float64
@@ -659,6 +659,10 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if save(func(n *settings) { n.Admin = hashPin(b.Pin) }) {
+			view(nil)
+		}
+	case "clears":
+		if b.Clears != nil && save(func(n *settings) { n.Clears = *b.Clears }) {
 			view(nil)
 		}
 	case "startup":

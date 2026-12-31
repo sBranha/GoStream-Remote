@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-const version = "0.2.2"
+const version = "0.2.3"
 
 //go:embed ui
 var uiFiles embed.FS
@@ -83,10 +83,11 @@ func main() {
 	ui, _ := fs.Sub(uiFiles, "ui")
 	s := newServer(openStore(filepath.Join(dataDir(), "settings.json")), ui, *port)
 	s.force = *pro
-	s.quit = func() { time.Sleep(200 * time.Millisecond); os.Exit(0) }
+	s.quit = func() { trayOff(); time.Sleep(200 * time.Millisecond); os.Exit(0) }
 	s.startup = setStartup
 	s.up = newUpdater("slide-remote", dataDir(), os.Getenv("SLIDE_REMOTE_FEED"))
 	go s.keepUp()
+	go tray(home)
 	srv := &http.Server{Handler: s, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second}
 	if err := srv.Serve(ln); err != nil {
 		os.Exit(1)

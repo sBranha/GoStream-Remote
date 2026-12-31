@@ -145,7 +145,7 @@ class MainActivity : Activity() {
         private fun random(n: Int) = Base64.encodeToString(ByteArray(n).also { SecureRandom().nextBytes(it) }, Base64.NO_WRAP)
         private fun setPin(pin: String) { val s = random(16); prefs.edit().putString("salt", s).putString("admin", hash(pin, s)).apply() }
         private fun isPin(pin: String): Boolean { val h = prefs.getString("admin", null) ?: return false; return MessageDigest.isEqual(h.toByteArray(), hash(pin, prefs.getString("salt", "")!!).toByteArray()) }
-        private fun view() = JSONObject().put("ok", true).put("screens", screens()).put("addresses", JSONArray()).put("pin", false).put("devices", 0).put("startup", false).put("here", true)
+        private fun view() = JSONObject().put("ok", true).put("screens", screens()).put("addresses", JSONArray()).put("pin", false).put("devices", 0).put("startup", false).put("clears", prefs.getBoolean("clears", false)).put("here", true)
         private fun no(m: String) = JSONObject().put("error", m)
         private fun let(): JSONObject { token = random(32); until = System.currentTimeMillis() + 15 * 60000; return view().put("token", token) }
 
@@ -157,7 +157,7 @@ class MainActivity : Activity() {
             val pin = b.optString("pin")
             val okPin = Regex("^[0-9]{4,8}$").matches(pin)
             when (b.optString("op")) {
-                "hello" -> return JSONObject().put("ok", true).put("in", true).put("here", true).put("admin", prefs.contains("admin")).put("pin", false).put("screens", JSONArray(list(screens()).map { JSONObject().put("ID", it.getString("ID")).put("Name", it.getString("Name")) })).put("version", BuildConfig.VERSION_NAME)
+                "hello" -> return JSONObject().put("ok", true).put("in", true).put("here", true).put("admin", prefs.contains("admin")).put("pin", false).put("clears", prefs.getBoolean("clears", false)).put("screens", JSONArray(list(screens()).map { JSONObject().put("ID", it.getString("ID")).put("Name", it.getString("Name")) })).put("version", BuildConfig.VERSION_NAME)
                 "setadmin" -> { if (prefs.contains("admin")) return no("There's already an Admin PIN."); if (!okPin) return no("Use 4 to 8 numbers."); setPin(pin); return let() }
                 "unlock" -> {
                     val now = System.currentTimeMillis(); wrong.removeAll { now - it > 60000 }
@@ -171,6 +171,7 @@ class MainActivity : Activity() {
             return when (b.optString("op")) {
                 "leave" -> { token = ""; JSONObject().put("ok", true) }   // Settings was closed
                 "view" -> view()
+                "clears" -> { prefs.edit().putBoolean("clears", b.optBoolean("clears")).apply(); view() }
                 "newadmin" -> if (!okPin) no("Use 4 to 8 numbers.") else { setPin(pin); view() }
                 "droppro" -> {
                     val l = list(screens()); if (l.size < 2) return no("Keep at least one.")
@@ -199,7 +200,7 @@ class MainActivity : Activity() {
     companion object {
         private const val ID = "[A-Za-z0-9-]{1,64}"
         private val PRO = Regex("^[A-Za-z0-9]([A-Za-z0-9.-]{0,98}[A-Za-z0-9])?:[0-9]{1,5}$")
-        private val READS = Regex("^/v1/(playlists|playlist/active|playlist/$ID|libraries|library/$ID|presentation/slide_index|presentation/$ID|presentation/$ID/thumbnail/[0-9]{1,4}|media/$ID/thumbnail|status/slide|status/layers)$")
-        private val ACTS = Regex("^/v1/(trigger/(next|previous)|presentation/$ID/[0-9]{1,4}/trigger|presentation/active/[0-9]{1,4}/trigger|playlist/$ID/[0-9]{1,4}/trigger|clear/layer/(slide|media|props|messages|announcements|audio|video_input))$")
+        private val READS = Regex("^/v1/(playlists|playlist/active|playlist/$ID|libraries|library/$ID|presentation/slide_index|presentation/$ID|presentation/$ID/thumbnail/[0-9]{1,4}|media/$ID/thumbnail|status/slide|status/layers|clear/groups)$")
+        private val ACTS = Regex("^/v1/(trigger/(next|previous)|presentation/$ID/[0-9]{1,4}/trigger|presentation/active/[0-9]{1,4}/trigger|playlist/$ID/[0-9]{1,4}/trigger|clear/layer/(slide|media|props|messages|announcements|audio|video_input)|clear/group/$ID/trigger)$")
     }
 }

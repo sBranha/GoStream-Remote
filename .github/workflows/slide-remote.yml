@@ -56,7 +56,13 @@ jobs:
           function Bar { $r = Invoke-RestMethod http://127.0.0.1:8757/api -Method Post -Headers @{ 'X-Slide-Remote' = '1' } -Body '{"op":"bar"}'; [double]$r.bar[0] }
           [Tray]::SetCursorPos(300, 200) | Out-Null; $bad = 0; $a = Bar; "showing: $a"; [Tray]::Hide($true); Start-Sleep 4; $b = Bar; "hidden: $b"; [Tray]::Hide($false); Start-Sleep 4; $c = Bar; "back: $c"
           if ($a -gt 0.02 -and $a -lt 0.15) { 'PASS sees the taskbar' } else { 'FAIL sees the taskbar'; $bad = 1 }; if ($b -eq 0) { 'PASS knows when it hides' } else { 'FAIL knows when it hides'; $bad = 1 }; if ($c -eq $a) { 'PASS and when it comes back' } else { 'FAIL and when it comes back'; $bad = 1 }
-          Stop-Process $p; exit $bad
+          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Win { [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string n); [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); }'
+          function Ok($n, $v) { if ($v) { "PASS $n" } else { "FAIL $n"; $script:bad = 1 } }
+          $h = [Win]::FindWindow('SlideRemoteTray', 'on'); Ok 'the icon by the clock is up' ($h -ne [IntPtr]::Zero)
+          function Tops { @(Get-Process chrome -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'Slide Remote' }).Count }
+          [Win]::PostMessage($h, 0x8001, [IntPtr]1, [IntPtr]0x0202) | Out-Null; for ($i = 0; $i -lt 40 -and [Win]::FindWindow('Chrome_WidgetWin_1', 'Slide Remote') -eq [IntPtr]::Zero; $i++) { Start-Sleep 1 }
+          $w = [Win]::FindWindow('Chrome_WidgetWin_1', 'Slide Remote'); Get-Process chrome -ErrorAction SilentlyContinue | Where-Object MainWindowTitle | ForEach-Object { "window: $($_.MainWindowTitle)" }; Ok 'a click opens it' ($w -ne [IntPtr]::Zero)
+          Stop-Process $p; Get-Process chrome -ErrorAction SilentlyContinue | Stop-Process -Force; exit $bad
       - name: It updates itself
         run: |
           mkdir new && cp installer.iss icon.ico new/; sed 's/^const version = .*/const version = "9.9.9"/' main.go > m && cp main.go keep && cp m main.go
@@ -82,12 +88,17 @@ jobs:
           V=$(sed -n 's/^const version = "\(.*\)"/\1/p' main.go); mkdir i.iconset; for n in 16 32 128 256 512; do sips -z $n $n ui/icon.png --out i.iconset/icon_${n}x$n.png >/dev/null; done; iconutil -c icns i.iconset -o icon.icns
           for a in arm64 amd64; do
             d="$a/Slide Remote.app/Contents"; mkdir -p "$d/MacOS" "$d/Resources"; cp icon.icns "$d/Resources/"
-            CGO_ENABLED=0 GOARCH=$a go build -trimpath -ldflags "-s -w" -o "$d/MacOS/Slide Remote" .
-            printf '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.techboothapps.slideremote</string><key>CFBundleName</key><string>Slide Remote</string><key>CFBundleExecutable</key><string>Slide Remote</string><key>CFBundleIconFile</key><string>icon</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>%s</string><key>CFBundleVersion</key><string>%s</string><key>LSMinimumSystemVersion</key><string>11.0</string><key>LSUIElement</key><true/><key>NSHumanReadableCopyright</key><string>Built by Steven Branham, techboothapps.com</string><key>NSLocalNetworkUsageDescription</key><string>Slide Remote talks to ProPresenter and to the iPads on your network.</string></dict></plist>' $V $V > "$d/Info.plist"; plutil -lint "$d/Info.plist"
+            T=local; M=11.0; [ $a = amd64 ] && T=go1.22.12 && M=10.15   # the last Go that works on macOS 10.15
+            CGO_ENABLED=0 GOARCH=$a GOTOOLCHAIN=$T go build -trimpath -ldflags "-s -w" -o "$d/MacOS/Slide Remote" .; go version "$d/MacOS/Slide Remote"
+            printf '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.techboothapps.slideremote</string><key>CFBundleName</key><string>Slide Remote</string><key>CFBundleExecutable</key><string>Slide Remote</string><key>CFBundleIconFile</key><string>icon</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>%s</string><key>CFBundleVersion</key><string>%s</string><key>LSMinimumSystemVersion</key><string>%s</string><key>LSUIElement</key><true/><key>NSHumanReadableCopyright</key><string>Built by Steven Branham, techboothapps.com</string><key>NSLocalNetworkUsageDescription</key><string>Slide Remote talks to ProPresenter and to the iPads on your network.</string></dict></plist>' $V $V $M > "$d/Info.plist"; plutil -lint "$d/Info.plist"
             codesign --force -s - "$a/Slide Remote.app"; codesign --verify --strict "$a/Slide Remote.app"
             n=$([ $a = arm64 ] && echo Apple-Silicon || echo Intel); (cd $a && ditto -c -k --keepParent "Slide Remote.app" "../Slide-Remote-Mac-$n-$V.zip"); done; ls -l *.zip
       - run: npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1.49.1 && npx playwright install chromium
       - run: node test/test.js "arm64/Slide Remote.app/Contents/MacOS/Slide Remote"
+      - name: The Intel one is made for macOS 10.15 and up
+        run: |
+          B="amd64/Slide Remote.app/Contents/MacOS/Slide Remote"; vtool -show-build "$B" || true; otool -l "$B" | grep -A4 -E "LC_VERSION_MIN_MACOSX|LC_BUILD_VERSION"; X=$(otool -l "$B" | awk '/LC_VERSION_MIN_MACOSX/{f=1} /LC_BUILD_VERSION/{f=1} f&&($1=="version"||$1=="minos"){print $2; exit}'); echo "needs macOS $X"; case "$X" in 10.*) echo "PASS right for Catalina";; *) echo "FAIL needs $X"; exit 1;; esac
+          defaults read "$PWD/amd64/Slide Remote.app/Contents/Info" LSMinimumSystemVersion | grep -x 10.15
       - name: Open it like a person would
         run: |
           open "arm64/Slide Remote.app"; sleep 6; curl -sf http://127.0.0.1:8755/who | grep slide-remote && echo "PASS opens"; open "arm64/Slide Remote.app"; sleep 3; [ $(pgrep -f 'Slide Remote --serve' | wc -l) -eq 1 ] && echo "PASS only one runs"

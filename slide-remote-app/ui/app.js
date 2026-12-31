@@ -46,9 +46,9 @@ function screens(l) {
 }
 /** Everything on the page belongs to one computer, so start over with the other one's */
 async function turnTo(x) {
-  screen = x; keep.set('screen', x.ID); round++; reading++; docs.clear(); jobs = []; pics.forEach((o) => URL.revokeObjectURL(o.url)); pics.clear(); Object.assign(S, { list: null, items: [], open: null, solo: null, aim: null, liveIt: null, med: null, at: null, last: null, hold: null, layers: {}, raw: '', follow: true, ok: null }); wasLive = ''; songs = null;
+  screen = x; keep.set('screen', x.ID); round++; reading++; docs.clear(); jobs = []; pics.forEach((o) => URL.revokeObjectURL(o.url)); pics.clear(); Object.assign(S, { list: null, items: [], open: null, solo: null, aim: null, liveIt: null, med: null, at: null, last: null, hold: null, layers: {}, raw: '', follow: true, ok: null }); wasLive = ''; songs = null; own([]);
   screens(me.screens); drawItems(); showEmpty('Loading…'); $('title').textContent = ''; $('pickname').textContent = 'Loading…'; put($('nowtext'), ''); put($('nexttext'), ''); put($('nowsay'), '');
-  await look(); if (screen !== x && screen.ID !== x.ID) return; if (S.ok) await loadLists().catch(trouble); else { showEmpty('Trying again in a moment.'); $('pickname').textContent = 'Not connected'; }
+  await look(); if (screen !== x && screen.ID !== x.ID) return; if (S.ok) { groups(); await loadLists().catch(trouble); } else { showEmpty('Trying again in a moment.'); $('pickname').textContent = 'Not connected'; }
 }
 
 // ---------- the services (ProPresenter's playlists) ----------
@@ -247,13 +247,13 @@ async function look() {
     const text = line(st && st.current), next = line(st && st.next), up = S.layers.slide !== false && !!text && !S.med;
     put($('nowsay'), up || S.med ? 'On the screen' : S.layers.media ? 'No words up. A background or video is on.' : 'Nothing is up'); put($('nowtext'), up ? text : S.med ? S.med.name : S.at || S.last ? (S.at || S.last).name : ''); const on = !S.solo && (S.at || S.med) && beside(S.at, 1); put($('nexttext'), on ? 'Next: ' + on.it.name : next ? 'Next: ' + next : ''); document.querySelector('.now').classList.toggle('up', up || !!S.med);
     if ((was && was.pres) !== (S.at && S.at.pres) || wasM !== S.med) { if (S.liveIt && !(S.at && S.at.pres === S.liveIt.pres)) S.liveIt = null; drawItems(); const l = liveItem(); if (l && S.solo && S.follow && !$('box').open && !same(l, S.solo) && l.pres !== S.solo.pres) goTo(l, true); }
-    mark(); if (back) await loadLists();
+    mark(); if (back) { groups(); await loadLists(); }
   } catch (e) { if (mine === round && !e.out) trouble(e); }
 }
 let on = false;
-async function loop() { if (on) return; on = true; let n = 0; while (on && !dead) { if (!document.hidden) { await look(); if (++n % 12 === 0) { if (S.ok) await fresh(); if (n % 36 === 0) await sameVersion(); } } await new Promise((r) => setTimeout(r, S.ok ? 300 : 1500)); } }
+async function loop() { if (on) return; on = true; let n = 0; while (on && !dead) { if (!document.hidden) { await look(); if (++n % 12 === 0) { if (S.ok) await fresh(); if (n % 36 === 0) { await sameVersion(); await groups(); } } } await new Promise((r) => setTimeout(r, S.ok ? 300 : 1500)); } }
 /** The computer updated itself: get its new page */
-async function sameVersion() { if (A) return; try { const h = await api({ op: 'hello' }), v = h.version; if (h.in && JSON.stringify(h.screens) !== JSON.stringify(me.screens)) screens(h.screens); if (v && me.version && v !== me.version && !$('box').open && !($('gpin') && $('gpin').value)) location.reload(); } catch (e) {} }
+async function sameVersion() { if (A) return; try { const h = await api({ op: 'hello' }), v = h.version; me.clears = h.clears; if (h.in && JSON.stringify(h.screens) !== JSON.stringify(me.screens)) screens(h.screens); if (v && me.version && v !== me.version && !$('box').open && !($('gpin') && $('gpin').value)) location.reload(); } catch (e) {} }
 setInterval(() => { if (!$('gate').hidden) sameVersion(); }, 20000);
 /** Somebody changed the service or a song on the Mac */
 let turn = 0;
@@ -301,6 +301,7 @@ function settings(v) {
   const pin = (op, label, hint, btn) => `<form data-op="${op}"><div class="row" style="margin-top:0"><input name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" aria-label="${label}" placeholder="${hint}"><button>${btn}</button></div></form>`;
   box(`<h2>Settings</h2><p class="warn" id="why" role="alert"></p><div class="scroll">
   <h3 style="margin-top:0">ProPresenter</h3><p>One for each ProPresenter computer. The address and port are in ProPresenter under Settings, Network.</p>${v.screens.map((x) => one(x, v.screens.length)).join('')}<div id="more">${!v.screens.length ? one({ ID: '', Name: 'ProPresenter', Pro: '' }, 0) : v.adding ? one({ ID: '', Name: '', Pro: '' }, 0) : '<button data-add>Add another ProPresenter</button>'}</div>
+  <h3>Clear buttons</h3><p>${v.clears ? 'The clear buttons you made in ProPresenter are at the bottom, with Clear all.' : 'Made your own clear buttons in ProPresenter? Turn this on to use them here, in place of Clear slide and Clear media.'}</p><button data-op="clears" data-on="${v.clears ? '' : '1'}">Use my ProPresenter clear buttons: ${v.clears ? 'on' : 'off'}</button>
   <h3>Setup file</h3><p${v.loaded ? ' class="good"' : ''}>${v.loaded ? 'Your setup is loaded.' : 'Set it up once, then load the same setup on another computer or phone. PINs aren’t in the file.'}</p><div class="row">${A || !v.screens.length ? '' : '<button data-save>Save my setup</button>'}<button data-load>Load a setup file</button></div><input type="file" id="setup" hidden aria-label="Setup file">
   ${A ? '' : `<h3>iPads, phones and other computers</h3>${v.pin ? `<p>On the church network, open this in the browser and type the PIN once:</p>${v.addresses.map((a) => `<p class="addr">${esc(a)}</p>`).join('')}<p>${n ? (n === 1 ? '1 is' : n + ' are') + ' signed in.' : 'Nobody is signed in yet.'} This computer has to stay on.</p>` : '<p>Pick a PIN to turn this on. Each iPad or phone types it once.</p>'}
   ${pin('setpin', 'PIN for iPads and phones', v.pin ? 'New PIN' : '4 to 8 numbers', v.pin ? 'Change the PIN' : 'Turn it on')}${v.pin ? '<p style="margin-top:10px">A new PIN signs everybody out.</p><button data-op="pinoff">Turn iPads and phones off</button>' : ''}
@@ -330,7 +331,7 @@ async function boxDo(op, b) {
     const v = await api({ op, ...b, admin: token }).then((x) => { if (x.key) key = x.key; return x; }).finally(() => { if (done) { locking = null; done(); } }).catch((e) => { const u = $('box').querySelector('[data-op=update]'); if (u) { u.disabled = false; u.textContent = 'Check for an update'; } throw e; });
     if (v.going) { box(`<h2>Updating to ${esc(v.going)}</h2><p>Give it a few seconds. This comes back by itself.</p>`); const was = me.version; for (let n = 0; n < 90; n++) { await new Promise((r) => setTimeout(r, 1000)); try { if ((await api({ op: 'hello' })).version !== was) return location.reload(); } catch (e) {} } box('<h2>That didn’t work</h2><p>The old version is still here. You can get the new one from techboothapps.com.</p>' + foot()); return; } if (v.token) token = v.token; if (op === 'lock') { me.lock = v.lock; $('lock').hidden = !v.lock; }
     if (op === 'quit') { on = false; dead = true; shut(); document.body.innerHTML = '<div class="empty" style="padding-top:30vh">Slide Remote is stopped. You can close this window.</div>'; return; }
-    settings(v); if (op === 'savepro' && v.works && v.tried === screen.ID) loadLists().catch(trouble); if (op === 'loadsetup' && !had) turnTo(screen); if (op === 'setpin') note(v.pin ? 'PIN saved' : 'Turned off'); if (op === 'newadmin') note('Admin PIN changed'); if (op === 'lock') note(v.lock ? 'The lock is on' : 'The lock is off');
+    settings(v); if (op === 'savepro' && v.works && v.tried === screen.ID) loadLists().catch(trouble); if (op === 'loadsetup' && !had) turnTo(screen); if (op === 'setpin') note(v.pin ? 'PIN saved' : 'Turned off'); if (op === 'newadmin') note('Admin PIN changed'); if (op === 'clears') { me.clears = v.clears; await groups(); note(!v.clears ? 'Back to Clear slide and Clear media' : mine ? 'Your clear buttons are on' : 'ProPresenter doesn’t have any of its own yet'); } if (op === 'lock') note(v.lock ? 'The lock is on' : 'The lock is off');
   } catch (e) { if (/locked itself/.test(e.message)) { token = ''; await gearBox(); } if ($('why')) $('why').textContent = e.message; else note(e.message); }
 }
 function sure(h, t, y) { return new Promise((ok) => { box(`<h2>${esc(h)}</h2><p>${esc(t)}</p><div class="row"><button id="n">Cancel</button><button id="y" class="main">${esc(y)}</button></div>`); $('n').onclick = () => ok(false); $('y').onclick = () => ok(true); }); }
@@ -361,6 +362,17 @@ async function step(d) {
 tap('next', () => step(1)); tap('prev', () => step(-1)); 
 // The same as ProPresenter's own: Clear slide leaves the background playing, Clear media leaves the words up.
 tap('cslide', () => { S.hold = null; go('/v1/clear/layer/slide'); }); tap('cmedia', () => go('/v1/clear/layer/media'));
+// Or, if it's turned on in Settings, the clear buttons made in ProPresenter. Clear all always stays, and always clears everything.
+let mine = '';
+function own(g) {
+  const h = g.map((x) => { const t = x.tint, c = t && [t.red, t.green, t.blue].every((n) => n >= 0 && n <= 1) ? ` style="border-color:rgb(${[t.red, t.green, t.blue].map((n) => Math.round(n * 255)).join()})"` : ''; return `<button data-own="${esc(x.id.uuid)}" title="${esc(x.id.name)}"${c}>${esc(x.id.name)}</button>`; }).join(''); if (h === mine) return; mine = h;
+  $('own').innerHTML = h; $('clears').classList.toggle('own', !!g.length); $('clears').classList.toggle('lots', g.length > 7); const n = g.length < 4 ? 2 : g.length < 6 ? 3 : 4; [['--n', n], ['--c', n - (g.length % n)], ['--c3', 3 - (g.length % 3)]].forEach((v) => $('clears').style.setProperty(...v));
+}
+async function groups() {
+  if (!me.clears) return own([]); const x = screen.ID; let l; try { l = await pro('/v1/clear/groups'); } catch (e) { if (e.code === 404 && x === screen.ID) own([]); return; }
+  if (x === screen.ID && me.clears) own((l || []).filter((g) => g && g.id && /^[A-Za-z0-9-]{1,64}$/.test(g.id.uuid) && !/^\s*clear all\s*$/i.test(g.id.name)));
+}
+$('own').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { S.hold = null; go('/v1/clear/group/' + b.dataset.own + '/trigger'); } });
 // a big window can still have the taskbar on top of Back and Next. Full screen covers it.
 if (document.fullscreenEnabled) { $('full').hidden = false; tap('full', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => note('Press F11 for full screen'))); document.addEventListener('fullscreenchange', () => put($('full'), document.fullscreenElement ? 'Exit full screen' : 'Full screen')); }
 tap('call', async () => { S.hold = null; if (await go(...['slide', 'media', 'props', 'messages', 'announcements', 'audio'].map((l) => '/v1/clear/layer/' + l))) note('Everything is cleared'); });
@@ -376,7 +388,7 @@ $('box').addEventListener('click', (e) => {
   if ('shut' in d) shut(); else if ('save' in d) saveSetup(); else if ('load' in d) $('setup').click(); else if ('add' in d) { settings({ ...shown, adding: true }); $('more').querySelector('[name=name]').focus(); }
   else if (d.list) { const l = S.lists[d.list]; shut(); drawer(false); keep.set('list-' + screen.ID, l.id); openList(l).catch((x) => note(x.message)); }
   else if (d.song) { const i = S.items.find((x) => x.pres === songs[d.song].pres); shut(); if (i) goTo(i, i === liveItem()); else openSolo(songs[d.song]); }
-  else if (d.op) boxDo(d.op, d.op === 'startup' ? { startup: !!d.on } : d.op === 'lock' ? { lock: !!d.on } : d.op === 'droppro' ? { id: d.id } : {});
+  else if (d.op) boxDo(d.op, d.op === 'startup' ? { startup: !!d.on } : d.op === 'lock' ? { lock: !!d.on } : d.op === 'clears' ? { clears: !!d.on } : d.op === 'droppro' ? { id: d.id } : {});
 });
 // leaving Settings locks it: the next person needs the Admin PIN, even if they know the one for running slides
 $('box').addEventListener('close', () => { if (token) { api({ op: 'leave', admin: token }).catch(() => {}); token = ''; } });
@@ -409,7 +421,7 @@ async function begin() {
   try { me = await api({ op: 'hello' }); } catch (e) { me = { in: true }; }
   watchBar(); if (!me.in) return gate(); $('lock').hidden = !me.lock;
   $('app').hidden = false; screens(me.screens); await look();
-  if (S.ok) await loadLists().catch(trouble); if (!S.ok) { S.list = null; $('pickname').textContent = 'Not connected'; if (me.screens && me.screens.length) showEmpty('Trying again in a moment.'); else { $('pickname').textContent = 'Not set up yet'; $('slides').innerHTML = '<div class="empty"><h2>Welcome to Slide Remote</h2><p>Tell it where your ProPresenter is. It needs the address and port from ProPresenter’s settings, under Network.</p><button class="main" id="hello">Set it up</button></div>'; } }
+  if (S.ok) { groups(); await loadLists().catch(trouble); } if (!S.ok) { S.list = null; $('pickname').textContent = 'Not connected'; if (me.screens && me.screens.length) showEmpty('Trying again in a moment.'); else { $('pickname').textContent = 'Not set up yet'; $('slides').innerHTML = '<div class="empty"><h2>Welcome to Slide Remote</h2><p>Tell it where your ProPresenter is. It needs the address and port from ProPresenter’s settings, under Network.</p><button class="main" id="hello">Set it up</button></div>'; } }
   loop();
   if (navigator.wakeLock && !awake) { awake = true; const w = () => { if (!document.hidden) navigator.wakeLock.request('screen').catch(() => {}); }; w(); document.addEventListener('visibilitychange', w); }
 }
