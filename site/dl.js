@@ -138,9 +138,10 @@
   }
 
   // Hog Remote and WING Easy Mode publish their newest version to the Software-Updates feed
+  function cmp(x, y) { x = String(x).split('.'); y = y.split('.'); for (var i = 0; i < 3; i++) if (+x[i] !== +y[i]) return x[i] - y[i]; return 0; }
   var FEED = 'https://raw.githubusercontent.com/sBranha/Software-Updates/main/';
   [{ app: 'hog-remote', pre: 'hog-', ver: ['ver-hog', 'ver-hogb'], hero: 'heroDl-hog', name: 'Hog Remote', parts: { win: 'windows', mac: 'macos', maci: 'macos-intel', apk: 'android', sd: 'streamdeck' } },
-   { app: 'wing-easy-mode', pre: 'wing-', ver: ['ver-wing', 'ver-wingb'], hero: 'heroDl-wing', name: 'WING Easy Mode', parts: { win: 'windows', mac: 'macos', maci: 'macos-intel', apk: 'android', sd: 'streamdeck' } },
+   { app: 'wing-easy-mode', pre: 'wing-', ver: ['ver-wing', 'ver-wingb'], hero: 'heroDl-wing', name: 'WING Easy Mode', min: { mac: '0.3.3', maci: '0.3.3', apk: '0.3.3' }, parts: { win: 'windows', mac: 'macos', maci: 'macos-intel', apk: 'android', sd: 'streamdeck' } },
    { app: 'mix-tag', pre: 'mix-', ver: ['ver-mix', 'ver-mixb'], hero: 'heroDl-mix', name: 'Mix Tag', parts: { win: 'windows', mac: 'macos', maci: 'macos-intel' } }
   ].forEach(function (a) {
     var any = false;
@@ -153,6 +154,7 @@
       list.forEach(function (x) {
         var k = x[0], m = x[1], el = document.getElementById(a.pre + k);
         if (!el) return;
+        if (m && a.min && a.min[k] && cmp(m.version, a.min[k]) < 0) m = null;   // too old to hand out
         if (m && m.installerUrl) { el.href = own(m.installerUrl); v = v || m.version || ''; any = true; }
         else { el.classList.add('soon'); el.removeAttribute('href'); var em = el.querySelector('em'); if (em) em.textContent = 'Coming soon'; }
       });
