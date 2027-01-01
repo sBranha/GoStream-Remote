@@ -2,6 +2,7 @@ $bad = 0; function Ok($n, $v) { if ($v) { "PASS $n" } else { "FAIL $n"; $script:
 $dir = 'C:\Program Files\Photo Import\CapturePace'; $exe = "$dir\CapturePace.exe"; $data = "$env:APPDATA\CapturePace"
 function Ver { (Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\408e7025-2322-56ce-8750-7f3c75a07048','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\408e7025-2322-56ce-8750-7f3c75a07048' -ErrorAction SilentlyContinue | Select-Object -First 1).DisplayVersion }
 function Shut { Get-Process CapturePace, CameraHelper -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
+function Swap { foreach ($i in 1..15) { try { Copy-Item fake.exe "$dir\resources\helper\CameraHelper.exe" -Force -ErrorAction Stop; return } catch { Shut } }; Ok "swapped the helper" $false }
 function Run { Start-Process $exe '--remote-debugging-port=9333' }
 function Says { $o = node ci/page.js @args; $script:said = $o; Write-Host "   $o"; $LASTEXITCODE -eq 0 }
 function Card($on) { if ($on) { subst X: C:\card } else { subst X: /D } }
@@ -20,7 +21,7 @@ if ($bad) { exit 1 }
 Run; Ok 'and opens' (Says 'v0.7.0'); Shut
 '{"a":1}' | Out-File "$data\keepme.txt"
 # Does the old one really stall on a reader like his?
-Copy-Item fake.exe "$dir\resources\helper\CameraHelper.exe" -Force; $stuck = 0
+Swap; $stuck = 0
 foreach ($i in 1..4) { Run; [void](Says 'v0.7.0'); Start-Sleep 4; Card $true; Start-Sleep 9; if (Says 'v0.7.0') { if ($said -match 'Reading NIKON Z 8.*100 files') { $stuck++ } }; Shut; Card $false }
 "old version stuck $stuck of 4 times"
 # The update goes over it while it runs, the way the app does it
@@ -30,7 +31,7 @@ Ok 'only one copy is installed' (-not (Test-Path "$env:LOCALAPPDATA\Programs\Cap
 Ok 'it opens again by itself' ([bool](Get-Process CapturePace -ErrorAction SilentlyContinue)); Ok 'settings are kept' (Test-Path "$data\keepme.txt"); Shut
 Ok 'the real camera helper is in it' ((Get-FileHash "$dir\resources\helper\CameraHelper.exe").Hash -eq (Get-FileHash helper\out\CameraHelper.exe).Hash)
 Run; Ok 'opens with the real helper' (Says "v$env:V" 'Plug in your camera'); Shut
-Copy-Item fake.exe "$dir\resources\helper\CameraHelper.exe" -Force
+Swap
 foreach ($i in 1..4) { Run; [void](Says "v$env:V"); Start-Sleep 4; Card $true; Ok "card put in, try $i" (Says 'Memory card (X:) connected' '250 new photos'); Start-Sleep 4; Ok '  and it stays there' (Says 'Memory card (X:) connected' '250 new photos'); Shut; Card $false }
 Card $true; Run; Ok 'card already in when it opens' (Says 'Memory card (X:) connected' '250 new photos'); Shut; Card $false
 $led = @{}; $n = 0; Get-ChildItem C:\card\DCIM -Recurse -File | ForEach-Object { $n++; $st = [math]::Floor(([DateTimeOffset]$_.LastWriteTimeUtc).ToUnixTimeMilliseconds() / 60000); if ($n -le 12) { $st-- }; if ($n -le 249) { $led["$($_.Name.ToLower())|$($_.Length)|$st"] = $_.FullName } }
