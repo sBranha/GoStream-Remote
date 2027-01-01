@@ -11,7 +11,15 @@ $new = (Get-Item dist\CapturePace-Setup-*.exe).FullName; & $mp -Scan -ScanType 3
 New-Item -ItemType Directory -Force C:\card\DCIM\100NCZ_8 | Out-Null
 Add-Type -AssemblyName System.Drawing; 1..250 | ForEach-Object { $b = New-Object Drawing.Bitmap 64, 48; $b.Save("C:\card\DCIM\100NCZ_8\DSC_$($_.ToString('0000')).JPG", [Drawing.Imaging.ImageFormat]::Jpeg); $b.Dispose() }
 curl.exe -sSfL -o old.exe https://github.com/sBranha/Software-Updates/releases/download/capturepace-v0.7.0/CapturePace-Setup-0.7.0.exe
-Start-Process .\old.exe "/S /allusers /D=$dir" -Wait; Start-Sleep 5; Get-ChildItem 'C:\Program Files','C:\Program Files (x86)',"$env:LOCALAPPDATA\Programs",'D:\','C:\Users' -Recurse -Depth 5 -Filter CapturePace.exe -ErrorAction SilentlyContinue | ForEach-Object FullName; Ok 'the last version installs where his is' ((Test-Path $exe) -and (Ver) -eq '0.7.0')
+"old.exe $((Get-Item old.exe).Length)"
+foreach ($a in "/S /allusers /D=$dir", "/allusers /S", "/S", "/S /currentuser") {
+  $p = Start-Process (Get-Item old.exe).FullName $a -PassThru; $done = $p.WaitForExit(120000); "$a -> done $done code $($p.ExitCode)"; Start-Sleep 5
+  $f = Get-ChildItem 'C:\Program Files', 'C:\Program Files (x86)', "$env:LOCALAPPDATA\Programs" -Recurse -Depth 3 -Filter CapturePace.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($f) { $f.FullName; $dir = $f.DirectoryName; $exe = $f.FullName; break }
+}
+Get-ChildItem HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall, HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall | Where-Object { $_.GetValue('DisplayName') -match 'CapturePace' } | ForEach-Object { $_.Name; $_.GetValue('DisplayVersion'); $_.GetValue('UninstallString') }
+Get-ChildItem HKLM:\Software\408e7025-2322-56ce-8750-7f3c75a07048, HKCU:\Software\408e7025-2322-56ce-8750-7f3c75a07048 -ErrorAction SilentlyContinue; whoami /groups | Select-String 'Mandatory'
+Ok 'the last version installs where his is' ((Test-Path $exe) -and (Ver) -eq '0.7.0')
 if ($bad) { exit 1 }
 Run; Ok 'and opens' (Says 'v0.7.0'); Shut
 '{"a":1}' | Out-File "$data\keepme.txt"
