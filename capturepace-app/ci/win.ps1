@@ -35,6 +35,13 @@ foreach ($i in 1..4) { Run; [void](Says "v$env:V"); Start-Sleep 4; Card $true; O
 Card $true; Run; Ok 'card already in when it opens' (Says 'Memory card (X:) connected' '250 new photos'); Shut; Card $false
 $led = @{}; $n = 0; Get-ChildItem C:\card\DCIM -Recurse -File | ForEach-Object { $n++; $st = [math]::Floor(([DateTimeOffset]$_.LastWriteTimeUtc).ToUnixTimeMilliseconds() / 60000); if ($n -le 12) { $st-- }; if ($n -le 249) { $led["$($_.Name.ToLower())|$($_.Length)|$st"] = $_.FullName } }
 [IO.File]::WriteAllText("$data\imported.json", ($led | ConvertTo-Json -Compress)); Card $true; Run; Ok 'photos remembered a hair off are not new again' (Says '1 new photos' '249 already imported'); Shut; Card $false
-Remove-Item "$data\imported.json"; 'x' | Out-File C:\card\realcam.txt; Run; [void](Says "v$env:V"); Start-Sleep 4; Card $true; Start-Sleep 9; $shot = Says "v$env:V"; Shut; Card $false
-Remove-Item C:\card\DCIM -Recurse; "with a real camera as well: $said"
+Remove-Item "$data\imported.json"; # A camera on the cable that leaves a picture off its list, one that never gives it, and one that goes quiet
+function Cam($mode, $want) { $mode | Out-File C:\card\realcam.txt -Encoding ascii; Remove-Item C:\n.txt -ErrorAction SilentlyContinue; Run; [void](Says "v$env:V"); Start-Sleep 3; Card $true; Ok "camera on the cable: $mode" (Says @want); "   readings: $(Get-Content C:\n.txt)" }
+$env:CAPTUREPACE_QUIET_MS = '4000'
+foreach ($m in 'fine', 'miss', 'quiet') { Cam $m @('NIKON Z 8 connected', '250 new photos'); Ok '  no warning' ($said -notmatch 'erase'); Shut; Card $false; Remove-Item C:\card\realcam.txt }
+Cam 'gone' @('249 new photos', "Picture DSC_0100 is not on the camera's list"); Shut; Card $false; Remove-Item C:\card\realcam.txt
+# Bring them all in from the card
+Remove-Item "$data\imported.json" -ErrorAction SilentlyContinue; Card $true; Run; [void](Says '250 new photos')
+$env:RUN = "document.querySelector('[data-act=pick-cat]').click();setTimeout(()=>document.querySelector('[data-act=start-import]').click(),800)"; $in = Says 'Every copy checked' 'Done'; $env:RUN = ''; Start-Sleep 2
+$got = @(Get-ChildItem "$env:USERPROFILE\Pictures" -Recurse -Filter DSC_*.JPG).Count; Ok "all 250 copied ($got)" ($in -and $got -eq 250); Shut; Card $false
 Start-Process "$dir\Uninstall CapturePace.exe" '/S /allusers' -Wait; Start-Sleep 8; Ok 'comes off clean' (-not (Test-Path $exe)); exit $bad

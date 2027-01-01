@@ -75,6 +75,54 @@ class Importer {
     }
   }
 
+  // Copies each item once and reports how it went.
+  async copy(items, report) {
+    if (this.source.kind === 'drive') {
+      for (const item of items) {
+        if (this.cancelled) break;
+        try {
+          fs.mkdirSync(path.dirname(item.dest), { recursive: true });
+          await fs.promises.copyFile(item.src, item.dest + '.part');
+          fs.renameSync(item.dest + '.part', item.dest);
+          const ok = sameSize(item.dest, item.size);
+          report(item, ok, ok ? '' : 'Copy size did not match the card');
+        } catch (e) {
+          try { fs.unlinkSync(item.dest + '.part'); } catch (err) { /* nothing to clean */ }
+          report(item, false, e.message);
+        }
+      }
+    } else if (items.length) {
+      const planFile = path.join(os.tmpdir(), `capturepace-plan-${Date.now()}.json`);
+      fs.writeFileSync(planFile, JSON.stringify(items.map((i) => ({ src: i.src, dest: i.dest }))), 'utf8');
+      await new Promise((resolve) => {
+        const child = spawn(this.helper.exe, ['copy', this.source.deviceId, planFile], { windowsHide: true });
+        this.child = child;
+        const seen = new Set();
+        readline.createInterface({ input: child.stdout }).on('line', (line) => {
+          let msg;
+          try { msg = JSON.parse(line); } catch (e) { return; }
+          const item = items[msg.index];
+          if (!item || seen.has(msg.index)) return;
+          if (msg.type === 'copied') {
+            seen.add(msg.index);
+            const ok = sameSize(item.dest, item.size) || !item.size;
+            report(item, ok, ok ? '' : 'Copy size did not match the camera');
+          } else if (msg.type === 'failed') {
+            seen.add(msg.index);
+            report(item, false, msg.message);
+          }
+        });
+        child.on('close', () => {
+          items.forEach((item, i) => { if (!seen.has(i) && !this.cancelled) report(item, false, 'The camera disconnected'); });
+          resolve();
+        });
+        child.on('error', () => resolve());
+      });
+      this.child = null;
+      try { fs.unlinkSync(planFile); } catch (e) { /* already gone */ }
+    }
+  }
+
   async run(items) {
     const plan = resolveDestinations(items);
     const result = { copied: 0, skipped: 0, failed: [], backupFailed: 0, bytes: 0, doneKeys: [], doneItems: [], cancelled: false };
@@ -99,49 +147,22 @@ class Importer {
       else toCopy.push(item);
     }
 
-    if (this.source.kind === 'drive') {
-      for (const item of toCopy) {
-        if (this.cancelled) break;
-        try {
-          fs.mkdirSync(path.dirname(item.dest), { recursive: true });
-          await fs.promises.copyFile(item.src, item.dest + '.part');
-          fs.renameSync(item.dest + '.part', item.dest);
-          const ok = sameSize(item.dest, item.size);
-          finishOne(item, ok, ok ? '' : 'Copy size did not match the card');
-        } catch (e) {
-          try { fs.unlinkSync(item.dest + '.part'); } catch (err) { /* nothing to clean */ }
-          finishOne(item, false, e.message);
-        }
+    // Anything that doesn't copy gets two more tries before it's reported.
+    let left = toCopy;
+    for (let attempt = 1; left.length && !this.cancelled && attempt <= 3; attempt++) {
+      if (attempt > 1) await new Promise((r) => setTimeout(r, 1000 * attempt));
+      const retry = [];
+      const last = attempt === 3;
+      if (attempt > 1) {
+        // It may have landed after all; if it only half landed, clear our own copy and start that one over.
+        left = left.filter((item) => {
+          if (item.size && sameSize(item.dest, item.size)) { finishOne(item, true); return false; }
+          try { fs.unlinkSync(item.dest); } catch (e) { /* not there */ }
+          return true;
+        });
       }
-    } else if (toCopy.length) {
-      const planFile = path.join(os.tmpdir(), `capturepace-plan-${Date.now()}.json`);
-      fs.writeFileSync(planFile, JSON.stringify(toCopy.map((i) => ({ src: i.src, dest: i.dest }))), 'utf8');
-      await new Promise((resolve) => {
-        const child = spawn(this.helper.exe, ['copy', this.source.deviceId, planFile], { windowsHide: true });
-        this.child = child;
-        const seen = new Set();
-        readline.createInterface({ input: child.stdout }).on('line', (line) => {
-          let msg;
-          try { msg = JSON.parse(line); } catch (e) { return; }
-          const item = toCopy[msg.index];
-          if (!item || seen.has(msg.index)) return;
-          if (msg.type === 'copied') {
-            seen.add(msg.index);
-            const ok = sameSize(item.dest, item.size) || !item.size;
-            finishOne(item, ok, ok ? '' : 'Copy size did not match the camera');
-          } else if (msg.type === 'failed') {
-            seen.add(msg.index);
-            finishOne(item, false, msg.message);
-          }
-        });
-        child.on('exit', () => {
-          toCopy.forEach((item, i) => { if (!seen.has(i) && !this.cancelled) finishOne(item, false, 'The camera disconnected'); });
-          resolve();
-        });
-        child.on('error', () => resolve());
-      });
-      this.child = null;
-      try { fs.unlinkSync(planFile); } catch (e) { /* already gone */ }
+      await this.copy(left, (item, ok, message) => { if (ok || last) finishOne(item, ok, message); else retry.push(item); });
+      left = retry;
     }
     result.cancelled = this.cancelled;
     return result;

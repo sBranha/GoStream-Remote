@@ -6,6 +6,7 @@ const { Store } = require('./lib/store');
 const Naming = require('./lib/naming');
 const Grouping = require('./lib/grouping');
 const { matcher } = require('./lib/remember');
+const Complete = require('./lib/complete');
 const { cardDrive, listDcimDrives, driveFiles, CameraHelper } = require('./sources');
 const { folderJpegs, folderPhotos, highestNumber } = require('./lib/folders');
 const { Importer } = require('./importer');
@@ -376,16 +377,17 @@ function ledgerKey(f) {
 async function openSource(id) {
   const source = sources.get(id);
   if (!source) throw new Error('That camera or card is no longer connected.');
-  let files;
+  let read;
   if (source.kind === 'camera') {
     try {
       const info = await helper.info(source.deviceId);
       source.battery = info.battery;
     } catch (e) { /* keep the old reading */ }
-    files = await helper.files(source.deviceId, source.name, (n) => send('scan-progress', { count: n }));
+    read = await helper.files(source.deviceId, source.name, (n, checking) => send('scan-progress', { count: n, checking }));
   } else {
-    files = await driveFiles(source, (n) => send('scan-progress', { count: n }));
+    read = await driveFiles(source, (n) => send('scan-progress', { count: n }));
   }
+  const files = read.files;
   // A photo counts as imported only while its copy is still in the folder.
   // If the drive it went to isn't plugged in, it's assumed to still be there.
   const gone = [];
@@ -412,6 +414,7 @@ async function openSource(id) {
   setTimeout(() => job.run().catch(() => {}), 50);
   return {
     source: publicSources().find((s) => s.id === id),
+    warning: Complete.warning(read),
     alreadyImported: shots.length - fresh.length,
     shots: fresh.map((s) => ({
       key: s.key, time: s.time,

@@ -7,6 +7,10 @@ const readline = require('readline');
 const { EventEmitter } = require('events');
 const { captureInfo } = require('./lib/exif');
 const Naming = require('./lib/naming');
+const { readAll } = require('./lib/complete');
+
+// A camera that says nothing for this long has stopped answering.
+const QUIET_MS = Number(process.env.CAPTUREPACE_QUIET_MS) || 120000;
 
 function listDcimDrives() {
   const found = [];
@@ -49,12 +53,19 @@ function cardDrive(storages, hasPhotos) {
   return letters.every((l) => ok(l.toUpperCase())) ? letters[0].toUpperCase() : '';
 }
 
-function walk(dir, out) {
-  let entries = [];
-  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+// Tries a few times before giving up: a card can hiccup.
+async function again(fn) {
+  for (let i = 0; ; i++) {
+    try { return fn(); } catch (e) { if (i >= 3) throw e; await new Promise((r) => setTimeout(r, 200 * (i + 1))); }
+  }
+}
+
+async function walk(dir, out, bad) {
+  let entries;
+  try { entries = await again(() => fs.readdirSync(dir, { withFileTypes: true })); } catch (e) { bad.push(path.basename(dir)); return; }
   for (const e of entries) {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) walk(p, out);
+    if (e.isDirectory()) await walk(p, out, bad);
     else if (e.isFile() && Naming.kindOf(e.name) !== 'other') out.push(p);
   }
 }
@@ -62,12 +73,13 @@ function walk(dir, out) {
 // Lists a drive's photos. onProgress(n) is called while reading dates.
 async function driveFiles(source, onProgress) {
   const paths = [];
-  walk(path.join(source.root, 'DCIM'), paths);
+  const unreadable = [];
+  await walk(path.join(source.root, 'DCIM'), paths, unreadable);
   const files = [];
   for (let i = 0; i < paths.length; i++) {
     const p = paths[i];
     let st;
-    try { st = fs.statSync(p); } catch (e) { continue; }
+    try { st = await again(() => fs.statSync(p)); } catch (e) { unreadable.push(path.basename(p)); continue; }
     const k = Naming.kindOf(p);
     const info = (k === 'jpeg' || k === 'raw') ? captureInfo(p) : { date: null, rating: 0 };
     // Protected in camera = read-only on the card.
@@ -78,7 +90,7 @@ async function driveFiles(source, onProgress) {
       await new Promise((r) => setImmediate(r));
     }
   }
-  return files;
+  return { files, unreadable };
 }
 
 class CameraHelper extends EventEmitter {
@@ -134,17 +146,41 @@ class CameraHelper extends EventEmitter {
     return info;
   }
 
-  async files(id, storageLabel, onProgress) {
-    const files = [];
-    let error = null;
-    await this.run(['files', id], (msg) => {
-      if (msg.type === 'file') {
-        files.push({ path: msg.path, name: msg.name, size: msg.size, date: msg.date ? new Date(msg.date).toISOString() : null, storage: msg.storage || storageLabel, rated: typeof msg.rated === 'boolean' ? msg.rated : undefined });
-        if (files.length % 100 === 0 && onProgress) onProgress(files.length);
-      } else if (msg.type === 'error') error = msg.message;
+  // One reading of the camera's list. blanks counts entries the camera wouldn't describe.
+  readOnce(id, storageLabel, onProgress) {
+    return new Promise((resolve, reject) => {
+      const files = []; let blanks = 0; let error = null; let quiet = null; let stalled = false;
+      const child = spawn(this.exe, ['files', id], { windowsHide: true });
+      const beat = () => { clearTimeout(quiet); quiet = setTimeout(() => { stalled = true; child.kill(); }, QUIET_MS); };
+      beat();
+      const rl = readline.createInterface({ input: child.stdout });
+      let done = false;
+      rl.on('line', (line) => {
+        beat();
+        let msg;
+        try { msg = JSON.parse(line); } catch (e) { return; }
+        if (msg.type === 'file') {
+          if (!msg.name || !msg.path) { blanks++; return; }
+          files.push({ path: msg.path, name: msg.name, size: msg.size, date: msg.date ? new Date(msg.date).toISOString() : null, storage: msg.storage || storageLabel, rated: typeof msg.rated === 'boolean' ? msg.rated : undefined });
+          if (files.length % 100 === 0 && onProgress) onProgress(files.length);
+        } else if (msg.type === 'error') error = msg.message;
+        else if (msg.type === 'done') done = true;
+      });
+      child.stderr.resume();
+      child.on('error', (e) => { clearTimeout(quiet); reject(e); });
+      child.on('close', (code) => {
+        clearTimeout(quiet);
+        if (stalled) return reject(new Error('The camera stopped answering. Unplug it, plug it back in and try again, or use a card reader.'));
+        if (error || code !== 0 || !done) return reject(new Error(error || `Camera helper stopped (${code})`));
+        resolve({ files: files.filter((f) => Naming.kindOf(f.name) !== 'other'), blanks });
+      });
+      this.lastChild = child;
     });
-    if (error) throw new Error(error);
-    return files.filter((f) => Naming.kindOf(f.name) !== 'other');
+  }
+
+  // Everything on the camera, double-checked. onProgress(n, checking)
+  files(id, storageLabel, onProgress) {
+    return readAll((p) => this.readOnce(id, storageLabel, p), onProgress);
   }
 }
 

@@ -136,7 +136,7 @@
     $screen.innerHTML = `<div class="waiting">
       <svg class="spin" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ffa45c" stroke-width="2.2" stroke-linecap="round"><path d="M12 3a9 9 0 1 1-9 9"/></svg>
       <h1>Reading ${esc(camLabel(source()) || 'the card')}…</h1>
-      <div class="sub">${S.scanCount ? fmtNum(S.scanCount) + ' files found so far' : 'Looking for photos'}</div>
+      <div class="sub">${S.checking ? 'Double-checking so nothing gets skipped' + (S.scanCount ? ': ' + fmtNum(S.scanCount) : '') : S.scanCount ? fmtNum(S.scanCount) + ' files found so far' : 'Looking for photos'}</div>
     </div>`;
   }
 
@@ -164,6 +164,7 @@
     if (!shots.length) {
       $screen.innerHTML = `<div class="waiting"><div class="big-icon">${CAMERA_SVG}</div><h1>Nothing new on ${esc(camLabel(src))}</h1>
         <div class="sub">${fmtNum(S.scan.alreadyImported)} photos on it were imported before.</div>
+        ${S.scan.warning ? `<div class="alert" role="alert" style="max-width:460px">${esc(S.scan.warning)}</div>` : ''}
         <button class="btn" data-act="back-to-sources">Back</button></div>`;
       return;
     }
@@ -225,6 +226,7 @@
         ${battery != null ? `<span class="pill" title="Camera battery" style="background:${low ? 'rgba(255,107,107,.16)' : 'rgba(61,220,132,.14)'};color:${low ? '#ff8f8f' : '#3ddc84'}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/><rect x="4" y="9" width="${Math.max(1, Math.round(battery / 100 * 13))}" height="6" fill="currentColor" stroke="none"/></svg>${battery}%</span>` : ''}
         <span class="live"></span>
       </div>
+      ${S.scan.warning ? `<div class="alert" role="alert"><div class="grow">${esc(S.scan.warning)}</div></div>` : ''}
       ${low && !S.battDismissed ? `<div class="alert" role="alert"><div class="grow">Camera battery is at ${battery}%. Plug in the charger or swap batteries before a big import.</div><button class="btn" data-act="dismiss-batt">Got it</button></div>` : ''}
 
       <div class="panel">
@@ -535,7 +537,7 @@
   }
 
   async function openSource(id) {
-    S.sourceId = id; S.view = 'loading'; S.scanCount = 0; S.error = '';
+    S.sourceId = id; S.view = 'loading'; S.scanCount = 0; S.checking = false; S.error = '';
     S.manual = []; S.selected = null; S.activeEvent = 0; S.eventCats = {}; S.battDismissed = false; S.adding = false; S.thumbs = {};
     S.screen = 'import';
     render();
@@ -788,7 +790,7 @@
     if (gone && ['pick', 'loading', 'done'].includes(S.view)) { S.view = 'waiting'; S.scan = null; S.error = ''; S.sourceId = null; }
     if (S.screen !== 'settings' || added.length) render();
   });
-  api.on('scan-progress', (p) => { S.scanCount = p.count; if (S.view === 'loading') render(); });
+  api.on('scan-progress', (p) => { S.scanCount = p.count; S.checking = !!p.checking; if (S.view === 'loading') render(); });
   api.on('import-started', (p) => {
     S.importEvents = p.events.map((f) => ({ category: f.category, folder: f.folder, path: f.path }));
     S.progress = { done: 0, total: p.total, perEvent: p.events.map(() => 0), perEventTotal: p.events.map((e) => e.files || 1), file: '' };
