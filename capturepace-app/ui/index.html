@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: file:; media-src 'self' file:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>CapturePace</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <header class="titlebar">
+    <div class="brand">
+      <img src="logo.svg" width="26" height="26" alt="">
+      <span>CapturePace</span><span class="version" id="version"></span>
+    </div>
+    <nav>
+      <button class="ghost" id="nav-import">Import</button>
+      <button class="ghost" id="nav-history">History</button>
+      <button class="ghost" id="nav-settings">Settings</button>
+    </nav>
+  </header>
+  <div id="update-bar" class="update-bar" hidden></div>
+  <main id="screen"></main>
+  <div id="toast" class="toast" hidden></div>
+</div>
+<script src="../src/lib/naming.js"></script>
+<script src="../src/lib/grouping.js"></script>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

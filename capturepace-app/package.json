@@ -1,0 +1,75 @@
+{
+  "name": "photo-import",
+  "productName": "CapturePace",
+  "version": "0.7.1",
+  "description": "Plug in your camera, click the event, and your photos land in dated, named folders.",
+  "main": "src/main.js",
+  "author": "sBranha",
+  "license": "MIT",
+  "private": true,
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "32.3.3",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.sbranha.photoimport",
+    "productName": "CapturePace",
+    "files": [
+      "src/**/*",
+      "ui/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "publish": {
+      "provider": "generic",
+      "url": "https://github.com/sBranha/Software-Updates/releases/download/capturepace-latest"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "extraResources": [
+        {
+          "from": "helper/out",
+          "to": "helper"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "CapturePace-Setup-${version}.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "category": "public.app-category.photography",
+      "artifactName": "CapturePace-${version}-mac.${ext}"
+    },
+    "afterPack": "tools/sign-mac.js"
+  }
+}

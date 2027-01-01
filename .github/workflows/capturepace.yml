@@ -1,0 +1,60 @@
+name: CapturePace
+# Builds and tries out the Windows and Mac installers, then leaves them on built/capturepace.
+on:
+  push:
+    branches: ['try/capturepace']
+permissions:
+  contents: write
+concurrency:
+  group: capturepace
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: capturepace-app
+    shell: bash
+env:
+  CSC_IDENTITY_AUTO_DISCOVERY: false
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund && node --test test/*.test.js
+      - run: echo "V=$(node -p "require('./package.json').version")" >> $GITHUB_ENV; npx electron-builder --win --publish never; ls -l dist; cat dist/latest.yml
+      - shell: powershell
+        run: ./ci/win.ps1
+      - uses: actions/upload-artifact@v4
+        with: { name: win, path: "capturepace-app/dist/CapturePace-Setup-*", retention-days: 3 }
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund && node --test test/*.test.js
+      - run: npx electron-builder --mac --publish never; ls -l dist/*.dmg
+      - name: Open it
+        run: |
+          V=$(node -p "require('./package.json').version"); hdiutil attach -nobrowse -readonly -mountpoint /tmp/mt dist/CapturePace-$V-mac.dmg >/dev/null; ls /tmp/mt; ditto /tmp/mt/CapturePace.app /Applications/CapturePace.app; hdiutil detach /tmp/mt >/dev/null
+          X=/Applications/CapturePace.app; codesign --verify --deep --strict "$X"; lipo -archs "$X/Contents/MacOS/CapturePace"
+          softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1 || true
+          for a in arm64 x86_64; do arch -$a "$X/Contents/MacOS/CapturePace" --remote-debugging-port=9333 >/dev/null 2>&1 & node ci/page.js "v$V" "Plug in your camera"; pkill -x CapturePace; sleep 3; done
+          hdiutil create -size 20m -fs ExFAT -volname CARD card.dmg >/dev/null; hdiutil attach card.dmg >/dev/null; mkdir -p /Volumes/CARD/DCIM/100; for i in 1 2 3; do sips -s format jpeg assets/icon.png --out /Volumes/CARD/DCIM/100/DSC_$i.JPG >/dev/null; done
+          "$X/Contents/MacOS/CapturePace" --remote-debugging-port=9333 >/dev/null 2>&1 & node ci/page.js "Memory card (CARD) connected" "3 new photos"; pkill -x CapturePace
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: "capturepace-app/dist/*.dmg", retention-days: 3 }
+  hand-over:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: . } }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true, path: files }
+      - run: |
+          cd files && sha256sum * | tee SUMS && for f in *.exe *.dmg; do split -b 80m -d "$f" "$f.part" && rm "$f"; done; ls -l
+          git init -q && git checkout -q -b b && git add -A && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Built from ${GITHUB_SHA}" && git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO" b:refs/heads/built/capturepace
