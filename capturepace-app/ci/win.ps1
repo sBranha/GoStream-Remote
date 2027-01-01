@@ -11,14 +11,10 @@ $new = (Get-Item dist\CapturePace-Setup-*.exe).FullName; & $mp -Scan -ScanType 3
 New-Item -ItemType Directory -Force C:\card\DCIM\100NCZ_8 | Out-Null
 Add-Type -AssemblyName System.Drawing; 1..250 | ForEach-Object { $b = New-Object Drawing.Bitmap 64, 48; $b.Save("C:\card\DCIM\100NCZ_8\DSC_$($_.ToString('0000')).JPG", [Drawing.Imaging.ImageFormat]::Jpeg); $b.Dispose() }
 curl.exe -sSfL -o old.exe https://github.com/sBranha/Software-Updates/releases/download/capturepace-v0.7.0/CapturePace-Setup-0.7.0.exe
-"old.exe $((Get-Item old.exe).Length)"
-foreach ($a in "/S /allusers /D=$dir", "/allusers /S", "/S", "/S /currentuser") {
-  $p = Start-Process (Get-Item old.exe).FullName $a -PassThru; $done = $p.WaitForExit(120000); "$a -> done $done code $($p.ExitCode)"; Start-Sleep 5
-  $f = Get-ChildItem 'C:\Program Files', 'C:\Program Files (x86)', "$env:LOCALAPPDATA\Programs" -Recurse -Depth 3 -Filter CapturePace.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-  if ($f) { $f.FullName; $dir = $f.DirectoryName; $exe = $f.FullName; break }
-}
-Get-ChildItem HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall, HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall | Where-Object { $_.GetValue('DisplayName') -match 'CapturePace' } | ForEach-Object { $_.Name; $_.GetValue('DisplayVersion'); $_.GetValue('UninstallString') }
-Get-ChildItem HKLM:\Software\408e7025-2322-56ce-8750-7f3c75a07048, HKCU:\Software\408e7025-2322-56ce-8750-7f3c75a07048 -ErrorAction SilentlyContinue; whoami /groups | Select-String 'Mandatory'
+# His copy lives in a folder with a space in its name: put it somewhere plain, then move it there.
+$p = Start-Process (Get-Item old.exe).FullName '/S /allusers /D=C:\CPtmp' -PassThru; [void]$p.WaitForExit(120000); Start-Sleep 4; Get-Process CapturePace -ErrorAction SilentlyContinue | Stop-Process -Force
+New-Item -ItemType Directory -Force (Split-Path $dir) | Out-Null; $from = (Get-ChildItem C:\CPtmp -Recurse -Filter CapturePace.exe | Select-Object -First 1).DirectoryName; $from; Move-Item $from $dir
+foreach ($k in 'HKLM:\Software\408e7025-2322-56ce-8750-7f3c75a07048', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\408e7025-2322-56ce-8750-7f3c75a07048') { $r = Get-Item $k; foreach ($n in $r.GetValueNames()) { $v = $r.GetValue($n); if ("$v".Contains($from)) { Set-ItemProperty $k $n ("$v".Replace($from, $dir)) }; "  $n = $((Get-Item $k).GetValue($n))" } }
 Ok 'the last version installs where his is' ((Test-Path $exe) -and (Ver) -eq '0.7.0')
 if ($bad) { exit 1 }
 Run; Ok 'and opens' (Says 'v0.7.0'); Shut
