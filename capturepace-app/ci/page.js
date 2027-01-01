@@ -2,7 +2,7 @@
 const want = process.argv.slice(2);
 (async () => {
   let text = '';
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < (+process.env.TRIES || 40); i++) {
     try {
       const t = (await (await fetch('http://127.0.0.1:9333/json')).json()).find((x) => x.type === 'page');
       const ws = new WebSocket(t.webSocketDebuggerUrl);

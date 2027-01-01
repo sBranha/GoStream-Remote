@@ -5,6 +5,7 @@ const path = require('path');
 const { Store } = require('./lib/store');
 const Naming = require('./lib/naming');
 const Grouping = require('./lib/grouping');
+const { matcher } = require('./lib/remember');
 const { cardDrive, listDcimDrives, driveFiles, CameraHelper } = require('./sources');
 const { folderJpegs, folderPhotos, highestNumber } = require('./lib/folders');
 const { Importer } = require('./importer');
@@ -388,8 +389,9 @@ async function openSource(id) {
   // A photo counts as imported only while its copy is still in the folder.
   // If the drive it went to isn't plugged in, it's assumed to still be there.
   const gone = [];
+  const remembered = matcher(store.ledger.keys());
   for (const f of files) {
-    f.key = ledgerKey(f);
+    f.key = remembered(ledgerKey(f));
     const saved = store.savedPath(f.key);
     if (saved === undefined) f.imported = false;
     else if (!saved) f.imported = true;

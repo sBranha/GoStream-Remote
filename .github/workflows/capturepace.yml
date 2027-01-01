@@ -42,7 +42,7 @@ jobs:
           V=$(node -p "require('./package.json').version"); hdiutil attach -nobrowse -readonly -mountpoint /tmp/mt dist/CapturePace-$V-mac.dmg >/dev/null; ls /tmp/mt; ditto /tmp/mt/CapturePace.app /Applications/CapturePace.app; hdiutil detach /tmp/mt >/dev/null
           X=/Applications/CapturePace.app; codesign --verify --deep --strict "$X"; lipo -archs "$X/Contents/MacOS/CapturePace"
           softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1 || true
-          for a in arm64 x86_64; do arch -$a "$X/Contents/MacOS/CapturePace" --remote-debugging-port=9333 >/dev/null 2>&1 & node ci/page.js "v$V" "Plug in your camera"; pkill -x CapturePace; sleep 3; done
+          for a in arm64 x86_64; do arch -$a "$X/Contents/MacOS/CapturePace" --remote-debugging-port=9333 >/dev/null 2>&1 & TRIES=200 node ci/page.js "v$V" "Plug in your camera"; pkill -x CapturePace; sleep 3; done
           hdiutil create -size 20m -fs ExFAT -volname CARD card.dmg >/dev/null; hdiutil attach card.dmg >/dev/null; mkdir -p /Volumes/CARD/DCIM/100; for i in 1 2 3; do sips -s format jpeg assets/icon.png --out /Volumes/CARD/DCIM/100/DSC_$i.JPG >/dev/null; done
           "$X/Contents/MacOS/CapturePace" --remote-debugging-port=9333 >/dev/null 2>&1 & node ci/page.js "Memory card (CARD) connected" "3 new photos"; pkill -x CapturePace
       - uses: actions/upload-artifact@v4
