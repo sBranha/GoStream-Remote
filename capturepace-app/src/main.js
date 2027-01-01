@@ -403,7 +403,7 @@ async function openSource(id) {
   if (gone.length) store.forget(gone);
   const shots = Grouping.shotsFromFiles(files);
   for (const sh of shots) sh.rated = sh.files.some((f) => f.rated);
-  scan = { source, shots };
+  scan = { source, shots, read: { missing: read.missing, unreadable: read.unreadable, unchecked: read.unchecked } };
   const fresh = shots.filter((s) => !s.imported);
   if (thumbJob) thumbJob.cancel();
   thumbJob = new ThumbJob({
@@ -498,6 +498,7 @@ async function startImport({ sourceId, events, ratedOnly }) {
     importer = null;
   }
   store.markImported(result.doneItems);
+  const tally = Complete.tally(Object.assign({ shots: scan.shots, doneKeys: result.doneKeys, wanted: (n) => Naming.wanted(n, st.fileTypes) }, scan.read));
   for (const shot of scan.shots) if (shot.files.every((f) => result.doneKeys.includes(f.key) || f.imported)) shot.imported = true;
 
   const label = (source.serial && st.cameraNicknames[source.serial]) || source.name;
@@ -511,7 +512,8 @@ async function startImport({ sourceId, events, ratedOnly }) {
     failed: result.failed.length,
     backup: backupFolder ? (result.backupFailed ? `${result.backupFailed} backup copies failed` : 'Backup copied') : 'Backup off',
     status: result.cancelled ? 'Stopped' : result.failed.length ? 'Finished with problems' : 'Imported',
-    seconds: Math.round((Date.now() - started) / 1000)
+    seconds: Math.round((Date.now() - started) / 1000),
+    tally: { total: tally.total, copied: tally.copied }
   };
   store.addHistory(entry);
   if (st.popupOn && Notification.isSupported() && (!win || !win.isFocused())) {
@@ -538,7 +540,7 @@ async function startImport({ sourceId, events, ratedOnly }) {
   }
   const removable = source.kind === 'camera' ? 'camera' : 'card';
   if (!result.cancelled && removable === 'card' && st.ejectWhenDone) setTimeout(() => ejectSource(source).then(() => send('ejected', { ok: true })).catch((e) => send('ejected', { ok: false, message: e.message })), 1500);
-  return Object.assign({ entry, flickr: willUpload, clouds, removable, autoEject: removable === 'card' && !!st.ejectWhenDone }, result, { doneItems: undefined, failedList: result.failed.slice(0, 50) });
+  return Object.assign({ entry, tally, flickr: willUpload, clouds, removable, autoEject: removable === 'card' && !!st.ejectWhenDone }, result, { doneItems: undefined, failedList: result.failed.slice(0, 50) });
 }
 
 // Flickr tags and album description for an event: the category and the year as tags,

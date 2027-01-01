@@ -35,3 +35,8 @@ test('camera import tries again the ones that fail', { skip: process.platform ==
   assert.equal(r.copied, 6); assert.equal(r.failed.length, 0); assert.equal(new Set(r.doneKeys).size, 6);
 });
 test('card listing', async () => { const a = tmp(); fs.mkdirSync(path.join(a, 'DCIM', '100'), { recursive: true }); fs.writeFileSync(path.join(a, 'DCIM', '100', 'x.jpg'), 'q'); const r = await driveFiles({ root: a, name: 'c' }); assert.equal(r.files.length, 1); assert.deepEqual(r.unreadable, []); });
+const { tally } = require('../src/lib/complete');
+const shot = (n, x = {}) => ({ files: [Object.assign({ name: `_DSC${n}.JPG`, key: 'k' + n }, x)] });
+test('the count: all in, some before and some now', () => { const t = tally({ shots: [shot(1, { imported: true }), shot(2), shot(3)], doneKeys: ['k2', 'k3'], wanted: () => true }); assert.equal(t.total, 3); assert.equal(t.copied, 3); assert.equal(t.more, ''); });
+test('the count: one left behind is named', () => { const t = tally({ shots: [shot(1), shot(2)], doneKeys: ['k2'], wanted: () => true }); assert.equal(t.copied, 1); assert.deepEqual(t.left, ['_DSC1']); });
+test('the count: kinds turned off in Settings are not held against it', () => { const t = tally({ shots: [{ files: [{ name: 'a.NEF', key: 'r' }, { name: 'a.JPG', key: 'j' }] }], doneKeys: ['j'], wanted: (n) => /jpg/i.test(n) }); assert.equal(t.total, 1); assert.equal(t.copied, 1); });

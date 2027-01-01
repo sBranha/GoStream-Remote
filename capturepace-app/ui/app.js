@@ -268,11 +268,21 @@
     if (S.adding) { const i = document.getElementById('new-cat'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
   }
 
+  // "1,880 on the card, 1,880 copied."
+  function tallyPanel() {
+    const r = S.result || {}; const t = r.tally;
+    if (!t || !t.total) return '';
+    const where = r.removable === 'camera' || (source() && source().kind === 'camera') ? 'camera' : 'card';
+    const all = !t.leftCount; const good = all && !t.more; const c = good ? '#3ddc84' : '#ffd23f';
+    const left = all ? '' : `${fmtNum(t.leftCount)} not copied: ${t.left.map(esc).join(', ')}${t.leftCount > t.left.length ? ` and ${fmtNum(t.leftCount - t.left.length)} more` : ''}. ${S.settings.ratedOnly ? 'Only rated or protected photos were brought in.' : "Don't erase the card until they're copied."}`;
+    return `<div class="panel" id="tally" style="flex-direction:row;align-items:center;gap:12px;border-color:${c}"><span style="color:${c};font-size:20px" aria-hidden="true">${good ? '✓' : '!'}</span><div class="grow"><div class="title">${fmtNum(t.total)} on the ${where}, ${fmtNum(t.copied)} copied</div><div class="sub">${good ? 'Every picture is on this computer.' : [left, esc(t.more)].filter(Boolean).join(' ')}</div></div></div>`;
+  }
+
   function removePanel() {
     const r = S.result || {};
-    if (r.removable === 'camera') return `<div class="panel" style="flex-direction:row;align-items:center;gap:12px"><span style="color:#3ddc84;font-size:20px" aria-hidden="true">✓</span><div class="grow"><div class="title">You can unplug the camera</div><div class="sub">Everything is copied. Uploads keep going from the folder on this computer.</div></div></div>`;
+    if (r.removable === 'camera') return `<div class="panel" style="flex-direction:row;align-items:center;gap:12px"><span style="color:#3ddc84;font-size:20px" aria-hidden="true">✓</span><div class="grow"><div class="title">You can unplug the camera</div><div class="sub">${r.failed ? '' : 'Copying is finished. '}Uploads keep going from the folder on this computer.</div></div></div>`;
     const ej = S.ejected;
-    return `<div class="panel" style="flex-direction:row;align-items:center;gap:12px"><span style="color:#3ddc84;font-size:20px" aria-hidden="true">✓</span><div class="grow"><div class="title">${ej === 'done' ? 'Card ejected. Safe to remove.' : 'Safe to remove the card'}</div><div class="sub">${ej === 'done' ? 'You can pull the card out now.' : ej === 'working' || r.autoEject ? 'Ejecting the card…' : 'Everything is copied. Eject it first so the computer finishes with it.'}${ej && ej !== 'done' && ej !== 'working' ? ' ' + esc(ej) : ''}</div></div>
+    return `<div class="panel" style="flex-direction:row;align-items:center;gap:12px"><span style="color:#3ddc84;font-size:20px" aria-hidden="true">✓</span><div class="grow"><div class="title">${ej === 'done' ? 'Card ejected. Safe to remove.' : 'Safe to remove the card'}</div><div class="sub">${ej === 'done' ? 'You can pull the card out now.' : ej === 'working' || r.autoEject ? 'Ejecting the card…' : 'Eject it first so the computer finishes with it.'}${ej && ej !== 'done' && ej !== 'working' ? ' ' + esc(ej) : ''}</div></div>
       ${ej !== 'done' && !r.autoEject ? `<button class="btn" data-act="eject" ${ej === 'working' ? 'disabled' : ''}>Eject card</button>` : ''}</div>`;
   }
 
@@ -309,6 +319,7 @@
         <div class="panel grow" style="flex-direction:row;align-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffa45c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6"/></svg><div><div class="title">Stays on card</div><div class="sub">Nothing is deleted</div></div></div>
         ${S.settings.backupOn && S.settings.backupFolder ? `<div class="panel grow" style="flex-direction:row;align-items:center"><div><div class="title">Backup</div><div class="sub">${finished ? esc(r.entry.backup) : 'Copying to ' + esc(S.settings.backupFolder)}</div></div></div>` : ''}
       </div>
+      ${finished ? tallyPanel() : ''}
       ${finished && !r.cancelled ? removePanel() : ''}
       ${finished && (r.flickr || S.flickr) ? flickrPanel() : ''}
       ${finished && S.flickrLinks && S.flickrLinks.length ? `<div class="panel"><div class="row"><div class="grow"><div class="title">Flickr album link${S.flickrLinks.length > 1 ? 's' : ''}${S.flickrCopied ? ' copied' : ''}</div><div class="sub">${S.flickrLinks.map((l) => esc(l.url)).join('<br>')}</div></div><button class="btn" data-act="copy-links">Copy again</button></div></div>` : ''}
@@ -333,7 +344,7 @@
       const color = h.status === 'Imported' ? '#3ddc84' : '#ffd23f';
       return `<div class="panel hist"><div class="row" style="justify-content:space-between">
         <div><div class="title">${esc((h.folders || []).map((f) => f.folder).join(' + '))}</div>
-        <div class="sub">${esc(when.toLocaleString())} · ${fmtNum(h.copied)} files copied${h.skipped ? `, ${fmtNum(h.skipped)} already there` : ''} · ${esc(h.camera)} · ${esc(h.backup)}</div></div>
+        <div class="sub">${esc(when.toLocaleString())} · ${fmtNum(h.copied)} files copied${h.skipped ? `, ${fmtNum(h.skipped)} already there` : ''}${h.tally && h.tally.total ? ` (${fmtNum(h.tally.total)} on the card, ${fmtNum(h.tally.copied)} copied)` : ''} · ${esc(h.camera)} · ${esc(h.backup)}</div></div>
         <div class="row" style="gap:10px"><span style="font-size:12px;font-weight:700;color:${color}">${esc(h.status)}</span>
         <button class="ghost" style="min-height:32px;padding:0 10px" data-act="remove-history" data-arg="${esc(h.id)}" aria-label="Remove this entry" title="Remove from history">×</button></div></div>
         ${h.flickr ? `<div class="sub">${esc(h.flickr)}</div>` : ''}

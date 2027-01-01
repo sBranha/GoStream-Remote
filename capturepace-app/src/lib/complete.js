@@ -57,3 +57,14 @@ async function readAll(readOnce, onProgress) {
 }
 
 module.exports = { merge, gaps, warning, readAll };
+
+// The count at the end of an import: how many pictures are on the card or camera, and how many are on the computer.
+// shots: [{ files: [{ name, key, imported }] }]. wanted(name) leaves out kinds turned off in Settings.
+function tally({ shots, doneKeys, wanted, missing = [], unreadable = [], unchecked = false }) {
+  const done = new Set(doneKeys);
+  const on = shots.map((s) => s.files.filter((f) => wanted(f.name))).filter((l) => l.length);
+  const left = on.filter((l) => !l.every((f) => f.imported || done.has(f.key))).map((l) => l[0].name.replace(/\.[^.]+$/, ''));
+  return { total: on.length, copied: on.length - left.length, left: left.slice(0, 5), leftCount: left.length, more: warning({ missing, unreadable, unchecked }) };
+}
+
+module.exports.tally = tally;

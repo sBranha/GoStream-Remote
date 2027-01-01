@@ -43,6 +43,6 @@ foreach ($m in 'fine', 'miss', 'quiet') { Cam $m @('NIKON Z 8 connected', '250 n
 Cam 'gone' @('249 new photos', "Picture DSC_0100 is not on the camera's list"); Shut; Card $false; Remove-Item C:\card\realcam.txt
 # Bring them all in from the card
 Remove-Item "$data\imported.json" -ErrorAction SilentlyContinue; Card $true; Run; [void](Says '250 new photos')
-$env:RUN = "document.querySelector('[data-act=pick-cat]').click();setTimeout(()=>document.querySelector('[data-act=start-import]').click(),800)"; $in = Says 'Every copy checked' 'Done'; $env:RUN = ''; Start-Sleep 2
+$env:RUN = "document.querySelector('[data-act=pick-cat]').click();setTimeout(()=>document.querySelector('[data-act=start-import]').click(),800)"; $in = Says '250 on the card, 250 copied' 'Every picture is on this computer'; $env:RUN = ''; Start-Sleep 2
 $got = @(Get-ChildItem "$env:USERPROFILE\Pictures" -Recurse -Filter DSC_*.JPG).Count; Ok "all 250 copied ($got)" ($in -and $got -eq 250); Shut; Card $false
 Start-Process "$dir\Uninstall CapturePace.exe" '/S /allusers' -Wait; Start-Sleep 8; Ok 'comes off clean' (-not (Test-Path $exe)); exit $bad
