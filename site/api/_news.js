@@ -47,13 +47,13 @@ async function gather() {
     if (now - i.w > 864e5 || i.w > now + 6e5 || !TOPIC.test(i.t)) continue;
     const k = i.t.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 60); if (seen.has(k)) continue; seen.add(k);
     i.p = PLACES.map((p, n) => (p.re.test(i.t) ? [n, kind(i.t, p)] : 0)).filter(Boolean);
-    news.push(i); if (news.length >= 300) break;
+    news.push(i); if (news.length >= 600) break;
   }
   let alarms = null; const towns = [], at = {};   // each town once, then just its number
   try {
     const all = await (await get('https://api.tzevaadom.co.il/alerts-history')).json(); alarms = [];
     for (const g of all) for (const a of g.alerts || []) {
-      const w = a.time * 1000; if (a.isDrill || now - w > 864e5) continue;
+      const w = a.time * 1000; if (a.isDrill || now - w > 1728e5) continue;
       const set = []; for (const c of a.cities || []) { const t = TOWNS[c]; if (!(c in at)) at[c] = towns.push(t || [c, '', 0, 0]) - 1; set.push(at[c]); }
       if (set.length) alarms.push([w, set]);
     }
