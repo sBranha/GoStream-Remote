@@ -1,6 +1,1 @@
-const UA={'User-Agent':'TechBoothApps-map/1.0 (+https://techboothapps.com)'};
-const rpc=(m,p,s)=>fetch('https://api.aistrail.com/mcp',{method:'POST',headers:{...UA,'content-type':'application/json',accept:'application/json, text/event-stream',...(s?{'mcp-session-id':s}:{})},body:JSON.stringify({jsonrpc:'2.0',...(m.startsWith('notif')?{}:{id:1}),method:m,params:p}),signal:AbortSignal.timeout(9000)});
-module.exports=async(q,r)=>{const o={};
-for(const u of ['https://straits.live/api/v1/ports','https://straits.live/api/v1/vessels?region=hormuz','https://aistrail.com/docs/mcp/','https://aistrail.com/terms/','https://api.adsb.lol/v2/lat/25/lon/57/dist/250'])try{const x=await fetch(u,{headers:UA,signal:AbortSignal.timeout(8000)});let t=await x.text();if(/html/.test(x.headers.get('content-type')))t=t.replace(/<(script|style)[\s\S]*?<\/\1>/g,'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');o[u]=[x.status,t.slice(0,7000)]}catch(e){o[u]=e.message}
-try{const a=await rpc('initialize',{protocolVersion:'2025-03-26',capabilities:{},clientInfo:{name:'TechBoothApps-map',version:'1.0'}}),s=a.headers.get('mcp-session-id');o.init=[a.status,(await a.text()).slice(0,2500)];await rpc('notifications/initialized',{},s).catch(()=>{});const l=await rpc('tools/list',{},s);o.tools=[l.status,(await l.text()).slice(0,9000)]}catch(e){o.mcp=e.message}
-r.status(200).json(o)};
+module.exports=async(q,r)=>{try{const t=Date.now(),[n,a]=await Promise.all([require('./_news.js')(),require('./_air.js')()]);r.status(200).json({ms:Date.now()-t,n,a})}catch(e){r.status(500).send(e.stack)}};
