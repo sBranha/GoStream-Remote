@@ -29,7 +29,7 @@ function signedIn(req) {
 function letIn(res) { const t = String(Date.now() + AWAY); res.setHeader('Set-Cookie', `booth=${t}.${sign(t).toString('base64url')}; Path=/api/booth; HttpOnly; Secure; SameSite=Strict`); }
 // Pages that aren't public yet (booth/[page].js serves them)
 // Each bundle has its own key, so one can be replaced without the others. One that won't open is skipped.
-const BUNDLES = [['PREVIEW_KEY', () => require('./_preview.js')], ['PREVIEW_KEY_3', () => require('./_preview3.js')], ['PREVIEW_KEY_4', () => require('./_preview4.js')], ['PREVIEW_KEY_5', () => require('./_preview5.js')], ['PREVIEW_KEY_5', () => require('./_preview6.js')], ['PREVIEW_KEY_5', () => require('./_preview7.js')]];
+const BUNDLES = [['PREVIEW_KEY', () => require('./_preview.js')], ['PREVIEW_KEY_3', () => require('./_preview3.js')], ['PREVIEW_KEY_4', () => require('./_preview4.js')], ['PREVIEW_KEY_5', () => require('./_preview5.js')], ['PREVIEW_KEY_5', () => require('./_preview6.js')], ['PREVIEW_KEY_5', () => require('./_preview7.js')], ['PREVIEW_KEY_5', () => require('./_preview8.js')]];
 let opened;
 function preview() {
   if (opened) return opened;
